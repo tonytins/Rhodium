@@ -3,8 +3,8 @@
 A hobby operating system written in C# on [Cosmos](https://github.com/CosmosOS/Cosmos), with a desktop in the spirit
 of early Aqua and apps written in Lua.
 
-> **There's nothing to run yet.** Rhodium is being planned, and this repository holds its design and roadmap. Code
-> arrives with 0.1.
+> **There isn't much to run yet.** Rhodium is in its first release's early days: the kernel boots, says which version it
+> is, and halts.
 
 ## What it will be
 
@@ -16,6 +16,22 @@ of early Aqua and apps written in Lua.
   sends them to a running system.
 
 [The design](docs/design/2026-12-27-rhodium-design.md) says how, and [the roadmap](docs/ROADMAP.md) says in what order.
+
+## Building it
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download) and Cosmos' tools, which bring QEMU with them:
+
+```sh
+dotnet tool install -g Cosmos.Tools
+cosmos install
+```
+
+On Windows, Cosmos has [an installer](https://github.com/CosmosOS/Cosmos/releases) instead. Then, from this folder:
+
+```sh
+./run.sh              # build the kernel and boot it in a window
+./run.sh --headless   # or with only its messages, in the terminal; Ctrl+C stops it
+```
 
 ## Where it comes from
 

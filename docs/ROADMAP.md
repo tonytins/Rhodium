@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-27 · **Stage:** planning 0.1
+> **Last updated:** 2026-12-27 · **Stage:** building 0.1
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -11,7 +11,7 @@ as well as the plain one here.
 
 | Release | What it's for | Stage |
 | --- | --- | --- |
-| 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Being planned |
+| 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | In development |
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator. Roundhouse, airo, and vdb arrive on the new format | Next |
 | 0.3, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard, each with an app that uses it | Later |
 | 0.4, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
@@ -19,11 +19,11 @@ as well as the plain one here.
 
 There's no desktop until 0.2, which is also the largest release. It gets a plan of its own before it starts.
 
-## Next: 0.1, Groundwork
+## Now: 0.1, Groundwork
 
 Each phase leaves the project building, with its tests passing.
 
-- [ ] Phase 1: Scaffolding. The solution, its projects and tests, versioning, and a kernel that boots and says its name.
+- [x] Phase 1: Scaffolding. The solution, its projects and tests, versioning, and a kernel that boots and says its name.
 - [ ] Phase 2: The kernel-free core. The command shell, Lua, bundles, processes, string tables, and the XML reader, with
   their tests.
 - [ ] Phase 3: The kernel. Boot steps, storage, and the system's files, ending at a prompt that runs commands.

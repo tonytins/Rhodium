@@ -8,8 +8,8 @@ Limine. It targets x64 and ARM64 and runs in QEMU. It starts over from
 [VentureOS](https://github.com/tonytins/VentureOS), taking the parts that worked. Where the two disagree, Rhodium's own
 decisions win.
 
-**There's no code yet.** This file holds the rules every change follows, from the first one. Read the guide for the work
-at hand rather than all of the docs.
+It's early: the kernel boots, says which version it is, and halts. This file holds the rules every change follows,
+including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of the docs.
 
 | Working on | Read |
 | --- | --- |
@@ -20,11 +20,17 @@ at hand rather than all of the docs.
 | The desktop, a window, or a control | [The desktop](#the-desktop) and [Interface](#interface) |
 | Anything a person reads | [Voice](#voice) |
 
+- `src/Rhodium.Kernel` is the kernel, on Cosmos. `RhodiumKernel` is its entry point, `KernelLog` writes to the serial port
+  and the console, and `KernelPanic` stops a boot that can't go on. `Bootloader/limine.conf` boots it.
+- `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
+  step means, and `SystemVersion` says which build this is.
+- `tests/Rhodium.Common.Tests` covers it.
+- `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
 - `.agents/skills/` holds the guides to .NET and Cosmos.
 
-When code arrives, each .NET project gets a folder of its own under `src/`, or `tests/` for tests, with namespaces that
-start with `Rhodium`. List each one here in the change that adds it, with what it's for and what it may depend on.
+Each .NET project gets a folder of its own under `src/`, or `tests/` for tests, with namespaces that start with `Rhodium`.
+List each one here in the change that adds it, with what it's for and what it may depend on.
 
 ### Bringing code over
 
@@ -38,9 +44,18 @@ start with `Rhodium`. List each one here in the change that adds it, with what i
 
 ## Build and test
 
-There's nothing to build yet. The commands go here in the change that makes them work.
+```sh
+dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
+cosmos check                                       # before building
+cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
+./run.sh                                           # builds and boots x64; --headless for serial only
+```
 
-These hold from the start:
+- Lines the kernel writes to the serial port start with `[Rhodium]`, which tells them from Cosmos' own.
+- GitInfo warns that it can't find a remote called `origin` until the repository has one.
+- On a Mac, Cosmos 3.0.99's own ARM64 QEMU isn't signed, and macOS stops it as it starts. Homebrew's boots the image, with
+  the options `cosmos run` prints.
+
 
 - The build finishes with no new warnings, and every test passes. Passing tests don't prove the system works.
 - Kernel code is checked by booting it in QEMU and reading the console or serial log. If you can't boot, say so.
@@ -231,8 +246,8 @@ If none of these are available, stop and say so.
 
 ## Versions and releases
 
-Releases before 1.0 are `0.1`, `0.2`, and so on, and the last number counts up with every commit. There are no feature
-bands until 1.0.
+Releases before 1.0 are `0.1`, `0.2`, and so on, and the last number counts the commits since `GitInfo.txt`, which holds the
+base version, last changed. There are no feature bands until 1.0.
 
 - Split a release into phases, usually three to five, each of which leaves the project working. Work that fits in one or
   two commits needs no phase.

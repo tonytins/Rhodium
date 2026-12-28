@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="../.editorconfig" />
+    <File Path="../.gitignore" />
+    <File Path="../AGENTS.md" />
+    <File Path="../GitInfo.txt" />
+    <File Path="../README.md" />
+    <File Path="../global.json" />
+    <File Path="../run.sh" />
+  </Folder>
+  <Project Path="Rhodium.Common/Rhodium.Common.csproj" />
+  <Project Path="Rhodium.Kernel/Rhodium.Kernel.csproj" />
+  <Project Path="../tests/Rhodium.Common.Tests/Rhodium.Common.Tests.csproj" />
+</Solution>
