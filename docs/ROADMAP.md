@@ -6,8 +6,8 @@ What's done, what's next, and what's open. The reasons are in [the design](desig
 
 ## Releases
 
-Releases ship when they work, not on a date. Until 1.0, only the latest is supported. Each gets a code name from astronomy
-as well as the plain one here.
+Releases ship when they work, not on a date. Until 1.0, only the latest is supported. Each has a plain name here and a
+code name after a nebula. 0.1 is Orion.
 
 | Release | What it's for | Stage |
 | --- | --- | --- |
@@ -27,13 +27,13 @@ Each phase leaves the project building, with its tests passing.
 - [ ] Phase 2: The kernel-free core. The command shell, Lua, bundles, processes, string tables, and the XML reader, with
   their tests.
 - [ ] Phase 3: The kernel. Boot steps, storage, and the system's files, ending at a prompt that runs commands.
-- [ ] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down.
+- [ ] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down. It ends by handing the work
+  over to sessions in this repository.
 
 0.1 is done when a boot in QEMU reaches the prompt, a Lua command runs from it, and a failing command returns to it.
 
 ## Open
 
-- [ ] **Code names.** Which part of astronomy they come from, and 0.1's, are Tony Bark's to pick.
 - [ ] **vdb's name.** It was VentureOS's debug tool, and the letters no longer stand for anything here.
 
 ## Risks

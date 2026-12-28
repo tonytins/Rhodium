@@ -9,6 +9,7 @@
     <File Path="../run.sh" />
   </Folder>
   <Project Path="Rhodium.Common/Rhodium.Common.csproj" />
+  <Project Path="Rhodium.Interface/Rhodium.Interface.csproj" />
   <Project Path="Rhodium.Kernel/Rhodium.Kernel.csproj" />
   <Project Path="../tests/Rhodium.Common.Tests/Rhodium.Common.Tests.csproj" />
 </Solution>

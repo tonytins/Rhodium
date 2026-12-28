@@ -24,7 +24,9 @@ including rules for parts that aren't here yet. Read the guide for the work at h
   and the console, and `KernelPanic` stops a boot that can't go on. `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `SystemVersion` says which build this is.
-- `tests/Rhodium.Common.Tests` covers it.
+- `src/Rhodium.Interface` is the formats interfaces are written in, so far `Xml/`, which reads the part of XML they use,
+  and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
+- `tests/Rhodium.Common.Tests` covers both.
 - `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
 - `.agents/skills/` holds the guides to .NET and Cosmos.

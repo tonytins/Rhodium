@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The formats Rhodium's interfaces are written in. It refers to nothing but .NET and CSTNet, so a format can be read,
+    tested, and used by a tool without the rest of the system. The kernel compiles it ahead of time.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Rhodium.Interface</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Flags anything that wouldn't survive the kernel's ahead-of-time compile. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Reads the string tables. It has no dependencies of its own. -->
+    <PackageReference Include="CSTNet" Version="2.1.200" />
+  </ItemGroup>
+
+</Project>
