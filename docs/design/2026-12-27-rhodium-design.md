@@ -1,0 +1,296 @@
+# Rhodium
+
+**Status:** agreed, not built. **For:** 0.1 to 0.5. **Date:** 2026-12-27.
+
+Rhodium starts over from [VentureOS](https://github.com/tonytins/VentureOS): a clean repository, the code that worked, an
+interface format of its own, a new look, and a desktop put together from smaller parts. It stays in C# on Cosmos, and
+Roundhouse, airo, and vdb come along.
+
+Decisions here are Tony Bark's unless they're listed under [Still open](#still-open). Numbers marked as a start are where
+building begins, and change when they're seen on a screen.
+
+## Why
+
+- **The interface format had two homes.** VentureOS's reader followed an old copy of UIScript, while
+  [Hudini](https://github.com/tonytins/Hudini) kept the spec and grew it for games. A game and a desktop need different
+  things, and neither list is the other's.
+- **The look had piled up.** Glass, gel, ink overlays, and libadwaita's colors each came for a reason, but together a
+  window carried more shine than its structure needed.
+- **A few parts did too much.** The desktop session handled windows, menus, running apps, notifications, and the
+  wallpaper. Files was the desktop, and also held the menu bar.
+- **Interfaces built since have worked better.** CityLimits, a game with dozens of windows on Hudini, showed what holds up
+  when windows are small, fit their text, and share one set of rules.
+
+A clean repository means none of this has to keep old documents or an old desktop working along the way.
+
+## Goals
+
+- An interface format that belongs to Rhodium, with one spec and one reader.
+- A look that's compact and calm, readable on every accent in light and dark, and inherited by apps without changing them.
+- A desktop made of parts that each decide one thing.
+- Built-in apps with no private way in.
+- Screens that aren't windows: an app that takes the whole screen, a lock screen, and a desktop that can be replaced.
+
+## Non-goals
+
+- **Running VentureOS's apps or documents unchanged.** The built-in apps are brought over by hand.
+- **Following Hudini.** Rhodium takes from its spec once. Later changes there come over only when Rhodium wants one.
+- **A copy of Mac OS X 10.0.** Early Aqua is the source of the rules, not of the pixels.
+- **Accounts and passwords.** The lock screen is a cover, not security, and nothing should call it that.
+- **New fonts or a theme for each app.** Open Sans and Fira Code stay.
+
+## What was considered
+
+| Question | Chosen | Not chosen |
+| --- | --- | --- |
+| Where to build it | A clean repository, with the code that matters | Reworking VentureOS in place, which means migrating every document and keeping the old look alive meanwhile. Starting from nothing, which throws away a kernel, shell, and tools that work |
+| Language | C# on Cosmos | Embedded Swift, tried in Osmium |
+| Format | Its own, starting from Hudini's current spec | Following Hudini, which puts games first. Keeping VentureOS's old copy, which lacks stacks, forms, and tabs |
+| Look | Early Aqua's rules, rebuilt | Adjusting VentureOS's gel and glass. Leaving Aqua behind. A faithful copy of 10.0 |
+| License | MPL 2.0, which keeps Rhodium's files open and leaves apps to their authors | GPL 3.0 and EUPL 1.2 |
+
+## What worked in CityLimits and Distro Tycoon 2
+
+- **A core with clear ways in and out.** CityLimits' simulation knows nothing of windows. Commands go in, events come out,
+  and drawing changes nothing.
+- **Built-in content follows everyone's rules.** The base game is read by the code that reads mods.
+- **One window, one job.** Most windows are a document and a small file of behavior.
+- **Windows fit what they say.** Stacks and wrapped text give a window its height.
+- **One thing leads** in each window.
+- **Features came from use.** Popups, scrolling pages, and full-screen documents each answered a window that needed one.
+- **One contract for every app.** In Distro Tycoon 2 it's a view, menus, a refresh, and events.
+- **One accent colors everything,** and tests check that text reads on all of them.
+
+One lesson came the hard way. CityLimits' map moved while a list had the arrow keys, and one Escape did two things. Who has
+the keyboard is decided in one place from the start.
+
+## What comes from VentureOS
+
+From commit [`b2d5be2`](https://github.com/tonytins/VentureOS/commit/b2d5be2638c383243d33dff06c7e7b3dbb07b3a8).
+
+| | Parts |
+| --- | --- |
+| **Mostly as is** | The kernel and boot steps, the command shell, Lua, bundles, processes, string tables, the XML reader, networking, vdb's encryption, glass, icons and images, fonts, and wallpapers |
+| **Adapted** | Roundhouse, airo, vdb, the built-in apps, and the tests for whatever moves |
+| **Rebuilt** | The format's reader and schema, layout and control drawing, the palette, window management, and the session |
+| **Left behind** | Gel, the old root and Hudini's copied examples, old release notes, the changelog, the scorecard, and past designs |
+
+VentureOS's code is in the public domain, so it can come under the MPL. Fonts and pictures keep their own licenses.
+
+"Mostly as is" still means renamed, read through, and tested here. History stays in VentureOS, so each commit that brings
+something over names where it came from.
+
+## Names
+
+- The project is **Rhodium**. Namespaces start with `Rhodium`, and its apps' identifiers with `dev.tonytins.rhodium`.
+- The table Lua code reaches the system through gets a neutral name rather than Rhodium's, so a rename never breaks an app.
+- Roundhouse and airo keep their names. Releases keep the train theme.
+
+## The desktop's structure
+
+The session puts these together and decides none of their rules:
+
+| Part | Decides |
+| --- | --- |
+| Windows | Which are open, their order, and where they are |
+| Keyboard | Who gets a key |
+| Menus | What the menu bar shows, and what a choice reports |
+| Apps | What's running, what's restarted, and what crashed |
+| Notifications | What's shown, waiting, or kept |
+| Look | The palette, sizes, and settings everything draws with |
+
+- **Input, then update, then draw.** Drawing changes nothing.
+- **The system draws the menu bar,** so it's there whatever app fails. Its menus come from the app in front.
+- **Files is an ordinary app** that's also the default desktop app: the one that's active when no other is.
+
+## The interface format
+
+### The root and the spec
+
+- The root is `<Interface version="1">`, and any other is refused. There's no `<UIScript>` alias, since there are no old
+  documents to open.
+- `version` stays `1` while the format is a draft. `requires` isn't carried over: with one reader, an unknown element
+  already refuses the document.
+- Documents keep the `.uix` extension.
+- The spec lives in `docs/interface/`, under CC0, and starts from Hudini's `docs/uiscript/UIX.md` at `a16839a`. A section
+  goes in only when the reader, the drawing, and Roundhouse support it.
+
+### What goes in, and when
+
+| Release | Parts |
+| --- | --- |
+| 0.2 | `<Window>`, `<Panel>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; color and size roles, and ready-made styles |
+| 0.3 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
+| 0.4 | `<Shell>` |
+
+Left out: `<Drawer>`, which has no use here yet, and Hudini's grid of controls, since `<Grid>` already means a grid of items
+to choose from.
+
+Each control in 0.3 arrives with a built-in app that uses it. One nothing needs waits.
+
+- **Ready-made styles** are `heading`, `value`, `dim`, `primary`, `good`, `warning`, and Rhodium's own `readout`, for a
+  display such as Calculator's.
+- **Default and cancel.** `<Form default="…" cancel="…">` names the buttons Enter and Escape press. `default="true"` on a
+  button is for a window with no form. A document that uses both for different buttons is refused.
+- **Focus.** Tab moves within the front window and never wanders into the menu bar or dock. Arrow keys stay in the list,
+  popup, or slider that has them.
+
+### `<Shell>`
+
+One interface that fills the screen, with no frame, title bar, or shadow. The document doesn't say what it's for: the
+system puts it in a place, and the place has the rules.
+
+| Place | Sits | Rules |
+| --- | --- | --- |
+| Desktop | Behind every window, over the wallpaper | One, belonging to the desktop app. What it doesn't paint shows the wallpaper |
+| App | Over the desktop. Behind windows, or with `modal="true"`, in front of its own app's | One at a time. A second is refused, naming the app that has it. It goes when its app does |
+| Lock | Over everything, the menu bar and dock included | The system's alone |
+
+- **Layout.** Its background covers the screen. Its controls are laid out between the menu bar and the dock, except on the
+  lock screen, which has the whole screen.
+- **Tabs** go across the top of its content, as in a window. **Toolbar items and titles** refuse the document, since
+  there's no title bar for them.
+- **Menus** join the menu bar while it's active. The lock screen has none.
+- **The menu bar and dock stay above** the desktop and app places, so there's always a way out.
+
+**The desktop app can be replaced.** Files is the default, and its desktop starts out empty. Another app can take the
+place, and if it fails to start or crashes, Files comes back. Because the system draws the menu bar and Dock is an app of
+its own, neither depends on which app has the desktop.
+
+**The lock screen** is a clock, with a line below saying that Space unlocks it. While it's up, nothing else is drawn or
+takes input, vdb included. Apps keep running, and notifications wait in the history. The system handles unlocking itself,
+and draws a plain clock and hint if the document can't be read.
+
+In the docs, **the command shell** is the prompt, and **a shell screen** is one of these.
+
+## The look
+
+### Rules
+
+1. **One thing leads.** A window has one heading, value, or button that's read first.
+2. **Compact.** Room goes to content, not to what's around it.
+3. **The accent marks state:** chosen, on, focused, or the button that answers. It never decorates.
+4. **Surfaces step:** wallpaper, striped chrome, flat panes and sidebars, then inset fields.
+5. **Bevels explain controls.** What can be pressed is raised, and what holds a value is inset. Everything else is flat.
+6. **Pinstripes belong to chrome,** never to a pane, sidebar, list, field, or menu.
+7. **A checked button is graphite,** so it never looks like the button that answers.
+8. **The front window is obvious.** The ones behind lose their color and most of their shadow.
+9. **Roles carry the look.** An app asks for `secondaryText`, and the system decides what that is today. An exact color
+   stays exact.
+
+### Surfaces and text
+
+These values, and those below, came from a mockup Tony Bark reviewed. They're a start.
+
+| Role | Light | Dark |
+| --- | --- | --- |
+| Text | `#1C1C1F` | `#F1F2F5` |
+| Secondary text | `#50525B` | `#B3B6C0` |
+| Quiet text | `#666873` | `#8B8F9C` |
+| Chrome | `#ECEDF0` | `#252830` |
+| Pane | `#FFFFFF` | `#1B1D22` |
+| Alternate row | `#F7F7F9` | `#20232A` |
+| Sidebar | `#E7E9ED` | `#20232A` |
+| Line | `#C8CBD2` | `#3D414C` |
+| Window edge | `#797D87` | `#07090D` |
+| Field, and its edge | `#FFFFFF`, `#8A8E98` | `#121419`, `#4A4F5B` |
+| Slider track, and its edge | `#CBCFD7`, `#8A8E98` | `#111318`, `#424651` |
+| Readout, its text, and its edge | `#E7F3D6`, `#203020`, `#7F8A72` | `#1A3323`, `#D9F4D9`, `#0D1811` |
+| Selection behind, and its text | `#CFD2DA` to `#C2C6CF`, `#1C1C1F` | `#434854` to `#3A3E49`, `#F1F2F5` |
+
+Quiet text is for placeholders and what's turned off. It reads at 4.5 to 1 on chrome, panes, and sidebars, but only at 2.5
+to 1 on dark mode's alternate button, so it never goes there.
+
+### Buttons
+
+Each face is a gradient from top to bottom, inside a 1-pixel edge, with a light line along the top and a 1-pixel lip below.
+
+| Face | For | Light: top, bottom, edge, text | Dark: top, bottom, edge, text |
+| --- | --- | --- | --- |
+| Standard | Most buttons | `#FDFDFE` `#E6E8ED` `#888C96` `#1C1C1F` | `#3F4450` `#2F333C` `#16181E` `#F1F2F5` |
+| Alternate | A group set apart, with `tone="alternate"` | `#EAEBEF` `#D5D8DE` `#7D818B` `#1C1C1F` | `#4A4F5C` `#393D47` `#13151A` `#F1F2F5` |
+| Checked | One that's on | `#50545E` `#353941` `#24272E` `#FFFFFF` | `#D8DBE1` `#BEC3CD` `#7E8492` `#15171C` |
+| Disabled | One that's turned off | `#F1F2F5` `#E4E6EA` `#B7BAC2` `#666873` | `#2B2E36` `#252830` `#3B3F49` `#8B8F9C` |
+| Default | The one that answers | The accent | The accent |
+
+### The accent
+
+There are nine ready-made accents and any custom color. The chosen color gives its hue, and the system works out a top,
+middle, and bottom for each theme, with text to go on them.
+
+**The rule:** light mode darkens the color until white text reaches 4.5 to 1 on every part of the fill, and dark mode
+lightens it until near-black text does. The same colors are used for selections, a checked box, a filled slider, and the
+active tab. A focus ring has to reach 3 to 1 against what's around it.
+
+VentureOS limited how bright an accent could be, which wasn't enough: white text on its standard blue reads at 3.8 to 1,
+and eight of its nine ready-made colors fall short of 4.5. Some will look different here, and yellow turns brown in light
+mode. The mockup's blue is the example to match:
+
+| Blue | Top | Middle | Bottom | Text |
+| --- | --- | --- | --- | --- |
+| Light | `#2873D8` | `#1B66CE` | `#154FA8` | `#FFFFFF` |
+| Dark | `#72B5FF` | `#5AA8FF` | `#4694EC` | `#061322` |
+
+### Sizes
+
+| Part | Size |
+| --- | --- |
+| Text | `caption` 11, `body` 13, `title` 17, `largeTitle` 22 |
+| Corners | 9 on windows, 4 on controls, 3 on a readout, and none when square corners are chosen |
+| Title bar | 26, and taller with toolbar items |
+| Buttons and fields | 27 high |
+| Rows | 22 in a list, 23 in a sidebar |
+| Window buttons | 11 across, at the left |
+
+There's one weight of Open Sans, so bold text is drawn twice, a pixel apart, as in VentureOS.
+
+Calculator is the window to compare against: 208 by 278, with keys 44 by 34 and 4 apart, a readout at the top, operators in
+the alternate tone, and `=` as the default.
+
+### Shadows
+
+The mockup's shadow was drawn for a browser. On screen, start from Hudini's, which was measured from macOS:
+
+| Window | Blur | Drop | Drawn in by | Strength |
+| --- | --- | --- | --- | --- |
+| In front | 10 | 12 | 5 | Full, black at 43% |
+| Behind | 6 | 6 | 3 | 55% of that |
+
+The canvas has no graphics card behind it, and a change can redraw the whole screen. Shadows are made once for each kind of
+window and theme, then drawn as pictures. If QEMU still struggles, the blur shrinks first.
+
+### Pinstripes and glass
+
+- **Pinstripes** are 1-pixel white lines every 3 pixels, at 68% in light and 3.6% in dark. They're on unless turned off in
+  Settings, by the `appearance` command, or in `appearance.xml`. The readout's lines go with them.
+- **Glass** stays on the menu bar when it's set to translucent, the dock, toasts, the notification history, and status
+  panels. It isn't used on windows or menus. Reduce Transparency makes all of it opaque.
+
+## Releases
+
+[The roadmap](../ROADMAP.md) has them. In short: 0.1 boots to the command shell, 0.2 brings the desktop, 0.3 the rest of the
+controls, 0.4 shell screens, and 0.5 the remaining apps.
+
+Stacks are in 0.2 because layout is the base of the drawing code. The format and the look arrive together, since the new
+drawing code needs both. That leaves Rhodium with no desktop until 0.2.
+
+## Risks
+
+- **0.2 is large.** The format, the drawing, the session, and three tools change at once. It needs a plan of its own, with
+  the smallest window that works as its first step.
+- **Untried controls.** The mockup covers windows, buttons, fields, lists, sliders, progress bars, and the readout. Tabs,
+  checkboxes, popups, forms, scroll bars, menus, and shell screens need one before they're drawn.
+- **Custom accents.** Any color can be chosen, so the accent rule has to be tested well past the nine.
+- **Small targets.** Rows and buttons are compact. A row takes a click across its whole width, and everything works from the
+  keyboard.
+- **Drawing cost.** Shadows and pinstripes are both more work than VentureOS did. Check them in QEMU, not only in
+  Roundhouse.
+- **Parts that worked because of what was around them.** "Mostly as is" is a guess until each part runs here.
+
+## Still open
+
+- **What the Lua table is called.** `system` is the suggestion, but there's already a permission scope with that name.
+- **What vdb is called.** It was named for VentureOS.
+- **Release names**, starting with 0.1's.
+- **How someone picks another desktop app,** and what in an app says it can be one. For 0.4.
+- **Where someone locks the screen from,** such as a menu item or a command. For 0.4.

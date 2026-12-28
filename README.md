@@ -1,0 +1,39 @@
+# Rhodium
+
+A hobby operating system written in C# on [Cosmos](https://github.com/CosmosOS/Cosmos), with a desktop in the spirit
+of early Aqua and apps written in Lua.
+
+> **There's nothing to run yet.** Rhodium is being planned, and this repository holds its design and roadmap. Code
+> arrives with 0.1.
+
+## What it will be
+
+- **A kernel in C#,** compiled ahead of time, that boots in QEMU on x64, with ARM64 kept building.
+- **A desktop** with a menu bar, a dock, and compact windows, in light and dark, with one accent color you choose.
+- **Apps as bundles:** a folder with an interface in XML and its behavior in Lua. The built-in apps use the same API as
+  any other.
+- **Its own tools:** Roundhouse, an IDE with an interface designer; airo, which builds and tests apps; and vdb, which
+  sends them to a running system.
+
+[The design](docs/design/2026-12-27-rhodium-design.md) says how, and [the roadmap](docs/ROADMAP.md) says in what order.
+
+## Where it comes from
+
+Rhodium starts over from [VentureOS](https://github.com/tonytins/VentureOS), by the same author. The parts that worked
+come across, and the interface format, the look, and the desktop's structure are rebuilt. To try something that boots
+today, try that.
+
+## Contributing
+
+Ideas and questions are welcome as issues. [AGENTS.md](AGENTS.md) has the rules every change follows, for people as well
+as coding agents.
+
+## License
+
+Rhodium is under the [Mozilla Public License 2.0](LICENSE). Changes to its files stay open, and apps written for it can
+use any license. Fonts, wallpapers, and other work from elsewhere will keep their own licenses, listed when they arrive.
+
+## Credits
+
+The look learns from Mac OS X's early Aqua and GNOME's Human Interface Guidelines. The interface format grew out of
+[Hudini](https://github.com/tonytins/Hudini)'s UIScript, which was inspired by The Sims Online's interface files.

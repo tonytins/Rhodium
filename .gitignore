@@ -1,0 +1,28 @@
+# .NET and Cosmos build output
+bin/
+obj/
+output-*/
+dist/
+TestResults/
+*.iso
+*.img
+
+# Swift build output, for vdb
+.build/
+.swiftpm/
+
+# Editors and operating systems
+.DS_Store
+.idea/
+.obsidian/
+.vs/
+*.user
+*.swp
+
+# App bundles such as Files.app are part of the system. A global ignore for
+# macOS applications (*.app) would otherwise leave them out.
+!*.app
+
+# Personal files: notes, preferences, and keys a development build trusts
+*.local
+*.local.*
