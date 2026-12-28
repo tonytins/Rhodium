@@ -23,7 +23,7 @@ including rules for parts that aren't here yet. Read the guide for the work at h
 - `src/Rhodium.Kernel` is the kernel, on Cosmos. `RhodiumKernel` is its entry point, `KernelLog` writes to the serial port
   and the console, and `KernelPanic` stops a boot that can't go on. `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
-  step means, and `SystemVersion` says which build this is.
+  step means, `Shell/` runs a line typed at the prompt, and `SystemVersion` says which build this is.
 - `src/Rhodium.Interface` is the formats interfaces are written in, so far `Xml/`, which reads the part of XML they use,
   and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
 - `tests/Rhodium.Common.Tests` covers both.
