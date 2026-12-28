@@ -83,8 +83,9 @@ something over names where it came from.
 ## Names
 
 - The project is **Rhodium**. Namespaces start with `Rhodium`, and its apps' identifiers with `dev.tonytins.rhodium`.
-- The table Lua code reaches the system through gets a neutral name rather than Rhodium's, so a rename never breaks an app.
-- Roundhouse and airo keep their names. Releases keep the train theme.
+- Lua code reaches the system through a table called `foundation`, after Swift's Foundation. It isn't named for Rhodium, so a
+  rename never breaks an app. Shared modules follow it, such as `foundation.args`.
+- Roundhouse and airo keep their names. Releases are named from astronomy.
 
 ## The desktop's structure
 
@@ -289,8 +290,7 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 
 ## Still open
 
-- **What the Lua table is called.** `system` is the suggestion, but there's already a permission scope with that name.
 - **What vdb is called.** It was named for VentureOS.
-- **Release names**, starting with 0.1's.
+- **Which part of astronomy** releases are named from, starting with 0.1's.
 - **How someone picks another desktop app,** and what in an app says it can be one. For 0.4.
 - **Where someone locks the screen from,** such as a menu item or a command. For 0.4.
