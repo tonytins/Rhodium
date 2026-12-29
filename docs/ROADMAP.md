@@ -27,8 +27,8 @@ Each phase leaves the project building, with its tests passing.
 - [x] Phase 2: The kernel-free core. The command shell, Lua, bundles, processes, string tables, and the XML reader, with
   their tests.
 - [ ] Phase 3: The kernel. Boot steps, storage, and the system's files, ending at a prompt that runs commands.
-- [ ] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down. It ends by handing the work
-  over to sessions in this repository.
+- [ ] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down. It ends
+  by handing the work over to sessions in this repository.
 
 0.1 is done when a boot in QEMU reaches the prompt, a Lua command runs from it, and a failing command returns to it.
 

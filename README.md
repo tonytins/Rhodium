@@ -9,8 +9,8 @@ of early Aqua and apps written in Lua.
 ## What it will be
 
 - **A kernel in C#,** compiled ahead of time, that boots in QEMU on x64, with ARM64 kept building.
-- **A desktop** with a menu bar, a dock, and compact windows, in light and dark, with one accent color you choose.
-- **Apps as bundles:** a folder with an interface in XML and its behavior in Lua. The built-in apps use the same API as
+- **A desktop** with a menu bar, a dock, and compact windows, in light and dark, with one accent colour you choose.
+- **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
 - **Its own tools:** Roundhouse, an IDE with an interface designer; airo, which builds and tests apps; and vdb, which
   sends them to a running system.
@@ -44,10 +44,10 @@ today, try that.
 Ideas and questions are welcome as issues. [AGENTS.md](AGENTS.md) has the rules every change follows, for people as well
 as coding agents.
 
-## License
+## Licence
 
 Rhodium is under the [Mozilla Public License 2.0](LICENSE). Changes to its files stay open, and apps written for it can
-use any license. Fonts, wallpapers, and other work from elsewhere will keep their own licenses, listed when they arrive.
+use any licence. Fonts, wallpapers, and other work from elsewhere will keep their own licences, listed when they arrive.
 
 ## Credits
 

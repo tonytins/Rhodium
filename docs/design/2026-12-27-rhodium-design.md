@@ -14,7 +14,7 @@ building begins, and change when they're seen on a screen.
 - **The interface format had two homes.** VentureOS's reader followed an old copy of UIScript, while
   [Hudini](https://github.com/tonytins/Hudini) kept the spec and grew it for games. A game and a desktop need different
   things, and neither list is the other's.
-- **The look had piled up.** Glass, gel, ink overlays, and libadwaita's colors each came for a reason, but together a
+- **The look had piled up.** Glass, gel, ink overlays, and libadwaita's colours each came for a reason, but together a
   window carried more shine than its structure needed.
 - **A few parts did too much.** The desktop session handled windows, menus, running apps, notifications, and the
   wallpaper. Files was the desktop, and also held the menu bar.
@@ -47,19 +47,19 @@ A clean repository means none of this has to keep old documents or an old deskto
 | Language | C# on Cosmos | Embedded Swift, tried in Osmium |
 | Format | Its own, starting from Hudini's current spec | Following Hudini, which puts games first. Keeping VentureOS's old copy, which lacks stacks, forms, and tabs |
 | Look | Early Aqua's rules, rebuilt | Adjusting VentureOS's gel and glass. Leaving Aqua behind. A faithful copy of 10.0 |
-| License | MPL 2.0, which keeps Rhodium's files open and leaves apps to their authors | GPL 3.0 and EUPL 1.2 |
+| Licence | MPL 2.0, which keeps Rhodium's files open and leaves apps to their authors | GPL 3.0 and EUPL 1.2 |
 
 ## What worked in CityLimits and Distro Tycoon 2
 
 - **A core with clear ways in and out.** CityLimits' simulation knows nothing of windows. Commands go in, events come out,
   and drawing changes nothing.
 - **Built-in content follows everyone's rules.** The base game is read by the code that reads mods.
-- **One window, one job.** Most windows are a document and a small file of behavior.
+- **One window, one job.** Most windows are a document and a small file of behaviour.
 - **Windows fit what they say.** Stacks and wrapped text give a window its height.
 - **One thing leads** in each window.
 - **Features came from use.** Popups, scrolling pages, and full-screen documents each answered a window that needed one.
 - **One contract for every app.** In Distro Tycoon 2 it's a view, menus, a refresh, and events.
-- **One accent colors everything,** and tests check that text reads on all of them.
+- **One accent colours everything,** and tests check that text reads on all of them.
 
 One lesson came the hard way. CityLimits' map moved while a list had the arrow keys, and one Escape did two things. Who has
 the keyboard is decided in one place from the start.
@@ -75,7 +75,7 @@ From commit [`b2d5be2`](https://github.com/tonytins/VentureOS/commit/b2d5be2638c
 | **Rebuilt** | The format's reader and schema, layout and control drawing, the palette, window management, and the session |
 | **Left behind** | Gel, the old root and Hudini's copied examples, old release notes, the changelog, the scorecard, and past designs |
 
-VentureOS's code is in the public domain, so it can come under the MPL. Fonts and pictures keep their own licenses.
+VentureOS's code is in the public domain, so it can come under the MPL. Fonts and pictures keep their own licences.
 
 "Mostly as is" still means renamed, read through, and tested here. History stays in VentureOS, so each commit that brings
 something over names where it came from.
@@ -120,7 +120,7 @@ The session puts these together and decides none of their rules:
 
 | Release | Parts |
 | --- | --- |
-| 0.2 | `<Window>`, `<Panel>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; color and size roles, and ready-made styles |
+| 0.2 | `<Window>`, `<Panel>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; colour and size roles, and ready-made styles |
 | 0.3 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
 | 0.4 | `<Shell>` |
 
@@ -175,8 +175,8 @@ In the docs, **the command shell** is the prompt, and **a shell screen** is one 
 5. **Bevels explain controls.** What can be pressed is raised, and what holds a value is inset. Everything else is flat.
 6. **Pinstripes belong to chrome,** never to a pane, sidebar, list, field, or menu.
 7. **A checked button is graphite,** so it never looks like the button that answers.
-8. **The front window is obvious.** The ones behind lose their color and most of their shadow.
-9. **Roles carry the look.** An app asks for `secondaryText`, and the system decides what that is today. An exact color
+8. **The front window is obvious.** The ones behind lose their colour and most of their shadow.
+9. **Roles carry the look.** An app asks for `secondaryText`, and the system decides what that is today. An exact colour
    stays exact.
 
 ### Surfaces and text
@@ -216,15 +216,15 @@ Each face is a gradient from top to bottom, inside a 1-pixel edge, with a light 
 
 ### The accent
 
-There are nine ready-made accents and any custom color. The chosen color gives its hue, and the system works out a top,
+There are nine ready-made accents and any custom colour. The chosen colour gives its hue, and the system works out a top,
 middle, and bottom for each theme, with text to go on them.
 
-**The rule:** light mode darkens the color until white text reaches 4.5 to 1 on every part of the fill, and dark mode
-lightens it until near-black text does. The same colors are used for selections, a checked box, a filled slider, and the
+**The rule:** light mode darkens the colour until white text reaches 4.5 to 1 on every part of the fill, and dark mode
+lightens it until near-black text does. The same colours are used for selections, a checked box, a filled slider, and the
 active tab. A focus ring has to reach 3 to 1 against what's around it.
 
 VentureOS limited how bright an accent could be, which wasn't enough: white text on its standard blue reads at 3.8 to 1,
-and eight of its nine ready-made colors fall short of 4.5. Some will look different here, and yellow turns brown in light
+and eight of its nine ready-made colours fall short of 4.5. Some will look different here, and yellow turns brown in light
 mode. The mockup's blue is the example to match:
 
 | Blue | Top | Middle | Bottom | Text |
@@ -281,7 +281,7 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
   the smallest window that works as its first step.
 - **Untried controls.** The mockup covers windows, buttons, fields, lists, sliders, progress bars, and the readout. Tabs,
   checkboxes, popups, forms, scroll bars, menus, and shell screens need one before they're drawn.
-- **Custom accents.** Any color can be chosen, so the accent rule has to be tested well past the nine.
+- **Custom accents.** Any colour can be chosen, so the accent rule has to be tested well past the nine.
 - **Small targets.** Rows and buttons are compact. A row takes a click across its whole width, and everything works from the
   keyboard.
 - **Drawing cost.** Shadows and pinstripes are both more work than VentureOS did. Check them in QEMU, not only in

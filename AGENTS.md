@@ -45,7 +45,7 @@ List each one here in the change that adds it, with what it's for and what it ma
   names that say Venture.
 - Bring its tests with it, and run them. A part isn't over until it works here.
 - Say in the commit message which VentureOS commit it came from, since its history stays there.
-- VentureOS's code is in the public domain, so it can come across under Rhodium's license. Its fonts, wallpapers, and
+- VentureOS's code is in the public domain, so it can come across under Rhodium's licence. Its fonts, wallpapers, and
   other work from elsewhere keep their own.
 - Don't copy `*.local` files. One of them can hold the keys a development build trusts.
 
@@ -68,7 +68,7 @@ cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time
 - Kernel code is checked by booting it in QEMU and reading the console or serial log. If you can't boot, say so.
 - Both architectures keep building. Guard x64-only code, and note it.
 - A new test fails without the change it covers.
-- A test fails because something is broken, not because a label, a color, or an app's layout was changed on purpose. The
+- A test fails because something is broken, not because a label, a colour, or an app's layout was changed on purpose. The
   system's tests use samples of their own, and never open a built-in app. A built-in app has its own tests, beside it.
 - Report the checks that ran, and anything important that couldn't be checked.
 
@@ -114,17 +114,18 @@ boot with it. A new dependency or a version bump is a change of its own, called 
 ## Interface
 
 - Write as much of a window as possible in `.uix`. Code owns what the format can't describe.
-- Ask for roles, such as `secondaryText`, not colors. A new look has to reach every app without the app changing.
+- Ask for roles, such as `secondaryText`, not colours. A new look has to reach every app without the app changing.
 - Let a window fit what it says. Use stacks and wrapped text over fixed positions, so new words don't mean moving
   controls.
 - **One thing leads.** A window has one heading, value, or button that's read first.
-- **The accent marks state**: what's chosen, focused, or answers. Never rely on color alone to say something.
+- **The accent marks state**: what's chosen, focused, or answers. Never rely on colour alone to say something.
 - Text and controls stay readable on every accent, in light and dark. Tests hold them to it.
 - A control goes in when a built-in app uses it. The spec, the reader, the drawing, and Roundhouse change together.
 - Every control works from the keyboard. Escape keeps things as they are, and Enter never deletes something or agrees to it
   unless the person chose that button.
-- New text a person reads goes in the `.cst` tables, not in C#, Lua, or a `.uix` document. Errors for developers and the
-  kernel's log stay in code.
+- New text a person reads goes in the `.cst` tables, not in C#, Lua, or a `.uix` document. The command shell's messages
+  stay in code, its Lua commands' included: the tables are on the disk, and the shell has to work without it. So do errors
+  for developers and the kernel's log.
 
 ## The formats
 
@@ -153,7 +154,7 @@ built-in app, tool, and document in the same change.
   Don't mistake less code or a direct first version for simplicity: choose the shape that is easiest to understand,
   change, and get right. Keep complexity when a real requirement needs it, and don't add machinery for a feature the
   project doesn't need yet.
-- **Say what you're unsure of**: assumptions, unchecked behavior, and what needs testing.
+- **Say what you're unsure of**: assumptions, unchecked behaviour, and what needs testing.
 
 ### Separate concerns
 
@@ -163,13 +164,13 @@ thing, and build the whole by putting them together.
 - **Give each decision one owner**, and have everything else ask it. Two places that both decide will disagree.
 - **Split by what changes for different reasons.** What the system does, how it looks, what it's called, and how it's kept
   on disk each change on their own.
-- **Keep what's for show apart from what counts.** A label, an icon, or a color reads the system and never steers it.
+- **Keep what's for show apart from what counts.** A label, an icon, or a colour reads the system and never steers it.
 - **Keep the rule apart from the means.** Whoever carries something out is told what to do, not which case it's in: a
   confirmation is handed what to do with the answer. The rule can then be tested with no screen.
 - **Pass plain values across the line.** If one side has to know how the other works, the line is in the wrong place.
 - **Add a piece before another case.** When a third kind joins a rule written for two, take the rule out first, and the
   new kind becomes one more value handed to it.
-- **Split when there are two concerns, not to be tidy.** Something only ever changed, read, and tested with its neighbor
+- **Split when there are two concerns, not to be tidy.** Something only ever changed, read, and tested with its neighbour
   belongs with it. A layer that only passes things along separates nothing.
 
 ### Never crash (outranks feature work)
@@ -194,7 +195,7 @@ open.
 - Write code a reader can follow without holding too much in mind.
 - Make the flow easy to follow: avoid deep nesting, hidden control flow, and compressed logic.
 - Keep necessary complexity visible rather than hiding it behind indirection or shorter syntax.
-- Refactor when the result is easier to understand in context, not merely shorter or different, and keep the behavior.
+- Refactor when the result is easier to understand in context, not merely shorter or different, and keep the behaviour.
 
 ### Voice
 
@@ -206,11 +207,11 @@ avoid padding.
 - Explain uncertainty and trade-offs when they affect a decision.
 - Keep questions for decisions the reader must make.
 - Don't make software or an agent talk about itself.
+- Write in Canadian English: docs, comments, and everything a person reads. Names in code follow .NET, such as `Color`.
 
 #### The system
 
-How an agent writes text a person using Rhodium reads. Tony Bark and other developers write it however they like. It's in
-American English.
+How an agent writes text a person using Rhodium reads. Tony Bark and other developers write it however they like.
 
 **The system** is the desktop, the command shell, Settings, alerts, and notifications. It reads like a well-made tool.
 
