@@ -105,7 +105,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         AppearanceCommand appearance = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         opened.Register(appearance);
-        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, dialogs, clipboard, typeface, held, () => appearance.Current));
+        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, dialogs, clipboard, typeface, held, paths.DesktopApp, () => appearance.Current));
         return opened;
     }
 

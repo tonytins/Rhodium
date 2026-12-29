@@ -15,7 +15,7 @@ internal sealed class AppUseException(string message) : Exception(message);
 /// </summary>
 /// <remarks>
 /// Things are named as they are in the window's document. The system writes an alert's document itself, so an alert's
-/// buttons go by what they say.
+/// buttons go by what they say, and its field is <c>field</c>.
 /// </remarks>
 internal sealed class AppUser(SimulatedSystem system)
 {
@@ -241,7 +241,7 @@ internal sealed class AppUser(SimulatedSystem system)
     private static InterfaceElement? Find(DesktopWindow window, string name)
     {
         var named = window.View.Document.Find(name);
-        if (!window.IsAlert || named is TextElement)
+        if (!window.IsAlert || named is TextElement or TextFieldElement)
             return named;
         return window.View.Document.Elements.OfType<ButtonElement>().FirstOrDefault(button => window.View.TextOf(button) == name);
     }

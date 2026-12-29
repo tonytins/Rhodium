@@ -16,6 +16,9 @@ internal interface IControlHost
 
     /// <summary>Says it may need another size, or shows another pane, so everything has to be placed again.</summary>
     void Rearrange();
+
+    /// <summary>Shows the pane a button is for.</summary>
+    void ShowPane(ButtonControl button);
 }
 
 /// <summary>

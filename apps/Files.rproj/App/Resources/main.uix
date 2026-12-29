@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A folder, as icons or as a list. The code fills both, and the buttons at the end of the toolbar choose which shows. -->
+<Interface version="1">
+  <Window width="396" height="286" resizable="true" minWidth="300" minHeight="160"/>
+
+  <String name="home" table="1" key="home"/>
+  <String name="apps" table="1" key="apps"/>
+  <String name="system" table="1" key="system"/>
+  <String name="newWindow" table="1" key="newWindow"/>
+  <String name="newFolder" table="1" key="newFolder"/>
+  <String name="open" table="1" key="open"/>
+  <String name="rename" table="1" key="rename"/>
+  <String name="delete" table="1" key="delete"/>
+  <String name="asIcons" table="1" key="asIcons"/>
+  <String name="asList" table="1" key="asList"/>
+  <String name="sortBy" table="1" key="sortBy"/>
+  <String name="name" table="1" key="name"/>
+  <String name="size" table="1" key="size"/>
+  <String name="refresh" table="1" key="refresh"/>
+  <String name="go" table="1" key="go"/>
+  <String name="back" table="1" key="back"/>
+  <String name="forward" table="1" key="forward"/>
+  <String name="enclosing" table="1" key="enclosing"/>
+
+  <Menu role="file">
+    <MenuItem name="newWindow" string="newWindow" shortcut="Ctrl+N"/>
+    <MenuItem name="newFolder" string="newFolder" shortcut="Ctrl+Shift+N"/>
+    <MenuSeparator/>
+    <MenuItem name="open" string="open" shortcut="Ctrl+O"/>
+    <MenuItem name="rename" string="rename" shortcut="Ctrl+E"/>
+    <MenuItem name="delete" string="delete" shortcut="Ctrl+D"/>
+  </Menu>
+  <Menu role="view">
+    <MenuItem name="viewIcons" string="asIcons" shortcut="Ctrl+1"/>
+    <MenuItem name="viewList" string="asList" shortcut="Ctrl+2"/>
+    <MenuSeparator/>
+    <Menu string="sortBy">
+      <MenuItem name="sortName" string="name"/>
+      <MenuItem name="sortSize" string="size"/>
+    </Menu>
+    <MenuItem name="refresh" string="refresh" shortcut="Ctrl+R"/>
+  </Menu>
+  <Menu string="go">
+    <MenuItem name="goBack" string="back" shortcut="Ctrl+B"/>
+    <MenuItem name="goForward" string="forward" shortcut="Ctrl+F"/>
+    <MenuItem name="goUp" string="enclosing" shortcut="Ctrl+U"/>
+    <MenuSeparator/>
+    <MenuItem name="goHome" string="home" shortcut="Ctrl+Shift+H"/>
+    <MenuItem name="goApps" string="apps" shortcut="Ctrl+Shift+A"/>
+    <MenuItem name="goSystem" string="system" shortcut="Ctrl+Shift+S"/>
+  </Menu>
+
+  <Toolbar>
+    <HStack joined="true"><Button name="back" symbol="back"/><Button name="forward" symbol="forward"/></HStack>
+    <TextField name="path" maximumLength="1024"/>
+    <HStack joined="true">
+      <Button name="asIcons" symbol="icons" pane="iconsPane"/>
+      <Button name="asList" symbol="list" pane="listPane"/>
+    </HStack>
+  </Toolbar>
+
+  <Sidebar width="124">
+    <List name="places">
+      <Item name="home" string="home"/>
+      <Item name="apps" string="apps"/>
+      <Item name="system" string="system"/>
+    </List>
+  </Sidebar>
+
+  <Pane name="iconsPane"><Grid name="icons" x="0" right="0" y="0" bottom="24" frame="false"/></Pane>
+  <Pane name="listPane"><List name="list" x="0" right="0" y="0" bottom="24" frame="false"/></Pane>
+  <Text name="says" x="10" right="22" bottom="4" style="dim" overflow="shorten"/>
+</Interface>

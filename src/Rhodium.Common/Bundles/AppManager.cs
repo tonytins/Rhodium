@@ -332,6 +332,27 @@ public sealed class AppManager
         return null;
     }
 
+    /// <summary>The same, for what <see cref="OpenApp"/> would open, so its bundle's path will do too.</summary>
+    /// <param name="currentDirectory">Where a relative path starts.</param>
+    public RunningApp? FindOpen(string target, string currentDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(currentDirectory);
+        if (FindOpen(target) is { } named)
+            return named;
+        if (Find(target, currentDirectory) is not { } path)
+            return null;
+
+        try
+        {
+            // A copy of an app is still that app, and it's only open once.
+            return FindOpen(Bundle.Read(path).Identifier);
+        }
+        catch (BundleException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The open app a name, folder name, or identifier belongs to, ignoring case.</summary>
     public RunningApp? FindOpen(string target)
     {

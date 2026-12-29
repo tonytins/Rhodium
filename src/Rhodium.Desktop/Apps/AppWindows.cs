@@ -28,7 +28,13 @@ public sealed class AppWindows(
     /// </summary>
     public Func<string, Picture?>? LoadPicture { get; init; }
 
+    /// <summary>What an app's <c>/</c> is on this computer, or <see langword="null"/> when they're the same, as in the kernel.</summary>
+    public FileRoot? Root { get; init; }
+
     private readonly List<App> apps = [];
+
+    // Apps to open once no app's code is running, with the folder each was asked for from.
+    private readonly Queue<(string App, string Directory)> asked = [];
 
     // Looking through the apps in every frame would be for nothing, until a window closes or an app is asked to quit.
     private bool mayHaveFinished;
@@ -64,6 +70,32 @@ public sealed class AppWindows(
             Dialogs.CloseAbout(app.Shown);
         });
         UiLibrary.Open(owner, bundle, this);
+        DesktopLibrary.Open(owner, bundle, this);
+    }
+
+    /// <summary>
+    /// Asks for an app to be opened, or brought forward when it's open already, at the next <see cref="Tick"/>. Whoever asks can
+    /// be an app itself, and its own code has to finish first.
+    /// </summary>
+    /// <param name="app">Its name, or its bundle's path.</param>
+    /// <param name="directory">Where a path that isn't a full one starts.</param>
+    public void Ask(string app, string directory)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(app);
+        ArgumentNullException.ThrowIfNull(directory);
+        asked.Enqueue((app, directory));
+    }
+
+    /// <summary>Opens an app, or brings its windows forward when it's open already.</summary>
+    /// <param name="output">Where the app writes as it starts, and why it can't.</param>
+    /// <returns>Whether it's open.</returns>
+    public bool OpenOrRaise(AppManager manager, string app, string directory, IShellOutput output)
+    {
+        ArgumentNullException.ThrowIfNull(manager);
+        if (manager.FindOpen(app, directory) is not { } open)
+            return manager.OpenApp(app, directory, output);
+        Raise(open.Owner);
+        return true;
     }
 
     /// <summary>Brings an app's windows to the front, in the order they already have.</summary>
@@ -80,12 +112,33 @@ public sealed class AppWindows(
     }
 
     /// <summary>
-    /// Ends the apps that crashed, saying so, those that were asked to quit, and those whose last window has closed. It's for between frames, when none of
-    /// their code is running, since a window can be closed by the code that's answering it.
+    /// Ends the apps that crashed, saying so, those that were asked to quit, and those whose last window has closed, then opens the
+    /// ones that were asked for. It's for between frames, when none of their code is running, since a window can be closed by the
+    /// code that's answering it.
     /// </summary>
-    public void Tick(Supervisor supervisor)
+    public void Tick(AppManager manager)
     {
-        ArgumentNullException.ThrowIfNull(supervisor);
+        ArgumentNullException.ThrowIfNull(manager);
+        EndFinished(manager.Supervisor);
+
+        // Only those asked for by now: one that asks for another as it opens gets it in the next frame.
+        for (var left = asked.Count; left > 0; left--)
+        {
+            var (app, directory) = asked.Dequeue();
+            if (OpenOrRaise(manager, app, directory, Output))
+                continue;
+
+            // The reason was written, but nobody can read that from here.
+            var text = Dialogs.Text;
+            var name = app[(app.LastIndexOf('/') + 1)..];
+            if (name.EndsWith(Bundle.Extension, StringComparison.OrdinalIgnoreCase))
+                name = name[..^Bundle.Extension.Length];
+            Dialogs.ShowAlert(null, text.With("appNotOpened", name), text["appNotOpenedWhy"], [text["ok"]], cancel: 0);
+        }
+    }
+
+    private void EndFinished(Supervisor supervisor)
+    {
         supervisor.Ended += ReportCrash;
         try
         {

@@ -48,7 +48,7 @@ internal sealed class SimulatedSystem : IDisposable
         SimulatedSystemInfo info = new(version, disk.Root);
         DesktopText text = new(StringTables.Shared(paths.Strings), log);
         Dialogs dialogs = new(windows, new RoughTypeface(), text, version.Number);
-        appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings) { LoadPicture = path => BlankPicture(path, log) };
+        appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings) { LoadPicture = path => BlankPicture(path, log), Root = disk.Root };
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
 
@@ -165,7 +165,7 @@ internal sealed class SimulatedSystem : IDisposable
         {
             now += Frame;
             session.Update(new DesktopInput(pointer.X, pointer.Y, isButtonDown, frame == 0 ? keys : [], now));
-            appWindows.Tick(shell.Apps.Supervisor);
+            appWindows.Tick(shell.Apps);
         }
     }
 

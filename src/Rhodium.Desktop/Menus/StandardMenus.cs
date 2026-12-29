@@ -13,19 +13,17 @@ internal static class StandardMenus
 {
     /// <param name="front">The window in front, or <see langword="null"/>.</param>
     /// <param name="leave">Goes back to the prompt.</param>
+    /// <param name="desktopApp">The app that's always a menu away, or <see langword="null"/>.</param>
     public static IReadOnlyList<BarMenu> For(
-        DesktopWindow? front, WindowManager windows, Dialogs dialogs, Clipboard clipboard, Action leave)
+        DesktopWindow? front, WindowManager windows, Dialogs dialogs, Clipboard clipboard, Action leave,
+        (string Name, Action Open)? desktopApp = null)
     {
         var text = dialogs.Text;
-        List<BarMenu> menus =
-        [
-            new("Rh", BarTitle.System,
-            [
-                new(text["aboutSystem"]) { Chosen = dialogs.ShowAboutSystem },
-                MenuLine.Separator,
-                new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = leave },
-            ]),
-        ];
+        List<MenuLine> system = [new(text["aboutSystem"]) { Chosen = dialogs.ShowAboutSystem }, MenuLine.Separator];
+        if (desktopApp is var (name, open))
+            system.AddRange([new(text.With("openApp", name)) { Chosen = open }, MenuLine.Separator]);
+        system.Add(new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = leave });
+        List<BarMenu> menus = [new("Rh", BarTitle.System, system)];
         if (front is null)
             return menus;
 

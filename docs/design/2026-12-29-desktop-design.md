@@ -1,6 +1,6 @@
 # The 0.2 desktop
 
-**Status:** agreed; phases 1 to 4 are built. Phase 4 was split in two when it began, so there are six. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** agreed; phases 1 to 5 are built. The controls, Files, and Terminal were one phase, and are three, so there are seven. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -96,7 +96,7 @@ Built differently from the plan:
 
 - **`keys`** is a new attribute on `<Button>`. Without it, Calculator could only be used from the keyboard by tabbing.
 - **The `appearance` command** came early, with the theme, the accent, and pinstripes. Dark and the accents couldn't be
-  looked at otherwise. Corners and transparency are still for phase 6.
+  looked at otherwise. Corners and transparency are still for phase 7.
 - **The backdrop** is a plain neutral until there's wallpaper.
 - **An app ends when its last window closes,** and the desktop goes back to the prompt when no window is left, since nothing
   on it could open another.
@@ -105,7 +105,7 @@ Built differently from the plan:
 
 Many windows, and the parts that each decide one thing.
 
-- **Windows:** order, moving, resizing, and closing, with the front one obvious. Minimizing comes in phase 6 with Dock,
+- **Windows:** order, moving, resizing, and closing, with the front one obvious. Minimizing comes in phase 7 with Dock,
   since nothing else can bring a window back.
 - **Keyboard:** one part decides who gets a key. It's written and tested before menus or fields exist to argue over one.
 - **Menus:** the menu bar, submenus, shortcuts, check marks, and the standard menus.
@@ -189,14 +189,67 @@ Built differently from the plan, or from Hudini:
 - **The caret doesn't blink,** so a window with a field in it isn't drawn twice a second for nothing.
 - **Tab always goes to the next control,** so nobody gets stuck in an area. A tab can't be typed there.
 
-### Phase 5: Files and Terminal
+### Phase 5: Files
 
-- Files as an ordinary app that's also the default desktop app, and Terminal with a shell of its own.
+It was one phase with Terminal, which turned out to need a design of its own.
 
-**Done when** Files can reach any folder, open an app, rename and delete a file, and make a folder, and Terminal runs every
-command that doesn't need the console.
+- Files as an ordinary app that's also the default desktop app.
+- What it needs from the system: buttons that choose a pane, files that can be moved, a way to open another app, and an alert
+  that can ask for a name.
 
-### Phase 6: Dock and finish
+**Done when** Files can reach any folder, open an app, rename and delete a file, and make a folder.
+
+**Found out,** in QEMU as before:
+
+- A folder of 400 files opens in about half a second on either processor, and the time grows faster than the number of files.
+  Around a thousand would reach the 5 seconds an app's code is allowed, and the folder wouldn't open.
+- Cosmos moves a folder with everything in it. It refuses to change only the capitals in a name, so that goes by way of another
+  name.
+
+Built differently from the plan:
+
+- **Files isn't kept running.** The system's menu always has Open Files, and `desktop` opens it when no window is. That's a way
+  back from an empty desktop without an app that runs with nothing to show.
+- **The system opens apps, and says when one won't.** An app only asks, with `foundation.desktop.open`, and hears nothing back.
+- **`foundation.desktop` doesn't list apps yet.** Dock is what needs that.
+- **A new name is asked for in an alert** with a field, rather than typed over the old one in place.
+- **What can't be changed is turned off,** and the line at the bottom says `read-only`, in the system's folder.
+
+### Phase 6: Terminal
+
+A window onto the command shell, with a shell of its own.
+
+**There's no `<Terminal>` element.** Ghostty, Windows Terminal, and Kwi each have a control for it, because the programs they run
+repaint a grid of characters with escape codes. Rhodium's commands print lines, and a text area shows lines. What's worth
+taking from all three is the split between the session, which runs things, and the view, which shows them.
+
+| Part | What it does |
+| --- | --- |
+| The shell's session, from `foundation.openShell` | Runs a line, reports what it prints as it's printed, says when it's done, and can be stopped. History and completing names are its own, not Terminal's |
+| `<TextArea>` | Gains a mode where only what comes after the output can be edited, colour on parts of its text, a monospace style, and a way to pass Up, Down, and Tab to the app |
+| Terminal | A short piece of Lua that joins the two |
+
+- **Colour is by role.** A command names one, such as `warning`, and there are no escape codes. Output that's captured stays plain.
+- **The screen is dark in both themes,** with the dark theme's roles. Folders get one new role, a fixed light blue, since the
+  accent marks state.
+- **The font** is Fira Code at 13 pixels, from VentureOS, with its licence.
+- **The prompt** is the folder and `>`. The title is the folder too, with the command while one runs. `ls` keeps one name to a
+  line, so its output can be used by something else.
+- **The caret** is a block that doesn't blink, and an outline when the window isn't in front.
+- **Typing goes to the bottom.** New output doesn't pull the view down when someone has scrolled up.
+- **Ctrl+C copies** when something is selected, and otherwise stops the command.
+- **Two things ask first,** with Cancel as the default: pasting several lines, which shows them, and closing while a command runs.
+- **It keeps 2,000 lines** to begin with, until that's measured.
+- **Each session is a window.** Tabs would be a control for every app, later. There are no splits, and no programs that take over
+  the screen. A grid control would earn its place with those.
+
+It begins with a throwaway test of the one thing nobody has tried: running a command on a second thread, so the desktop carries
+on. Today, a `ping` can hold it still for 8 seconds. If Cosmos can't do that safely, the desktop is redrawn between lines instead,
+and a command that prints nothing still holds it up.
+
+**Done when** Terminal runs every command that doesn't need the console, and a slow one can be stopped.
+
+### Phase 7: Dock and finish
 
 - `<Panel>` and `<Shelf>`, with Dock on them, `<StatusItem>`, and minimizing. The menu bar and Dock survive any app.
 - `<Drawer>`, and notifications: toasts, the bell, and the history in a drawer. `<Scroll>` isn't due until 0.4, so the system
@@ -228,9 +281,7 @@ command that doesn't need the console.
 - **Drawing cost** is known for one window only. If a frame takes too long, the order to give things up is the blur of shadows, then glass.
 - **What's built into the kernel tops out near 16 MB.** VentureOS's four wallpapers take 4.6 MB, and its fonts half of one.
   There's room, but not for many more pictures.
-- **Files wants to switch between icons and a list.** A pane is chosen by an item, and a toolbar's buttons aren't one. Phase 5
-  has to settle how.
-- **An app's Lua can't read its `.cst` tables.** Only its documents can, so words that code puts in a window are still in the
-  code. Files and Terminal will have more of them than Calculator does.
+- **Running commands in the background** is untried. Cosmos has a scheduler, but Rhodium has never used a second thread, and
+  Cosmos' sockets aren't safe across them. Phase 6 finds out first.
 - **Lua's own `io` library gets past an app's scopes.** It doesn't matter while every app is built in. It has to be settled
   before anyone else's app runs.

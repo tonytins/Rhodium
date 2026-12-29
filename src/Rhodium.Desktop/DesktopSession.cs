@@ -36,6 +36,7 @@ public sealed class DesktopSession
     private readonly DesktopLook look;
     private readonly Dialogs dialogs;
     private readonly Clipboard clipboard;
+    private readonly (string Name, Action Open)? desktopApp;
     private readonly MenuBar menus;
     private readonly WindowMouse mouse;
     private DesktopWindow? menusAreFor;
@@ -44,7 +45,12 @@ public sealed class DesktopSession
     private bool menusHaveMouse;
     private bool isFirstFrame = true;
 
-    public DesktopSession(int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard)
+    /// <param name="desktopApp">
+    /// The app the system's menu can always open, so there's something to do when every window is closed.
+    /// </param>
+    public DesktopSession(
+        int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard,
+        (string Name, Action Open)? desktopApp = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
@@ -58,6 +64,7 @@ public sealed class DesktopSession
         this.look = look;
         this.dialogs = dialogs;
         this.clipboard = clipboard;
+        this.desktopApp = desktopApp;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
         mouse = new WindowMouse(windows, width, height);
     }
@@ -128,7 +135,7 @@ public sealed class DesktopSession
             return;
 
         menusAreFor = windows.Front;
-        menus.Show(StandardMenus.For(menusAreFor, windows, dialogs, clipboard, () => IsFinished = true));
+        menus.Show(StandardMenus.For(menusAreFor, windows, dialogs, clipboard, () => IsFinished = true, desktopApp));
     }
 
     // Whichever part the button went down on has the mouse until it comes up.

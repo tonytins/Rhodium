@@ -52,22 +52,27 @@ public sealed class AppWindowsTests : IDisposable
         Directory.Delete(root, recursive: true);
     }
 
-    private bool Open(string script, string document = Counter)
+    private bool Open(string script, string document = Counter, string needs = "")
     {
-        var contents = Path.Combine(root, "Counter.app", "Contents");
+        Write("Counter", script, document, needs);
+        return apps.OpenApp("Counter", root, output);
+    }
+
+    private void Write(string name, string script, string document = Counter, string needs = "")
+    {
+        var contents = Path.Combine(root, $"{name}.app", "Contents");
         Directory.CreateDirectory(Path.Combine(contents, "Lua"));
         Directory.CreateDirectory(Path.Combine(contents, "Resources"));
         File.WriteAllText(Path.Combine(contents, "Info.xml"),
-            """<App version="1"><Info identifier="dev.example.counter" name="Counter"/></App>""");
+            $"""<App version="1"><Info identifier="dev.example.{name.ToLowerInvariant()}" name="{name}" needs="{needs}"/></App>""");
         File.WriteAllText(Path.Combine(contents, "Lua", "main.lua"), script);
         File.WriteAllText(Path.Combine(contents, "Resources", "main.uix"), document);
-        return apps.OpenApp("Counter", root, output);
     }
 
     private void Press(DesktopKey key, char character = '\0')
     {
         session.Update(new DesktopInput(0, 0, false, [new KeyPress(key, character)], TimeSpan.Zero));
-        appWindows.Tick(supervisor);
+        appWindows.Tick(apps);
     }
 
     private string Written()
@@ -132,6 +137,8 @@ public sealed class AppWindowsTests : IDisposable
     [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", "C", "D", "E" }, cancel = 1 })""", "can have 3 buttons")]
     [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", "C" } })""", "needs cancel")]
     [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", "C" }, cancel = 3 })""", "needs cancel")]
+    [InlineData("""foundation.ui.alert({ title = "A", field = true })""", "field has to be text")]
+    [InlineData("""foundation.desktop.open("Other")""", "foundation.desktop.open needs the system scope")]
     [InlineData("""foundation.ui.alert({ title = "A" }, "B")""", "second argument is the function")]
     [InlineData("""while true do foundation.ui.open("main.uix") end""", "100 windows are open")]
     [InlineData("""while true do foundation.ui.alert({ title = "A" }) end""", "100 windows are open")]
@@ -158,7 +165,7 @@ public sealed class AppWindowsTests : IDisposable
         Assert.Single(apps.Running);
 
         windows.Close(windows.Front!);
-        appWindows.Tick(supervisor);
+        appWindows.Tick(apps);
         Assert.Empty(apps.Running);
     }
 
@@ -167,7 +174,7 @@ public sealed class AppWindowsTests : IDisposable
     {
         Open("local waiting = true");
 
-        appWindows.Tick(supervisor);
+        appWindows.Tick(apps);
 
         Assert.Single(apps.Running);
     }
@@ -231,6 +238,96 @@ public sealed class AppWindowsTests : IDisposable
     }
 
     [Fact]
+    public void AnAlertsFieldIsAnsweredToo()
+    {
+        Open("""
+            local window = foundation.ui.open("main.uix")
+            window:on("add", function()
+              foundation.ui.alert({ title = "Rename", field = "old", buttons = { "Cancel", "Rename" }, cancel = 1 }, function(button, text)
+                window:setText("count", button .. " " .. text)
+              end)
+            end)
+            """);
+        Press(DesktopKey.Enter);
+        Press(DesktopKey.Character, 'n');
+        Assert.True(windows.Front!.IsAlert);
+
+        Press(DesktopKey.Enter);
+        Assert.Equal("2 n", Count());
+
+        // Escape puts back what it said first, then cancels.
+        Press(DesktopKey.Enter);
+        Press(DesktopKey.Character, 'n');
+        Press(DesktopKey.Escape);
+        Assert.True(windows.Front!.IsAlert);
+        Press(DesktopKey.Escape);
+        Assert.Equal("1 old", Count());
+    }
+
+    private const string Opener = """
+        local window = foundation.ui.open("main.uix")
+        window:on("add", function() foundation.desktop.open("Other.app") window:setText("count", "asked") end)
+        """;
+
+    [Fact]
+    public void AnAppOpensAnotherOrBringsItForward()
+    {
+        Write("Other", """foundation.ui.open("main.uix")""");
+        Open(Opener, needs: "system");
+        var first = windows.Front!;
+
+        Press(DesktopKey.Enter);
+        Assert.Equal(2, apps.Running.Count);
+        Assert.Equal("Other", windows.Front!.Title);
+
+        windows.Raise(first);
+        Press(DesktopKey.Enter);
+        Assert.Equal(("Other", 2), (windows.Front!.Title, windows.Windows.Count));
+    }
+
+    [Fact]
+    public void AnAppThatCantBeOpenedIsSaidSo()
+    {
+        Write("Other", "error('broken')");
+        Open(Opener, needs: "system");
+
+        Press(DesktopKey.Enter);
+
+        Assert.True(windows.Front is { IsAlert: true, App: null });
+        Assert.Equal("Other didn't open", windows.Front.View.TextOf((LabelledElement)windows.Front.View.Document.Find("heading")!));
+        Assert.Contains("broken", Written(), StringComparison.Ordinal);
+        Assert.Single(apps.Running);
+    }
+
+    [Fact]
+    public void AnAppIsDescribedByItsBundle()
+    {
+        Write("Other", "");
+        Directory.CreateDirectory(Path.Combine(root, "Empty.app"));
+
+        Assert.True(Open("""
+            local other = foundation.desktop.describe("Other.app")
+            print(other.name, other.icon)
+            print(foundation.desktop.describe("Empty.app"))
+            """, needs: "system"));
+
+        Assert.Equal(["Other\tnil", "nil\tEmpty.app has no Contents/Info.xml."], output.All);
+    }
+
+    [Theory]
+    [InlineData("files", true)]
+    [InlineData("", false)]
+    public void AnIconElsewhereTakesTheFilesScope(string needs, bool isAllowed)
+    {
+        var opened = Open("""
+            foundation.ui.open("main.uix"):setItems("list", { { text = "A", icon = "/mnt/a.png" } })
+            """, """<Interface><Window width="99" height="99"/><List name="list" x="0" y="0" width="99"/></Interface>""", needs);
+
+        Assert.Equal(isAllowed, opened);
+        Assert.Equal(!isAllowed, output.All.Any(line => line.Contains("with the files scope, a full path", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void ClosingAnAlertCancelsIt()
     {
         Open(Ask);
@@ -253,7 +350,7 @@ public sealed class AppWindowsTests : IDisposable
 
         session.Update(new DesktopInput(0, 0, false, [new KeyPress(DesktopKey.Character, 'q', Control: true)], TimeSpan.Zero));
         Assert.Single(apps.Running);
-        appWindows.Tick(supervisor);
+        appWindows.Tick(apps);
 
         Assert.Empty(apps.Running);
         Assert.Empty(windows.Windows);
@@ -270,7 +367,7 @@ public sealed class AppWindowsTests : IDisposable
         Assert.Equal(2, windows.Windows.Count);
 
         windows.Close(window);
-        appWindows.Tick(supervisor);
+        appWindows.Tick(apps);
 
         Assert.Empty(apps.Running);
         Assert.Empty(windows.Windows);

@@ -118,8 +118,32 @@ public sealed class FilesLibraryTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(root, "notes")));
     }
 
+    [Fact]
+    public void MovesFilesAndFoldersWithWhatsInThem()
+    {
+        Run("""
+            print(foundation.files.move("A.txt", "notes/c.txt"))
+            print(foundation.files.move("notes", "words"))
+            print(foundation.files.read("words/c.txt"), foundation.files.read("words/b.txt"))
+            print(foundation.files.info("notes"))
+            """);
+
+        Assert.Equal(["true", "true", "hello\tbee", $"nil\tthere's no file or folder at {root}/notes"], output.Lines);
+    }
+
+    [Fact]
+    public void ANamesCapitalsCanChange()
+    {
+        Run("print(foundation.files.move('A.txt', 'a.txt'), foundation.files.move('notes', 'Notes'))");
+
+        Assert.Equal(["true\ttrue"], output.Lines);
+        Assert.Equal(["Notes", "a.txt", "system"], Directory.GetFileSystemEntries(root).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
     [Theory]
     [InlineData("foundation.files.write('system/x.txt', 'x')")]
+    [InlineData("foundation.files.move('system/init.lua', 'init.lua')")]
+    [InlineData("foundation.files.move('A.txt', 'system/x.txt')")]
     [InlineData("foundation.files.write('SYSTEM/init.lua', 'x')")]
     [InlineData("foundation.files.mkdir('system/new')")]
     [InlineData("foundation.files.remove('system/init.lua')")]
@@ -159,6 +183,11 @@ public sealed class FilesLibraryTests : IDisposable
     [InlineData("foundation.files.write('notes', 'x')", "is a folder, not a file")]
     [InlineData("foundation.files.write('nowhere/x', 'x')", "there's no folder at")]
     [InlineData("foundation.files.mkdir('A.txt')", "is a file")]
+    [InlineData("foundation.files.move('nowhere', 'x')", "there's no file or folder at")]
+    [InlineData("foundation.files.move('A.txt', 'notes')", "already exists")]
+    [InlineData("foundation.files.move('A.txt', 'nowhere/x')", "there's no folder at")]
+    [InlineData("foundation.files.move('notes', 'notes/in')", "can't be moved into itself")]
+    [InlineData("foundation.files.move('/', 'x')", "/ can't be moved")]
     public void ExplainsExpectedFailures(string call, string message)
     {
         Run($"local value, problem = {call} print(value, problem)");

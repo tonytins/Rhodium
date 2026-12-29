@@ -1,0 +1,58 @@
+// Files' words. %s and %d are filled in.
+
+// The places in the sidebar, which are in the Go menu too.
+home ^Home^
+apps ^Apps^
+system ^System^
+
+// Menus.
+newWindow ^New Window^
+newFolder ^New Folder…^
+open ^Open^
+rename ^Rename…^
+delete ^Delete…^
+asIcons ^As Icons^
+asList ^As List^
+sortBy ^Sort By^
+name ^Name^
+size ^Size^
+refresh ^Refresh^
+go ^Go^
+back ^Back^
+forward ^Forward^
+enclosing ^Enclosing Folder^
+
+// The line at the bottom.
+empty ^This folder is empty^
+oneItem ^1 item^
+items ^%d items^
+first ^The first %d of %d items^
+readOnly ^%s, read-only^
+nothingThere ^There's no %s^
+notFolder ^%s isn't a folder^
+noApp ^No app opens %s^
+
+// How big a file is.
+oneByte ^1 byte^
+bytes ^%d bytes^
+kilobytes ^%s KB^
+megabytes ^%s MB^
+
+// Alerts.
+cancel ^Cancel^
+newFolderTitle ^New Folder^
+newFolderName ^New Folder^
+newFolderNumbered ^New Folder %d^
+create ^Create^
+renameTitle ^Rename %s^
+renameButton ^Rename^
+deleteTitle ^Delete %s?^
+deleteFile ^It can't be undone.^
+deleteFolder ^Everything in it goes too. It can't be undone.^
+deleteButton ^Delete^
+nameNeeded ^It needs a name.^
+nameRefused ^%s can't be used as a name.^
+nameTaken ^There's already something called %s here.^
+notCreated ^%s couldn't be made^
+notRenamed ^%s couldn't be renamed^
+notDeleted ^%s couldn't be deleted^

@@ -116,7 +116,7 @@ Names are the ones in the `.uix`.
 | `app:windows()` | How many windows are open, alerts included |
 | `app:printed()` | What the app and the system have written so far, as a table of lines |
 
-**In an alert,** a button goes by what it says, as in `app:press("Start Over")`. The words are `heading` and `message`.
+**In an alert,** a button goes by what it says, as in `app:press("Start Over")`. The words are `heading` and `message`, and its field is `field`.
 
 ## Using the system
 

@@ -133,6 +133,27 @@ public sealed partial class ProjectTestsTests : IDisposable
     }
 
     [Fact]
+    public void AnAlertsFieldIsFilledInAndItsWordsArentBroken()
+    {
+        var words = string.Join(' ', Enumerable.Repeat("words", 40));
+        using SampleProject project = new($$"""
+            local window = foundation.ui.open("main.uix")
+            window:on("go", function()
+              foundation.ui.alert({ title = "Name", text = "{{words}}", field = "old" }, function(_, text) window:setText("said", text) end)
+            end)
+            """);
+
+        Assert.Null(project.RunCase($"""
+            app:press("go")
+            test.equal(app:text("message"), "{words}")
+            test.equal(app:text("field"), "old")
+            app:fill("field", "new")
+            app:press("OK")
+            test.equal(app:text("said"), "new")
+            """));
+    }
+
+    [Fact]
     public void AnAppThatFailsFailsTheCaseThatNeverLooked()
     {
         using SampleProject project = new("""

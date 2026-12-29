@@ -122,7 +122,7 @@ A `<List>` in one has no frame, and takes the sidebar's colour.
 ### `<Pane>`
 
 A page of the window's content that shares its place with others, one at a time. A pane shows while its `<Item>` is chosen in a
-[list or a grid](#list-and-grid).
+[list or a grid](#list-and-grid), or its [`<Button>`](#button) is in a joined row.
 
 ```xml
 <Sidebar width="120">
@@ -136,7 +136,9 @@ A page of the window's content that shares its place with others, one at a time.
 ```
 
 - It needs a `name`. What it holds has places of its own, as things directly in `<Interface>` do.
-- Every pane needs an item that shows it, and an item can't name a pane that isn't there.
+- Every pane needs an item or a button that shows it, and neither can name a pane that isn't there.
+- **One thing in a document chooses panes:** a list, a grid, or a joined row. Everything in it shows a pane, or nothing does, and
+  it can't be in a pane itself. The first is chosen when the window opens, and one always is.
 - Nothing in a hidden pane can be used, by its keys either. What it holds is kept for next time.
 
 ## `<Text>` and `<FormattedText>`
@@ -165,6 +167,7 @@ Text wraps between words. A word wider than the whole line is broken.
 | `tone` | `alternate` sets it apart from the rest. `standard` is the default |
 | `default` | `true` on the button that answers. It takes the accent, and Enter presses it. A document can have one |
 | `symbol` | `back`, `forward`, `up`, `icons`, or `list`: a picture in place of its label. A toolbar is what it's for |
+| `pane` | In a joined row only. The [pane](#pane) that shows once it's pressed. It's checked while its pane shows |
 | `keys` | The keys that press it, with spaces between: characters, or `Escape`, `Backspace`, or `Delete`. Capitals don't matter. Two buttons can't share one |
 
 A button is 27 pixels tall unless it says otherwise. Code can turn it off, or check it, so it looks like it's on.
@@ -225,8 +228,7 @@ Things to choose one of: rows, or icons.
 | `pane` | `<Item>` | The [pane](#pane) that shows while it's chosen |
 
 - Without a `height`, or a `y` and `bottom`, each is as tall as its items. Otherwise it scrolls.
-- **Either every item shows a pane or none does,** and only one list or grid in a document can choose panes. Its first item is
-  chosen when the window opens, one always is, and code can't replace them. It can't be in a pane itself.
+- Code can't replace the items of one that chooses [panes](#pane).
 
 **From the keyboard,** the arrows, Page Up, Page Down, Home, and End choose, a letter goes to the next item that starts with it,
 and Enter opens what's chosen. So does a double click. Clicking where there's no item chooses nothing.
@@ -366,13 +368,13 @@ end)
 | --- | --- |
 | `foundation.ui.open(path, options)` | Opens a window. `options.title` is its title |
 | `window:on(name, function)` | Calls the function with an [event](#events) when something is done with a control or a menu item. Each has one, so a second replaces the first |
-| `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off |
+| `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off. The ring stays out of sight until the keyboard is used |
 | `window:text(name)` | What text, a button, a field, or an area says |
 | `window:setText(name, text)` | Changes it. It can't be undone from the keyboard |
-| `window:setChecked(name, on)` | Checks a button or a menu item, or doesn't |
+| `window:setChecked(name, on)` | Checks a button or a menu item, or doesn't. Checking a button that's for a pane shows it, and that one can't be unchecked |
 | `window:setDisabled(name, off)` | Turns a control, a menu item, or a submenu off with `true` |
 | `window:items(name)` | What a list or a grid holds, as `setItems` takes it |
-| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, or `icon` if it has them. Nothing is chosen afterwards |
+| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, or `icon` if it has them. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards |
 | `window:chosen(name)` | The chosen item's place, counting from 1, and its name. Nothing when none is |
 | `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen |
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
@@ -436,9 +438,28 @@ end)
 - `title` is required. `buttons` holds up to 3, and is OK alone when it's left out.
 - **Enter presses the last button.** When another would lose something, make the last the one that keeps it.
 - **`cancel`** is the number of the button that Escape, and closing the alert, press. It's required with more than one button.
+- **`field`** adds a field that says what it's given, all selected. The function then gets what it says in the end as well.
 - The function is optional, and gets the number of the button. It isn't called if the app quits first.
 - The script carries on while the alert is open.
 - An app can have 100 windows open, alerts included.
+
+### Words
+
+What code says can come from the app's [tables](#string) too.
+
+| Function | What it does |
+| --- | --- |
+| `foundation.cst.get(table, key)` | The words, or `nil` and why |
+| `foundation.cst.format(table, key, ...)` | The same, with each `%s` and `%d` filled in, in order |
+
+### Other apps
+
+These need the `system` scope.
+
+| Function | What it does |
+| --- | --- |
+| `foundation.desktop.open(app)` | Opens an app, by its name or its bundle's path, or brings its windows forward. It happens once the function that asked has finished, and the system says so if the app won't open |
+| `foundation.desktop.describe(path)` | What a bundle says about itself: a table with `name`, and `icon`, a full path, `version`, and `description` if it has them. Or `nil` and why |
 
 ### Mistakes
 
@@ -450,5 +471,5 @@ end)
 ## Credits
 
 It started from [Hudini](https://github.com/tonytins/Hudini)'s UIScript Extended, at commit `a16839a`, and they've been
-separate since. The root, the `readout` style, `keys`, `right` and `bottom`, `<Toolbar>`, joined buttons, and items that choose
-a pane are Rhodium's.
+separate since. The root, the `readout` style, `keys`, `right` and `bottom`, `<Toolbar>`, joined buttons, and choosing a pane
+in the document are Rhodium's.

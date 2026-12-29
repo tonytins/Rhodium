@@ -24,6 +24,7 @@ internal sealed class DesktopCommand(
     Clipboard clipboard,
     CosmosTypeface typeface,
     HeldOutput held,
+    string desktopApp,
     Func<Appearance> appearance) : IShellCommand
 {
     public string Name => "desktop";
@@ -54,6 +55,10 @@ internal sealed class DesktopCommand(
                 return;
         }
 
+        // In the desktop rather than here, so that if it can't open, the desktop still does.
+        if (windows.Windows.Count == 0)
+            AskForDesktopApp();
+
         string? failure = null;
         try
         {
@@ -79,21 +84,18 @@ internal sealed class DesktopCommand(
             return false;
         }
 
-        if (apps.FindOpen(app) is { } open)
-        {
-            appWindows.Raise(open.Owner);
-            return true;
-        }
-
-        return apps.OpenApp(app, context.CurrentDirectory, context.Output);
+        return appWindows.OpenOrRaise(apps, app, context.CurrentDirectory, context.Output);
     }
+
+    private void AskForDesktopApp() => appWindows.Ask(desktopApp, "/");
 
     private void Show(Canvas canvas)
     {
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("The screen has no pixels to draw on.");
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
-        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard);
+        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard,
+            (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp));
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
 
@@ -114,7 +116,7 @@ internal sealed class DesktopCommand(
                 MouseManager.X, MouseManager.Y, MouseManager.LeftButton, DesktopKeys.Read(), Stopwatch.GetElapsedTime(opened), wheel);
             var needsDrawing = session.Update(input);
 
-            appWindows.Tick(apps.Supervisor);
+            appWindows.Tick(apps);
 
             var hasMoved = (input.X, input.Y) != (x, y);
             if (!needsDrawing && !hasMoved)

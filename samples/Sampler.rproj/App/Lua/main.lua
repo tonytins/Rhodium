@@ -53,16 +53,11 @@ local function browse()
     if event.kind == "submitted" then find(event.text) end
   end)
 
-  local function use(view)
-    window:setChecked("useIcons", view == "icons")
-    window:setChecked("useList", view == "list")
-    window:focus(view)
-  end
-  window:on("useIcons", function() use("icons") end)
-  window:on("useList", function() use("list") end)
+  window:on("useIcons", function() window:focus("icons") end)
+  window:on("useList", function() window:focus("list") end)
 
   find("")
-  use("icons")
+  window:focus("icons")
 end
 
 local function setUpText(window)

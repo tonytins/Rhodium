@@ -46,7 +46,7 @@ internal sealed class ButtonControl(ButtonElement element, IControlHost host) : 
         var isPressed = isHeld && isPointerOn;
         PointerLost();
         if (isPressed)
-            Report(ViewEventKind.Pressed);
+            Press();
     }
 
     public override void PointerLost()
@@ -69,7 +69,7 @@ internal sealed class ButtonControl(ButtonElement element, IControlHost host) : 
     {
         flashEnds = now + InterfaceView.KeyFlash;
         Host.Redraw();
-        Report(ViewEventKind.Pressed);
+        Press();
     }
 
     public override void Tick(TimeSpan now)
@@ -78,5 +78,12 @@ internal sealed class ButtonControl(ButtonElement element, IControlHost host) : 
             return;
         flashEnds = null;
         Host.Redraw();
+    }
+
+    private void Press()
+    {
+        if (Button.Pane is not null)
+            Host.ShowPane(this);
+        Report(ViewEventKind.Pressed);
     }
 }

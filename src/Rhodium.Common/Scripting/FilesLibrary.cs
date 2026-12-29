@@ -21,6 +21,8 @@ namespace Rhodium.Scripting;
 /// that are missing, without complaining if it's already there.</description></item>
 /// <item><description><c>remove(path, [recursive])</c>: removes a file or an empty folder, or with
 /// <c>recursive</c>, a folder and everything in it.</description></item>
+/// <item><description><c>move(from, to)</c>: moves or renames a file or a folder, and never onto something that's already
+/// there.</description></item>
 /// <item><description><c>space([path])</c>: <c>{free, total}</c> in bytes, for where the path is stored.</description></item>
 /// <item><description><c>resolve([path])</c>: the full path, such as <c>/mnt/notes</c>.</description></item>
 /// </list>
@@ -52,6 +54,7 @@ public static class FilesLibrary
             new("write", files.Write),
             new("mkdir", files.MakeFolder),
             new("remove", files.Remove),
+            new("move", files.Move),
             new("space", files.Space),
             new("resolve", files.Resolve),
         ];
@@ -225,10 +228,8 @@ public static class FilesLibrary
             {
                 if (path == "/")
                     return Missing(lua, "/ can't be removed");
-                if (Protected(lua, path) is { } refused)
+                if (ProtectedOrHolding(lua, path) is { } refused)
                     return refused;
-                if (system?.SystemDirectory is { } systemFolder && ShellPaths.IsWithin(systemFolder, path))
-                    return Missing(lua, $"{path} holds the system's own folder, {systemFolder}");
 
                 if (File.Exists(Host(path)))
                 {
@@ -246,6 +247,42 @@ public static class FilesLibrary
                     return Missing(lua, $"there's no file or folder at {path}");
                 }
 
+                lua.PushBoolean(true);
+                return 1;
+            });
+        }
+
+        public int Move(ILuaState lua)
+        {
+            var from = PathArgument(lua, 1, optional: false);
+            var to = PathArgument(lua, 2, optional: false);
+            return Guard(lua, () =>
+            {
+                if (from == "/")
+                    return Missing(lua, "/ can't be moved");
+                if ((ProtectedOrHolding(lua, from) ?? Protected(lua, to)) is { } refused)
+                    return refused;
+
+                var isFolder = Directory.Exists(Host(from));
+                if (!isFolder && !File.Exists(Host(from)))
+                    return Missing(lua, $"there's no file or folder at {from}");
+                if (from == to)
+                {
+                    lua.PushBoolean(true);
+                    return 1;
+                }
+
+                if (IsTaken(from, to))
+                    return Missing(lua, $"{to} already exists");
+                if (!Directory.Exists(Host(Parent(to))))
+                    return Missing(lua, $"there's no folder at {Parent(to)}");
+                if (isFolder && ShellPaths.IsWithin(Parent(to), from))
+                    return Missing(lua, $"{from} can't be moved into itself");
+
+                if (from.Equals(to, StringComparison.OrdinalIgnoreCase))
+                    ChangeCapitals(from, to, isFolder);
+                else
+                    MoveTo(from, to, isFolder);
                 lua.PushBoolean(true);
                 return 1;
             });
@@ -287,11 +324,59 @@ public static class FilesLibrary
         /// </summary>
         private string Host(string path) => FileRoot.Host(system?.Root, path);
 
+        private void MoveTo(string from, string to, bool isFolder)
+        {
+            if (isFolder)
+                Directory.Move(Host(from), Host(to));
+            else
+                File.Move(Host(from), Host(to));
+        }
+
+        // Cosmos' disk ignores case, and refuses to move a thing onto its own name, so it goes by way of another.
+        private void ChangeCapitals(string from, string to, bool isFolder)
+        {
+            var number = 0;
+            string between;
+            do
+                between = $"{from}.{number++}";
+            while (File.Exists(Host(between)) || Directory.Exists(Host(between)));
+
+            MoveTo(from, between, isFolder);
+            try
+            {
+                MoveTo(between, to, isFolder);
+            }
+            catch
+            {
+                MoveTo(between, from, isFolder);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Whether something else is at <paramref name="to"/>. A disk that ignores case finds the thing itself there when only its
+        /// capitals are changing, so then the names in the folder settle it.
+        /// </summary>
+        private bool IsTaken(string from, string to)
+        {
+            if (!File.Exists(Host(to)) && !Directory.Exists(Host(to)))
+                return false;
+            return !from.Equals(to, StringComparison.OrdinalIgnoreCase)
+                || Directory.GetFileSystemEntries(Host(Parent(to))).Any(entry => Path.GetFileName(entry) == Path.GetFileName(to));
+        }
+
         /// <summary>Refuses a change inside the system folder, or returns <see langword="null"/> to go on.</summary>
         private int? Protected(ILuaState lua, string path) =>
             system?.SystemDirectory is { } folder && ShellPaths.IsWithin(path, folder)
                 ? Missing(lua, $"{folder} is the system's own folder, rebuilt at every boot, and can't be changed")
                 : null;
+
+        /// <summary>The same, for a change that takes a whole folder with it, such as one the system's is in.</summary>
+        private int? ProtectedOrHolding(ILuaState lua, string path) =>
+            Protected(lua, path)
+            ?? (system?.SystemDirectory is { } folder && ShellPaths.IsWithin(folder, path)
+                ? Missing(lua, $"{path} holds the system's own folder, {folder}")
+                : null);
 
         private static string Parent(string path)
         {

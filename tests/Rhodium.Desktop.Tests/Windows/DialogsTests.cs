@@ -61,8 +61,8 @@ public sealed class DialogsTests
         dialogs.ShowAbout(app);
         dialogs.ShowAboutSystem();
         foreach (var window in windows.Windows)
-            StandardMenus.For(window, windows, dialogs, new Clipboard(), () => { });
-        foreach (var key in (string[])["appCrashed", "appCrashedWhy"])
+            StandardMenus.For(window, windows, dialogs, new Clipboard(), () => { }, ("Files", () => { }));
+        foreach (var key in (string[])["appCrashed", "appCrashedWhy", "appNotOpened", "appNotOpenedWhy"])
             _ = dialogs.Text[key];
 
         Assert.Empty(log);

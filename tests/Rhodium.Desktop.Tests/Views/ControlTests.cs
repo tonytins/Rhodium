@@ -405,6 +405,43 @@ public sealed class ControlTests
     }
 
     [Fact]
+    public void JoinedButtonsChooseAPaneAndOneIsAlwaysChecked()
+    {
+        Show("""
+            <Toolbar><HStack joined="true"><Button name="icons" pane="one"/><Button name="list" pane="two"/></HStack></Toolbar>
+            <Pane name="one"><TextField name="first" x="0" y="0" width="80"/></Pane>
+            <Pane name="two"><TextField name="second" x="0" y="0" width="80"/></Pane>
+            """);
+        Assert.Equal((true, "icons"), (view.IsShown(Named<TextFieldElement>("first")), Checked()));
+
+        ClickOn("list");
+        Assert.Equal((true, false, "list"),
+            (view.IsShown(Named<TextFieldElement>("second")), view.IsShown(Named<TextFieldElement>("first")), Checked()));
+        ClickOn("list");
+        Assert.Equal(("list", "list:Pressed list:Pressed"), (Checked(), Told()));
+
+        // Code can choose too, but never leave none showing.
+        view.SetChecked(Named<ButtonElement>("icons"), true);
+        view.SetChecked(Named<ButtonElement>("list"), false);
+        Assert.Equal(("icons", ""), (Checked(), Told()));
+        Assert.Throws<InvalidOperationException>(() => view.SetChecked(Named<ButtonElement>("icons"), false));
+
+        string Checked() => string.Join(' ', view.Document.Elements.OfType<ButtonElement>().Where(view.IsChecked).Select(button => button.Name));
+    }
+
+    [Fact]
+    public void CodeGivingTheKeyboardShowsItOnlyToSomeoneUsingOne()
+    {
+        Show("""<List name="a" x="0" y="0" width="50"><Item text="One"/></List><Button name="b" x="0" y="50" width="50"/>""");
+        view.Focus(Named<ListElement>("a"));
+        Assert.Equal(("a", false), (view.Focused?.Name, view.ShowsFocus));
+
+        Press(DesktopKey.Down);
+        view.Focus(Named<ButtonElement>("b"));
+        Assert.Equal(("b", true), (view.Focused?.Name, view.ShowsFocus));
+    }
+
+    [Fact]
     public void APaneGoingAwayTakesTheKeyboardWithIt()
     {
         Show(Panes);

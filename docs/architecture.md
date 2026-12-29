@@ -124,7 +124,8 @@ An app can open a shell of its own. It has the same commands but no console, so 
 ## The desktop
 
 `desktop` shows it and `appearance` changes how it looks. The shell doesn't know it's there: `RhodiumKernel` puts the two
-together, handing the shell those commands, and `AppManager` a way to add `foundation.ui` to each app.
+together, handing the shell those commands, and `AppManager` a way to add `foundation.ui` and
+`foundation.desktop` to each app.
 
 | Part | Decides |
 | --- | --- |
@@ -143,7 +144,7 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
 | `DesktopLook` | Every colour and size, from the theme and accent someone chose |
-| `AppWindows` | Which windows are whose, and when an app is finished |
+| `AppWindows` | Which windows are whose, when an app is finished, and when one that was asked for opens |
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
 **A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open;
@@ -170,7 +171,11 @@ the buttons.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.
 - **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Shell in the system's menu, goes back to the prompt with apps still
-  open. Apps are opened from the prompt, before `desktop`.
+  open.
+- **Files is the desktop app,** `SystemPaths.DesktopApp`. `desktop` opens it when no window is open, and the system's menu always
+  can. Nothing else sets it apart.
+- **An app opens another** by asking. It happens between frames, so neither one's code runs inside the other's, and an alert says
+  when it can't.
 - **An alert** holds up its own app's windows and no others. The system's hold up nothing.
 - **An app that crashes** is closed between frames, and an alert says so. Its errors are at the prompt.
 - **An app that quits** goes between frames too, once none of its code is running.

@@ -47,6 +47,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         controls = [.. document.Elements.Select(MakeControl)];
         foreach (var items in document.Elements.OfType<ItemsElement>())
             FindIcons(items.Items);
+        PaneButtons.FirstOrDefault()?.SetChecked(true);
         Width = document.Window.Width;
         Height = document.Window.Height;
     }
@@ -72,6 +73,10 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     internal bool HasText => Array.Exists(controls, control => control is TextControl);
 
     ITypeface IControlHost.Typeface => typeface;
+
+    // The buttons that choose the pane, when it's buttons that do. One of them is always checked.
+    private IEnumerable<ButtonControl> PaneButtons =>
+        controls.OfType<ButtonControl>().Where(button => button.Button.Pane is not null);
 
     private ButtonControl? Default =>
         (ButtonControl?)Array.Find(controls, control => control is ButtonControl { Button.IsDefault: true, IsDisabled: false } && IsShown(control.Element));
@@ -142,7 +147,18 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     public bool IsChecked(ButtonElement button) => Find<ButtonControl>(button).IsChecked;
 
-    public void SetChecked(ButtonElement button, bool value) => NeedsDrawing |= Find<ButtonControl>(button).SetChecked(value);
+    /// <summary>Checks a button, or doesn't. Checking one that's for a pane shows it.</summary>
+    /// <exception cref="InvalidOperationException">It's for the pane that shows, and one always does.</exception>
+    public void SetChecked(ButtonElement button, bool value)
+    {
+        var control = Find<ButtonControl>(button);
+        if (button.Pane is null)
+            NeedsDrawing |= control.SetChecked(value);
+        else if (value)
+            ShowPane(control);
+        else if (control.IsChecked)
+            throw new InvalidOperationException("Its pane shows until another is chosen.");
+    }
 
     /// <summary>Whether a control is turned off. Text and stacks never are.</summary>
     public bool IsDisabled(InterfaceElement element)
@@ -243,7 +259,11 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         Areas();
         if (!CanFocus(control))
             return false;
+
+        // Someone who's only used the mouse doesn't need to be shown where the keyboard is yet.
+        var isShown = ShowsFocus;
         MoveFocus(control, isFromKeyboard: true);
+        ShowsFocus = isShown;
         return true;
     }
 
@@ -417,9 +437,16 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     void IControlHost.Rearrange() => Rearrange();
 
+    void IControlHost.ShowPane(ButtonControl button) => ShowPane(button);
+
     int ILayoutContents.HeightOf(InterfaceElement control, int width) => controls[control.Index]?.HeightAt(width) ?? 0;
 
-    bool ILayoutContents.IsShown(PaneElement pane) => Array.Exists(controls, control => control is ItemsControl items && items.Pane == pane.Name);
+    bool ILayoutContents.IsShown(PaneElement pane) => Array.Exists(controls, control => control switch
+    {
+        ItemsControl items => items.Pane == pane.Name,
+        ButtonControl { IsChecked: true } button => button.Button.Pane == pane.Name,
+        _ => false,
+    });
 
     /// <summary>Reads a picture the first time it's asked for, and keeps it.</summary>
     internal Picture? FindPicture(string path)
@@ -483,6 +510,15 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     {
         ArgumentNullException.ThrowIfNull(element);
         return controls[element.Index] as T ?? throw new ArgumentException($"The element on line {element.Line} isn't one of those.", nameof(element));
+    }
+
+    private void ShowPane(ButtonControl chosen)
+    {
+        if (chosen.IsChecked)
+            return;
+        foreach (var button in PaneButtons)
+            button.SetChecked(button == chosen);
+        Rearrange();
     }
 
     private void Rearrange()

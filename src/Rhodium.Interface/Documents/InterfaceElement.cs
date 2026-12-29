@@ -140,6 +140,9 @@ public sealed record ButtonElement : LabelledElement
     /// <summary>Which of its ends join another button, so they're drawn as one piece.</summary>
     public (bool Left, bool Right) Joins { get; init; }
 
+    /// <summary>The pane it shows while it's the one checked in its row, or <see langword="null"/>.</summary>
+    public string? Pane { get; init; }
+
     /// <summary>The keys that press it.</summary>
     public IReadOnlyList<ButtonKey> Keys { get; init; } = [];
 }

@@ -22,6 +22,8 @@ namespace Rhodium.Desktop.Apps;
 /// foundation.ui.alert({ title = "Delete Notes?", text = "It can't be undone.", buttons = { "Delete", "Cancel" }, cancel = 2 },
 ///   function(button) if button == 1 then ... end end)
 /// </code>
+/// <para>With <c>field = "notes.txt"</c>, it also has a field that says that, and the function's second argument is what it
+/// says in the end.</para>
 /// <para>The document is a file in the app's <c>Contents/Resources</c>. The title is the app's name unless it's
 /// given.</para>
 /// <para>A name the document doesn't have, or a document that can't be read, is an error where it's used, so a typo shows at
@@ -131,7 +133,7 @@ internal static class UiLibrary
         var isEnding = false;
         DesktopWindow? window = null;
         LuaOwner.Undo? undo = null;
-        window = host.Dialogs.ShowAlert(host.Shown(owner), title, Field(lua, "text") ?? "", buttons, cancel - 1, answer =>
+        window = host.Dialogs.ShowAlert(host.Shown(owner), title, Field(lua, "text") ?? "", buttons, cancel - 1, (answer, typed) =>
         {
             host.Remove(owner, window!);
 
@@ -145,11 +147,14 @@ internal static class UiLibrary
             owner.Call(function, state =>
             {
                 state.PushInteger(answer + 1);
-                return 1;
+                if (typed is null)
+                    return 1;
+                state.PushString(LuaText.Encode(typed));
+                return 2;
             }, host.Output, directory, ScriptStop.After(AppWindows.HandlerLimit));
             if (!owner.IsDisposed)
                 owner.Interpreter.State.L_Unref(LuaDef.LUA_REGISTRYINDEX, function);
-        });
+        }, Field(lua, "field"));
         undo = owner.AddUndo(() =>
         {
             isEnding = true;

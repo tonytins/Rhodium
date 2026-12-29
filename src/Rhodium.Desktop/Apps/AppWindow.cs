@@ -8,6 +8,7 @@ using Rhodium.Desktop.Windows;
 using Rhodium.Interface;
 using Rhodium.Interface.Documents;
 using Rhodium.Scripting;
+using Rhodium.Shell;
 
 namespace Rhodium.Desktop.Apps;
 
@@ -82,8 +83,11 @@ internal sealed class AppWindow
             var value = call.Boolean(3);
             if (MenuEntry(call) is MenuItem item)
                 View.SetMenuChecked(item.Name, value);
+            else if (Find<ButtonElement>(call, "isn't a button or a menu item") is var button
+                && (value || button.Pane is null || !View.IsChecked(button)))
+                View.SetChecked(button, value);
             else
-                View.SetChecked(Find<ButtonElement>(call, "isn't a button or a menu item"), value);
+                call.Fail($"can't uncheck \"{button.Name}\", since its pane shows. Check another");
             return 0;
         });
         Add(lua, "setDisabled", (_, call) =>
@@ -214,8 +218,8 @@ internal sealed class AppWindow
             if (name is not null && !names.Add(name))
                 call.Fail($"has more than one item called \"{name}\"");
             var icon = call.TextField("icon");
-            if (icon is not null && !SystemDirectory.IsValidPath(icon))
-                call.Fail($"needs icons in Contents/Resources, such as \"folder.png\", not \"{icon}\"");
+            if (icon is not null && !SystemDirectory.IsValidPath(icon) && !IsElsewhere(icon))
+                call.Fail($"needs icons in Contents/Resources, such as \"folder.png\", or, with the files scope, a full path, not \"{icon}\"");
             items.Add(new InterfaceItem(name, text!, call.TextField("detail") ?? "", icon));
         });
 
@@ -312,8 +316,24 @@ internal sealed class AppWindow
     // Words and stacks are only looked at.
     private static bool CanUse(InterfaceElement element) => element is not (TextElement or StackElement or PaneElement);
 
+    // A full path reaches past the app's own files, so it takes the scope that lets it read them.
+    private bool IsElsewhere(string icon) => icon.StartsWith('/') && (app.Needs & ScriptScopes.Files) != 0;
+
     private Picture? LoadPicture(string icon)
     {
+        if (IsElsewhere(icon))
+        {
+            try
+            {
+                return host.LoadPicture?.Invoke(FileRoot.Host(host.Root, ShellPaths.Resolve("/", icon)));
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                host.Log($"{app.Name}: {path}, {exception.Message}");
+                return null;
+            }
+        }
+
         if (SystemDirectory.IsValidPath(icon))
             return host.LoadPicture?.Invoke($"{app.Path}/Contents/Resources/{icon}");
         host.Log($"{app.Name}: {path}, the icon {icon} isn't in Contents/Resources.");

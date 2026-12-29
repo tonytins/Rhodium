@@ -12,6 +12,9 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
     /// <summary>The most buttons an alert can have.</summary>
     public const int MostButtons = 3;
 
+    /// <summary>What an alert's field is called.</summary>
+    public const string FieldName = "field";
+
     private const int Width = 340;
     private const int Margin = 16;
     private const int TextWidth = Width - (Margin * 2);
@@ -42,7 +45,7 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
 
         aboutSystem = Open(
             Text["aboutSystem"], null, SystemVersion.Name, Text["systemDescription"], Text.With("version", version),
-            [Text["ok"]], cancel: 0, isAlert: false, _ => aboutSystem = null);
+            [Text["ok"]], cancel: 0, isAlert: false, (_, _) => aboutSystem = null);
     }
 
     /// <summary>Shows what an app says about itself, or brings that forward.</summary>
@@ -58,7 +61,7 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         abouts[app] = Open(
             Text.With("aboutApp", app.Name), app, app.Name, app.Description ?? "",
             string.IsNullOrWhiteSpace(app.Version) ? "" : Text.With("version", app.Version),
-            [Text["ok"]], cancel: 0, isAlert: false, _ => abouts.Remove(app));
+            [Text["ok"]], cancel: 0, isAlert: false, (_, _) => abouts.Remove(app));
     }
 
     /// <summary>Closes what's shown about an app, such as when it has ended.</summary>
@@ -72,9 +75,13 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
     /// <summary>Asks or tells something. Enter presses the last button.</summary>
     /// <param name="app">Whose windows wait for the answer, or <see langword="null"/> when the system is asking.</param>
     /// <param name="cancel">The button that Escape, and closing it, press.</param>
-    /// <param name="answered">Told which button was pressed, counting from 0, once it has closed.</param>
+    /// <param name="answered">
+    /// Told which button was pressed, counting from 0, and what the field says, once it has closed.
+    /// </param>
+    /// <param name="field">What a field under the words says at first, or <see langword="null"/> for no field.</param>
     public DesktopWindow ShowAlert(
-        DesktopApp? app, string heading, string message, IReadOnlyList<string> buttons, int cancel, Action<int>? answered = null)
+        DesktopApp? app, string heading, string message, IReadOnlyList<string> buttons, int cancel,
+        Action<int, string?>? answered = null, string? field = null)
     {
         ArgumentNullException.ThrowIfNull(heading);
         ArgumentNullException.ThrowIfNull(message);
@@ -83,14 +90,14 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         ArgumentOutOfRangeException.ThrowIfGreaterThan(buttons.Count, MostButtons);
         ArgumentOutOfRangeException.ThrowIfNegative(cancel);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(cancel, buttons.Count);
-        return Open(app?.Name ?? SystemVersion.Name, app, heading, message, "", buttons, cancel, isAlert: true, answered);
+        return Open(app?.Name ?? SystemVersion.Name, app, heading, message, "", buttons, cancel, isAlert: true, answered, field);
     }
 
     private DesktopWindow Open(
         string title, DesktopApp? app, string heading, string message, string detail, IReadOnlyList<string> buttons,
-        int cancel, bool isAlert, Action<int>? answered)
+        int cancel, bool isAlert, Action<int, string?>? answered, string? field = null)
     {
-        InterfaceView view = new(InterfaceReader.Parse(Document(message, detail, buttons, cancel)), Typeface);
+        InterfaceView view = new(InterfaceReader.Parse(Document(message, detail, buttons, cancel, field is not null)), Typeface);
         Say("heading", heading, MostHeadingLines, 17);
         Say("message", message, MostTextLines, 13);
         Say("detail", detail, MostTextLines, 13);
@@ -102,6 +109,14 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         var row = view.AreaOf(view.Document.Find("buttons")!);
         view.Resize(Width, words.Bottom + 14 + row.Height + Margin);
 
+        // What's in the field is all selected, so typing replaces it.
+        var entry = view.Document.Find(FieldName) as TextFieldElement;
+        if (entry is not null)
+        {
+            view.SetText(entry, field!);
+            view.Focus(entry);
+        }
+
         var answer = cancel;
         DesktopWindow? window = null;
         window = new DesktopWindow(title, view)
@@ -110,10 +125,12 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
             IsAlert = isAlert,
             Reported = pressed =>
             {
+                if (pressed.Kind != ViewEventKind.Pressed)
+                    return;
                 answer = pressed.Name[^1] - '0';
                 windows.Close(window!);
             },
-            Closed = () => answered?.Invoke(answer),
+            Closed = () => answered?.Invoke(answer, entry is null ? null : view.TextOf(entry)),
         };
         windows.Open(window);
         return window;
@@ -126,7 +143,7 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
     }
 
     // The words are set afterwards, so nothing in them can be taken for part of the document.
-    private string Document(string message, string detail, IReadOnlyList<string> buttons, int cancel)
+    private string Document(string message, string detail, IReadOnlyList<string> buttons, int cancel, bool hasField)
     {
         var widths = buttons.Select(button => Math.Max(LeastButtonWidth, Typeface.Measure(button, 13) + (Margin * 2) + 1)).ToArray();
         var total = widths.Sum() + (ButtonGap * (widths.Length - 1));
@@ -135,12 +152,14 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         document.Append(CultureInfo.InvariantCulture, $"""
             <Interface><Window width="{Width}" height="1"/>
             <VStack name="words" x="{Margin}" y="{Margin}" width="{TextWidth}" spacing="5">
-            <Text name="heading" style="heading"/>
+            <Text name="heading" style="heading" overflow="wrap"/>
             """);
         if (message.Length > 0)
-            document.Append("""<Text name="message"/>""");
+            document.Append("""<Text name="message" overflow="wrap"/>""");
         if (detail.Length > 0)
-            document.Append("""<Text name="detail" style="dim"/>""");
+            document.Append("""<Text name="detail" style="dim" overflow="wrap"/>""");
+        if (hasField)
+            document.Append(CultureInfo.InvariantCulture, $"""<TextField name="{FieldName}"/>""");
         document.Append(CultureInfo.InvariantCulture, $"""
             </VStack><HStack name="buttons" right="{Margin}" bottom="{Margin}" width="{Math.Min(total, TextWidth)}" spacing="{ButtonGap}">
             """);
@@ -162,7 +181,7 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
             words = words[..(char.IsHighSurrogate(words[MostCharacters - 1]) ? MostCharacters - 1 : MostCharacters)];
         var lines = TextLines.Break(words, TextWidth - 1, size, TextOverflow.Wrap, Typeface);
         return lines.Count <= mostLines
-            ? string.Join('\n', lines)
+            ? words
             : string.Join('\n', lines.Take(mostLines)) + "…";
     }
 }

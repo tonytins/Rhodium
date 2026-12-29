@@ -103,7 +103,9 @@ public static class InterfaceReader
         private ButtonElement? defaultButton;
         private bool isInSidebar;
         private bool isInPane;
-        private ItemsElement? chooser;
+
+        // What chooses the pane, a list, a grid, or a joined row: the line it's on, and the panes it can show.
+        private (int Line, IReadOnlyList<string?> Panes)? chooser;
 
         public InterfaceDocument Read()
         {
@@ -357,7 +359,7 @@ public static class InterfaceReader
             {
                 Line = attributes.Line,
                 Index = place,
-                Name = UniqueName(attributes) ?? throw attributes.Problem("A <Pane> needs a name, which is how an <Item> shows it."),
+                Name = UniqueName(attributes) ?? throw attributes.Problem("A <Pane> needs a name, which is how an <Item> or a <Button> shows it."),
                 Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, Holder.Window))],
             };
             isInPane = false;
@@ -366,21 +368,21 @@ public static class InterfaceReader
             return pane;
         }
 
-        // A pane that nothing shows could never be seen, and an item for one that isn't there would show an empty window.
+        // A pane that nothing shows could never be seen, and choosing one that isn't there would show an empty window.
         private void CheckPanes(List<InterfaceElement> roots)
         {
             var panes = roots.OfType<PaneElement>().ToList();
-            var items = chooser?.Items ?? [];
+            var (line, chosen) = chooser ?? (0, []);
             foreach (var pane in panes)
             {
-                if (!items.Any(item => item.Pane == pane.Name))
-                    throw new InterfaceException($"No <Item> shows the pane \"{pane.Name}\".", pane.Line);
+                if (!chosen.Contains(pane.Name))
+                    throw new InterfaceException($"No <Item> or <Button> shows the pane \"{pane.Name}\".", pane.Line);
             }
 
-            foreach (var item in items)
+            foreach (var name in chosen)
             {
-                if (!panes.Exists(pane => pane.Name == item.Pane))
-                    throw new InterfaceException($"There's no pane called \"{item.Pane}\".", chooser!.Line);
+                if (!panes.Exists(pane => pane.Name == name))
+                    throw new InterfaceException($"There's no pane called \"{name}\".", line);
             }
         }
 
@@ -430,7 +432,12 @@ public static class InterfaceReader
             if (element is RegionElement { Height: null } and not { Y: not null, Bottom: not null })
                 throw attributes.Problem("A <Region> needs a height, since what's drawn in it doesn't give it one.");
             if (element is ButtonElement button)
+            {
+                if (button.Pane is not null && holder != Holder.JoinedRow)
+                    throw attributes.Problem("Only a <Button> in a joined row can show a pane.");
                 CheckButton(button, attributes);
+            }
+
             attributes.Finish();
             elements[place] = element;
             return element;
@@ -502,6 +509,7 @@ public static class InterfaceReader
                 Index = place,
                 Text = Words(attributes, "text") ?? "",
                 Style = Style(attributes),
+                Pane = attributes.Text("pane"),
                 Tone = attributes.Choice("tone", ButtonTone.Standard,
                     ("standard", ButtonTone.Standard), ("alternate", ButtonTone.Alternate)),
                 IsDefault = attributes.Flag("default"),
@@ -567,16 +575,23 @@ public static class InterfaceReader
                 ? new ListElement { Line = attributes.Line, Index = place, Items = items, HasFrame = hasFrame, IsInSidebar = isInSidebar }
                 : new GridElement { Line = attributes.Line, Index = place, Items = items, HasFrame = hasFrame };
 
-            var shown = items.Count(item => item.Pane is not null);
+            ChoosePanes([.. items.Select(item => item.Pane)], "<Item>", attributes);
+            return element;
+        }
+
+        // One thing chooses the pane, and it's always in sight, so every pane can be got to and got out of.
+        private void ChoosePanes(IReadOnlyList<string?> panes, string of, AttributeReader attributes)
+        {
+            var shown = panes.Count(pane => pane is not null);
             if (shown == 0)
-                return element;
-            if (shown < items.Count)
-                throw attributes.Problem("Either every <Item> in it shows a pane, or none does.");
+                return;
+            if (shown < panes.Count)
+                throw attributes.Problem($"Either every {of} in it shows a pane, or none does.");
             if (isInPane)
                 throw attributes.Problem("It's in a pane, so choosing another could hide it for good.");
-            if (chooser is not null)
-                throw attributes.Problem($"The <Item>s on line {chooser.Line} already choose the pane.");
-            return chooser = element;
+            if (chooser is { } other)
+                throw attributes.Problem($"What's on line {other.Line} already chooses the pane.");
+            chooser = (attributes.Line, panes);
         }
 
         private InterfaceItem ReadItem(int index, HashSet<string> known)
@@ -668,6 +683,9 @@ public static class InterfaceReader
                 if (button.IsDefault)
                     defaultButton = button;
             }
+
+            if (isJoined)
+                ChoosePanes([.. children.Select(child => ((ButtonElement)child).Pane)], "<Button>", attributes);
 
             return new StackElement
             {

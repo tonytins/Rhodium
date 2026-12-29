@@ -61,6 +61,17 @@ public sealed class DesktopSessionTests
     }
 
     [Fact]
+    public void WithEveryWindowClosedTheSystemsMenuStillOpensAnApp()
+    {
+        DesktopSession empty = new(1000, 800, windows, Look, TestDialogs.For(windows), new Clipboard(), ("Files", () => Open("Files")));
+
+        empty.Update(new DesktopInput(0, 0, false,
+            [new(DesktopKey.F10), new(DesktopKey.Character, 'o'), new(DesktopKey.Enter)], TimeSpan.Zero));
+
+        Assert.Equal("Files", Assert.Single(windows.Windows).Title);
+    }
+
+    [Fact]
     public void AWindowWithNoOthersIsInTheMiddleAgain()
     {
         Open("First");

@@ -79,7 +79,7 @@ List each one here in the change that adds it, with what it's for and what it ma
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
-dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and each other app
+dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Files.rproj
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
