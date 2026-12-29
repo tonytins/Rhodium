@@ -115,7 +115,7 @@ The session puts these together and decides none of their rules:
   already refuses the document.
 - Documents keep the `.uix` extension.
 - The spec lives in `docs/interface/`, under CC0, and starts from Hudini's `docs/uiscript/UIX.md` at `a16839a`. A section
-  goes in only when the reader and the drawing support it, and from 0.3, Roundhouse too.
+  goes in along with the reader and the drawing for it, and from 0.3, Roundhouse too.
 
 ### What goes in, and when
 
@@ -125,10 +125,10 @@ The session puts these together and decides none of their rules:
 | 0.4 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
 | 0.5 | `<Shell>` |
 
-Left out: `<Drawer>`, which has no use here yet, and Hudini's grid of controls, since `<Grid>` already means a grid of items
-to choose from.
+Left out: Hudini's grid of controls, since `<Grid>` already means a grid of items to choose from. `<Drawer>` is still open.
 
-Each control in 0.4 arrives with a built-in app that uses it. One nothing needs waits.
+The table is an order, not a gate. A control doesn't need an app that uses it to go in, and one that isn't ready doesn't hold
+up its release.
 
 - **Ready-made styles** are `heading`, `value`, `dim`, `primary`, `good`, `warning`, and Rhodium's own `readout`, for a
   display such as Calculator's. A document's own style with one of these names changes what it sets, and keeps the rest.

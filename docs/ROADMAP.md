@@ -14,7 +14,7 @@ code name after a nebula. 0.1 is Orion.
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Next |
 | 0.3, Tools | Roundhouse, to design interfaces and work on apps, and vdb, to send them to a running system | Later |
-| 0.4, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard, each with an app that uses it | Later |
+| 0.4, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard | Later |
 | 0.5, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
 | 0.6, Apps and finish | The remaining apps, the tutorials, and a full check of the look | Later |
 

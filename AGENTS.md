@@ -127,8 +127,8 @@ boot with it. A new dependency or a version bump is a change of its own, called 
 - **One thing leads.** A window has one heading, value, or button that's read first.
 - **The accent marks state**: what's chosen, focused, or answers. Never rely on colour alone to say something.
 - Text and controls stay readable on every accent, in light and dark. Tests hold them to it.
-- A control goes in when a built-in app uses it. The spec, the reader, and the drawing change together, and Roundhouse with
-  them once it's here.
+- A control can go in because a desktop is expected to have it, before an app asks. Finish what goes in: the spec, the
+  reader, the drawing, and its tests change together, and Roundhouse with them once it's here.
 - Every control works from the keyboard. Escape keeps things as they are, and Enter never deletes something or agrees to it
   unless the person chose that button.
 - New text a person reads goes in the `.cst` tables, not in C#, Lua, or a `.uix` document. The command shell's messages
@@ -157,11 +157,12 @@ built-in app, tool, and document in the same change.
   machinery. Keep output free of extras, and don't require interaction when composition can work.
 - **Start small and try it.** Build a prototype early, keep it portable and understandable, and rebuild the clumsy parts.
   Prefer reuse and plain formats over local efficiency or custom interfaces that trap the work.
-- **Let real use lead.** Build a feature when an app or a person needs it, and shape it by that need.
+- **Let real use shape it.** What an app or a person asks for comes first. A feature can also go in because a system like
+  this is expected to have it. Try it in something real, and let that change it.
 - **Keep it simple.** When approaches meet the same need, prefer the one with fewer parts, assumptions, and special cases.
   Don't mistake less code or a direct first version for simplicity: choose the shape that is easiest to understand,
-  change, and get right. Keep complexity when a real requirement needs it, and don't add machinery for a feature the
-  project doesn't need yet.
+  change, and get right. Keep complexity when a real requirement needs it, and don't add machinery for a feature
+  nobody has decided on.
 - **Say what you're unsure of**: assumptions, unchecked behaviour, and what needs testing.
 
 ### Separate concerns
