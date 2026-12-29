@@ -1,3 +1,4 @@
+using Rhodium.Desktop.Editing;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
@@ -14,7 +15,7 @@ public sealed class DesktopSessionTests
     private readonly List<string> events = [];
     private readonly DesktopSession session;
 
-    public DesktopSessionTests() => session = new DesktopSession(1000, 800, windows, Look, TestDialogs.For(windows));
+    public DesktopSessionTests() => session = new DesktopSession(1000, 800, windows, Look, TestDialogs.For(windows), new Clipboard());
 
     private DesktopWindow Open(string title, int width = 200, int height = 100, Action? pressed = null)
     {
@@ -23,9 +24,9 @@ public sealed class DesktopSessionTests
             <Button name="go" x="0" y="0" width="{width}" height="{height}" default="true"/></Interface>
             """), new FakeTypeface()))
         {
-            Pressed = name =>
+            Reported = happened =>
             {
-                events.Add($"{title}: {name}");
+                events.Add($"{title}: {happened.Name}");
                 pressed?.Invoke();
             },
             Closed = () => events.Add($"{title} closed"),
@@ -251,7 +252,7 @@ public sealed class DesktopSessionTests
         {
             App = over.App,
             IsAlert = true,
-            Pressed = name => events.Add($"Alert: {name}"),
+            Reported = happened => events.Add($"Alert: {happened.Name}"),
         };
         windows.Open(alert);
         return alert;
@@ -259,7 +260,7 @@ public sealed class DesktopSessionTests
 
     private DesktopWindow OpenFor(DesktopApp app, string contents, string attributes = "")
     {
-        DesktopWindow window = new(app.Name, View(contents, attributes)) { App = app, Pressed = name => events.Add($"{app.Name}: {name}") };
+        DesktopWindow window = new(app.Name, View(contents, attributes)) { App = app, Reported = happened => events.Add($"{app.Name}: {happened.Name}") };
         windows.Open(window);
         return window;
     }
@@ -475,5 +476,79 @@ public sealed class DesktopSessionTests
         Assert.True(painter.Fills.FindLastIndex(fill => fill.Paint == Look.WindowBody) <
             painter.Fills.FindIndex(fill => fill.Area == new Rect(0, 0, 1000, DesktopLook.MenuBarHeight)));
         Assert.Contains(painter.Texts, drawn => drawn.Text == "Ctrl+Shift+Q");
+    }
+
+    private string Says(DesktopWindow window, string name) => window.View.TextOf((LabelledElement)window.View.Document.Find(name)!);
+
+    [Fact]
+    public void WhatsCopiedInOneAppCanBePastedInAnother()
+    {
+        const string Field = """<TextField name="field" x="0" y="0" width="100" text="words"/>""";
+        var first = OpenFor(App("A"), Field);
+        var second = OpenFor(App("B"), Field);
+
+        Update(keys: [Key(DesktopKey.Tab), Letter('c'), Key(DesktopKey.Tab, alt: true)]);
+        Assert.Equal(first, windows.Front);
+        Update(keys: [Key(DesktopKey.Tab), Letter('v'), Letter('v')]);
+
+        Assert.Equal(("wordswords", "words"), (Says(first, "field"), Says(second, "field")));
+        Update(keys: [Letter('z'), Letter('z'), Letter('z', shift: true)]);
+        Assert.Equal("words", Says(first, "field"));
+    }
+
+    [Fact]
+    public void AnAppHearsWhatTheEditMenuDidRightAway()
+    {
+        OpenFor(App("A"), """<TextField name="field" x="0" y="0" width="100" text="words"/>""");
+        Update(keys: [Key(DesktopKey.Tab), Key(DesktopKey.Delete)]);
+        Assert.Equal(["A: field"], events);
+
+        Update(keys: Letter('z'));
+
+        Assert.Equal(["A: field", "A: field"], events);
+    }
+
+    [Fact]
+    public void AWindowWithNoTextKeepsTheEditingKeysForItself()
+    {
+        OpenFor(App("A"), """<Menu role="edit"><MenuItem name="copy" title="Copy Result" shortcut="Ctrl+C"/></Menu>""");
+
+        Update(keys: Letter('c'));
+
+        Assert.Equal(["A: copy"], events);
+    }
+
+    [Fact]
+    public void TheWheelScrollsWhatsUnderThePointerWhicheverWindowItsIn()
+    {
+        var items = string.Concat(Enumerable.Range(0, 50).Select(number => $"<Item text=\"{number}\"/>"));
+        var behind = OpenFor(App("A"), $"""<List name="list" x="0" y="0" right="0" bottom="0">{items}</List>""");
+        var front = OpenFor(App("B"), "");
+        Update();
+        windows.Move(front, 600, 400, 1000, 800);
+        var list = (ItemsElement)behind.View.Document.Find("list")!;
+        var before = behind.View.AreaOf(list, 0).Y;
+
+        session.Update(new DesktopInput(behind.Content.X + 5, behind.Content.Y + 5, false, [], TimeSpan.FromSeconds(1), Wheel: 1));
+
+        Assert.True(behind.View.AreaOf(list, 0).Y < before);
+        Assert.Equal(front, windows.Front);
+    }
+
+    [Fact]
+    public void ATitleBarsButtonIsPressedAndTheRestOfItMovesTheWindow()
+    {
+        var window = OpenFor(App("A"), """<Toolbar><Button name="list" symbol="list"/></Toolbar><Sidebar width="80"><Text text="Places"/></Sidebar>""");
+        Update();
+        Assert.Equal((280, 138), (window.Area.Width, window.Area.Height));
+        var button = window.View.AreaOf(window.View.Document.Find("list")!).Offset(window.Content.X, window.Content.Y);
+
+        Click(button.X + 5, button.Y + 5);
+        Assert.Equal(["A: list"], events);
+
+        var x = window.Area.X;
+        Update(window.Content.X + 20, window.Area.Y + 8, isDown: true);
+        Update(window.Content.X + 30, window.Area.Y + 8, isDown: true);
+        Assert.Equal(x + 10, window.Area.X);
     }
 }

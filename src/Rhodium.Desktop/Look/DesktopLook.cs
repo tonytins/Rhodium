@@ -10,7 +10,22 @@ public sealed class DesktopLook
     /// <summary>How tall a title bar is, its bottom line included.</summary>
     public const int TitleBarHeight = 26;
 
+    /// <summary>How tall a title bar with a toolbar in it is, its bottom line included.</summary>
+    public const int ToolbarHeight = 38;
+
+    /// <summary>How tall a button or a field is.</summary>
     public const int ButtonHeight = 27;
+
+    /// <summary>How tall a row in a list is.</summary>
+    public const int RowHeight = 22;
+
+    public const int SidebarRowHeight = 23;
+
+    /// <summary>How far across an icon is in a grid.</summary>
+    public const int IconSize = 48;
+
+    /// <summary>How far across an icon is in a list.</summary>
+    public const int SmallIconSize = 16;
 
     /// <summary>How tall the menu bar is, its bottom line included.</summary>
     public const int MenuBarHeight = 23;
@@ -22,6 +37,9 @@ public sealed class DesktopLook
 
     /// <summary>How far across the corner that resizes a window is.</summary>
     public const int GripSize = 16;
+
+    /// <summary>What a click has to land on to close a window, across from its left, which is easier to hit than the button is.</summary>
+    public const int CloseTargetWidth = 28;
 
     /// <summary>How far across a window's own buttons are.</summary>
     public const int WindowButtonSize = 11;
@@ -70,7 +88,31 @@ public sealed class DesktopLook
 
     public Paint MenuBar => palette.TitleBar;
 
-    /// <summary>What's behind a menu's items.</summary>
+    public Color Sidebar => palette.Sidebar;
+
+    public Color Box => palette.Box;
+
+    public Color BoxEdge => palette.BoxEdge;
+
+    /// <summary>What's behind every second row of a list.</summary>
+    public Color AlternateRow => palette.AlternateRow;
+
+    /// <summary>What a slider's knob and a scroll bar's thumb move along.</summary>
+    public Color Track => palette.Track;
+
+    public Color TrackEdge => palette.TrackEdge;
+
+    /// <summary>A scroll bar's thumb, from its left to its right.</summary>
+    public (Color Left, Color Right, Color Edge) Thumb => palette.Thumb;
+
+    /// <summary>What's chosen, in the window in front.</summary>
+    public Face Selection => new(Accent.Paint, Accent.Bottom, Accent.Text);
+
+    /// <summary>What's chosen in a window behind another.</summary>
+    public Face SelectionBehind =>
+        new(new Paint(palette.SelectionBehind, palette.SelectionBehindBottom), palette.SelectionBehindBottom, palette.Text);
+
+    /// <summary>What's behind a menu's items, a list, or a grid.</summary>
     public Color Pane => palette.Pane;
 
     /// <summary>The line that separates one thing from the next.</summary>
@@ -115,6 +157,9 @@ public sealed class DesktopLook
         _ => throw new ArgumentOutOfRangeException(nameof(role), role, "There's no such role."),
     };
 
+    /// <summary>What a colour is today: its role's, or itself when it's exact.</summary>
+    public Color Resolve(ColorValue color) => color.Role is { } role ? Role(role) : color.Exact;
+
     /// <summary>A style's text colour in this theme, or <see langword="null"/> when it leaves that to the system.</summary>
     public Color? Text(InterfaceStyle? style) => Pick(style?.TextColor, style?.DarkTextColor);
 
@@ -141,6 +186,6 @@ public sealed class DesktopLook
     private Color? Pick(ColorValue? light, ColorValue? dark)
     {
         var value = Appearance.IsDark ? dark ?? light : light;
-        return value is not { } color ? null : color.Role is { } role ? Role(role) : color.Exact;
+        return value is { } color ? Resolve(color) : null;
     }
 }

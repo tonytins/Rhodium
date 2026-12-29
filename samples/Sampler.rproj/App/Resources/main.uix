@@ -1,38 +1,119 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Menus, words from a table, alerts, and controls that keep to a window's edges as it's resized. -->
+<!-- Every control on a page of its own, with menus, alerts, and words from a table. Things keep to the window's edges as
+     it's resized. -->
 <Interface version="1">
-  <Window width="300" height="170" resizable="true" minWidth="240" minHeight="150"/>
-  <String name="heading" table="1" key="heading"/>
+  <Window width="330" height="290" resizable="true" minWidth="300" minHeight="250"/>
+
+  <String name="newWindow" table="1" key="newWindow"/>
+  <String name="askSomething" table="1" key="askSomething"/>
+  <String name="loud" table="1" key="loud"/>
+  <String name="never" table="1" key="never"/>
   <String name="shapes" table="1" key="shapes"/>
+  <String name="circle" table="1" key="circle"/>
+  <String name="corners" table="1" key="corners"/>
+  <String name="triangle" table="1" key="triangle"/>
+  <String name="square" table="1" key="square"/>
+  <String name="more" table="1" key="more"/>
+  <String name="hexagon" table="1" key="hexagon"/>
+  <String name="none" table="1" key="none"/>
+  <String name="fail" table="1" key="fail"/>
+  <String name="textPage" table="1" key="textPage"/>
+  <String name="valuesPage" table="1" key="valuesPage"/>
+  <String name="drawingPage" table="1" key="drawingPage"/>
+  <String name="windowsPage" table="1" key="windowsPage"/>
+  <String name="name" table="1" key="name"/>
+  <String name="nameHint" table="1" key="nameHint"/>
+  <String name="secret" table="1" key="secret"/>
+  <String name="notes" table="1" key="notes"/>
+  <String name="locked" table="1" key="locked"/>
+  <String name="notesHint" table="1" key="notesHint"/>
+  <String name="level" table="1" key="level"/>
+  <String name="steps" table="1" key="steps"/>
+  <String name="progress" table="1" key="progress"/>
+  <String name="drawHint" table="1" key="drawHint"/>
+  <String name="dot" table="1" key="dot"/>
+  <String name="clear" table="1" key="clear"/>
+  <String name="heading" table="1" key="heading"/>
+  <String name="resize" table="1" key="resize"/>
+  <String name="browse" table="1" key="browse"/>
+  <String name="escape" table="1" key="escape"/>
+  <String name="ask" table="1" key="ask"/>
 
   <Menu role="file">
-    <MenuItem name="new" title="New Window" shortcut="Ctrl+N"/>
-    <MenuItem name="ask" title="Ask Something…" shortcut="Ctrl+D"/>
+    <MenuItem name="new" string="newWindow" shortcut="Ctrl+N"/>
+    <MenuItem name="ask" string="askSomething" shortcut="Ctrl+D"/>
   </Menu>
   <Menu role="view">
-    <MenuItem name="loud" title="Loud" shortcut="Ctrl+Shift+L"/>
-    <MenuItem name="off" title="Never Available"/>
+    <MenuItem name="loud" string="loud" shortcut="Ctrl+Shift+L"/>
+    <MenuItem name="off" string="never"/>
   </Menu>
   <Menu string="shapes">
-    <MenuItem name="circle" title="Circle"/>
-    <Menu title="With Corners">
-      <MenuItem name="triangle" title="Triangle"/>
-      <MenuItem name="square" title="Square" shortcut="Alt+4"/>
-      <Menu title="More">
-        <MenuItem name="hexagon" title="Hexagon"/>
+    <MenuItem name="circle" string="circle"/>
+    <Menu string="corners">
+      <MenuItem name="triangle" string="triangle"/>
+      <MenuItem name="square" string="square" shortcut="Alt+4"/>
+      <Menu string="more">
+        <MenuItem name="hexagon" string="hexagon"/>
       </Menu>
     </Menu>
     <MenuSeparator/>
-    <MenuItem name="none" title="None"/>
+    <MenuItem name="none" string="none"/>
   </Menu>
   <Menu role="help">
-    <MenuItem name="crash" title="Fail Three Times"/>
+    <MenuItem name="crash" string="fail"/>
   </Menu>
 
-  <Text name="chosen" x="16" y="14" right="16" string="heading" style="heading" overflow="shorten"/>
-  <FormattedText name="last" x="16" y="46" right="16" bottom="56" text="Resize this window." overflow="wrap"/>
-  <HStack right="16" bottom="16" width="180">
-    <Button name="escape" text="Escape" keys="Escape"/>
-    <Button name="ask2" text="Ask…" default="true"/>
-  </HStack>
+  <Sidebar width="120">
+    <List name="pages">
+      <Item name="text" string="textPage" pane="textPane"/>
+      <Item name="values" string="valuesPage" pane="valuesPane"/>
+      <Item name="drawing" string="drawingPage" pane="drawingPane"/>
+      <Item name="windows" string="windowsPage" pane="windowsPane"/>
+    </List>
+  </Sidebar>
+
+  <Pane name="textPane">
+    <VStack x="16" y="14" right="16">
+      <HStack align="center"><Text width="60" string="name"/><TextField name="field" placeholderString="nameHint" maximumLength="40"/></HStack>
+      <HStack align="center"><Text width="60" string="secret"/><TextField name="secret" secure="true"/></HStack>
+      <HStack align="center">
+        <Text string="notes"/>
+        <Button name="lock" width="80" string="locked"/>
+      </HStack>
+    </VStack>
+    <TextArea name="notes" x="16" right="16" y="119" bottom="44" placeholderString="notesHint"/>
+    <Text name="said" x="16" right="16" bottom="16" style="dim" overflow="shorten"/>
+  </Pane>
+
+  <Pane name="valuesPane">
+    <Box x="16" y="14" right="16">
+      <HStack><Text string="level"/><Text name="levelSays" text="50" alignment="right"/></HStack>
+      <Slider name="level" min="0" max="100" value="50"/>
+      <HStack><Text string="steps"/><Text name="stepsSays" text="0" alignment="right"/></HStack>
+      <Slider name="steps" min="0" max="20" step="5"/>
+    </Box>
+    <VStack x="16" right="16" y="166">
+      <Text string="progress"/>
+      <ProgressBar name="progress" max="100" value="50"/>
+    </VStack>
+  </Pane>
+
+  <Pane name="drawingPane">
+    <Region name="canvas" x="16" right="16" y="14" bottom="52"/>
+    <Text name="canvasSays" x="16" bottom="21" right="200" string="drawHint" overflow="shorten"/>
+    <HStack right="16" bottom="16" width="170">
+      <Button name="dot" string="dot"/>
+      <Button name="clear" string="clear"/>
+    </HStack>
+  </Pane>
+
+  <Pane name="windowsPane">
+    <Text name="chosen" x="16" y="14" right="16" string="heading" style="heading" overflow="shorten"/>
+    <FormattedText name="last" x="16" y="46" right="16" bottom="91" string="resize" overflow="wrap"/>
+    <Button name="browse" x="16" right="16" bottom="51" string="browse"/>
+    <HStack right="16" bottom="16" width="180">
+      <Button name="escape" string="escape" keys="Escape"/>
+      <Button name="ask2" string="ask" default="true"/>
+    </HStack>
+  </Pane>
 </Interface>

@@ -1,0 +1,500 @@
+using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Views;
+using Rhodium.Desktop.Views.Controls;
+using Rhodium.Interface.Documents;
+
+namespace Rhodium.Tests.Views;
+
+/// <summary>Each control as a person uses it, through the view that holds it.</summary>
+public sealed class ControlTests
+{
+    private readonly Clipboard clipboard = new();
+    private TimeSpan now = TimeSpan.FromSeconds(10);
+    private InterfaceView view = null!;
+
+    private void Show(string contents, int width = 300, int height = 200, bool isResizable = false) =>
+        view = new InterfaceView(InterfaceReader.Parse($"""
+            <Interface><Window width="{width}" height="{height}" resizable="{(isResizable ? "true" : "false")}" minWidth="10" minHeight="10"/>{contents}</Interface>
+            """), new FakeTypeface());
+
+    private T Named<T>(string name)
+        where T : InterfaceElement => (T)view.Document.Find(name)!;
+
+    private string Says(string name) => view.TextOf(Named<LabelledElement>(name));
+
+    private void Press(DesktopKey key, bool shift = false, bool control = false) =>
+        view.Press(new KeyPress(key, '\0', control, shift), now);
+
+    private void Type(string text)
+    {
+        foreach (var character in text)
+            view.Press(new KeyPress(DesktopKey.Character, character), now);
+    }
+
+    private void Click(int x, int y, bool isSecond = false)
+    {
+        now += isSecond ? TimeSpan.FromSeconds(0.1) : TimeSpan.FromSeconds(5);
+        view.PointerDown(x, y, now);
+        view.PointerUp(x, y);
+    }
+
+    private void ClickOn(string name) => Click(Middle(name).X, Middle(name).Y);
+
+    private (int X, int Y) Middle(string name)
+    {
+        var area = view.AreaOf(view.Document.Find(name)!);
+        return (area.X + (area.Width / 2), area.Y + (area.Height / 2));
+    }
+
+    private void ClickItem(string name, int index, bool isSecond = false)
+    {
+        var area = view.AreaOf(Named<ItemsElement>(name), index);
+        Click(area.X + 5, area.Y + 5, isSecond);
+    }
+
+    // Each thing reported since the last time, as its name, its kind, and whichever value it has.
+    private string Told() => string.Join(' ', view.TakeEvents().Select(happened =>
+        $"{happened.Name}:{happened.Kind}{(happened.Text ?? happened.Value?.ToString("0.##") ?? happened.Item ?? (happened.Index + 1)?.ToString()) switch
+        {
+            null => "",
+            var value => $"={value}",
+        }}"));
+
+    private const string Form = """
+        <TextField name="who" x="0" y="0" width="100" text="Ada" maximumLength="8"/>
+        <TextField name="word" x="0" y="30" width="100" secure="true"/>
+        <Button name="save" x="0" y="60" width="50" default="true"/>
+        <Button name="drop" x="60" y="60" width="50" keys="d Escape"/>
+        """;
+
+    [Fact]
+    public void TabbingToAFieldSelectsItSoTypingReplacesIt()
+    {
+        Show(Form);
+        Press(DesktopKey.Tab);
+        Type("Bo");
+
+        Assert.Equal("Bo", Says("who"));
+        Assert.Equal("who:Changed=B who:Changed=Bo", Told());
+    }
+
+    [Fact]
+    public void AFieldKeepsLettersFromTheButtons()
+    {
+        Show(Form);
+        ClickOn("who");
+        Type("d");
+        Assert.Equal("Adad", Says("who"));
+        Assert.DoesNotContain("drop", Told(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EscapeFirstPutsAFieldBackAndThenAnswers()
+    {
+        Show(Form);
+        ClickOn("who");
+        Type("!");
+        Told();
+
+        Press(DesktopKey.Escape);
+        Assert.Equal("who:Changed=Ada", Told());
+        Press(DesktopKey.Escape);
+        Assert.Equal("drop:Pressed", Told());
+    }
+
+    [Fact]
+    public void EnterInAFormAnswersIt()
+    {
+        Show(Form);
+        ClickOn("who");
+        Press(DesktopKey.Enter);
+        Assert.Equal("save:Pressed", Told());
+
+        view.SetDisabled(Named<ButtonElement>("save"), true);
+        Press(DesktopKey.Enter);
+        Assert.Equal("who:Submitted=Ada", Told());
+    }
+
+    [Fact]
+    public void AButtonDoesntTakeTheKeyboardFromAField()
+    {
+        Show(Form);
+        ClickOn("who");
+        ClickOn("save");
+        Type("s");
+        Assert.Equal("Adas", Says("who"));
+    }
+
+    [Fact]
+    public void TypingStopsAtTheMostAFieldHoldsButCodeDoesnt()
+    {
+        Show(Form);
+        Press(DesktopKey.Tab);
+        Type("123456789");
+        Assert.Equal("12345678", Says("who"));
+
+        view.TakeEvents();
+        view.SetText(Named<TextFieldElement>("who"), "Someone\nelse entirely");
+        Assert.Equal("Someone else entirely", Says("who"));
+        Assert.Empty(view.TakeEvents());
+    }
+
+    [Fact]
+    public void TheClipboardGoesBetweenFieldsButNotOutOfASecureOne()
+    {
+        Show(Form);
+        Press(DesktopKey.Tab);
+        view.Do(EditCommand.Copy, clipboard);
+        Assert.Equal("Ada", clipboard.Text);
+
+        Press(DesktopKey.Tab);
+        Assert.False(view.Can(EditCommand.Cut, clipboard));
+        view.Do(EditCommand.Paste, clipboard);
+        Assert.Equal("Ada", Says("word"));
+
+        clipboard.Text = "same";
+        view.Do(EditCommand.SelectAll, clipboard);
+        Assert.False(view.Can(EditCommand.Copy, clipboard));
+        view.Do(EditCommand.Copy, clipboard);
+        view.Do(EditCommand.Cut, clipboard);
+        Assert.Equal(("same", "Ada"), (clipboard.Text, Says("word")));
+
+        view.Do(EditCommand.Undo, clipboard);
+        Assert.Equal("", Says("word"));
+        Assert.False(view.Can(EditCommand.Undo, clipboard));
+        view.Do(EditCommand.Redo, clipboard);
+        Assert.Equal("Ada", Says("word"));
+    }
+
+    [Fact]
+    public void PastingLinesIntoAFieldMakesThemOne()
+    {
+        Show(Form);
+        Press(DesktopKey.Tab);
+        clipboard.Text = "a\r\nb\tc\u0007";
+        view.Do(EditCommand.Paste, clipboard);
+        Assert.DoesNotContain(Says("who"), char.IsControl);
+        Assert.StartsWith("a b", Says("who"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ADoubleClickSelectsAWordAndADragSelectsAcross()
+    {
+        Show("""<TextField name="a" x="0" y="0" width="200" text="one two"/>""");
+        var letter = new FakeTypeface().Measure("a", ((TextControl)view.ControlOf(Named<TextFieldElement>("a"))!).Size);
+        var x = TextControl.Sides + (letter * 5);
+        Click(x, 10);
+        Click(x, 10, isSecond: true);
+        view.Do(EditCommand.Copy, clipboard);
+        Assert.Equal("two", clipboard.Text);
+
+        now += TimeSpan.FromSeconds(5);
+        view.PointerDown(TextControl.Sides + letter, 10, now);
+        view.PointerMoved(TextControl.Sides + (letter * 3), 10);
+        view.PointerUp(TextControl.Sides + (letter * 3), 10);
+        view.PointerMoved(200, 10);
+        view.Do(EditCommand.Copy, clipboard);
+        Assert.Equal("ne", clipboard.Text);
+    }
+
+    [Fact]
+    public void ALongFieldSlidesOnlyAsFarAsTheCaret()
+    {
+        Show("""<TextField name="a" x="0" y="0" width="60" text="abcdefghijklmnopqrstuvwxyz"/>""");
+        var control = (TextControl)view.ControlOf(Named<TextFieldElement>("a"))!;
+        Click(10, 10);
+        Assert.Equal(0, control.Slide);
+        Press(DesktopKey.End);
+        Assert.True(control.Slide > 0);
+        Press(DesktopKey.Home);
+        Assert.Equal(0, control.Slide);
+    }
+
+    private const string Bar = """
+        <Toolbar><Button name="back" symbol="back"/><TextField name="path" text="/mnt"/></Toolbar>
+        <List name="files" x="0" right="0" y="0"><Item text="One"/></List>
+        <Button name="go" x="0" y="100" width="50" default="true"/>
+        """;
+
+    [Fact]
+    public void TheTitleBarsFieldAnswersOnlyToEnter()
+    {
+        Show(Bar);
+        view.Focus(Named<TextFieldElement>("path"));
+        Type("/a");
+        view.TakeEvents();
+        Press(DesktopKey.Enter);
+        Assert.Equal("path:Submitted=/a", Told());
+
+        Type("b");
+        ClickOn("back");
+        Assert.Equal("/ab", Says("path"));
+        ClickOn("files");
+        Assert.Equal("/a", Says("path"));
+    }
+
+    [Fact]
+    public void AnAreaTakesLinesAndGoesBetweenThem()
+    {
+        Show("""<TextArea name="a" x="0" y="0" width="200" height="100"/><Button name="ok" x="0" y="120" width="50" default="true"/>""");
+        ClickOn("a");
+        Type("abcdef");
+        Press(DesktopKey.Enter);
+        Type("gh");
+        Press(DesktopKey.Enter);
+        Type("ijklmn");
+        Assert.Equal("abcdef\ngh\nijklmn", Says("a"));
+
+        // The short line doesn't lose the place across.
+        Press(DesktopKey.Up);
+        Press(DesktopKey.Up);
+        Type("!");
+        Assert.Equal("abcdef!\ngh\nijklmn", Says("a"));
+
+        Press(DesktopKey.Home);
+        Press(DesktopKey.End, shift: true);
+        Press(DesktopKey.Backspace);
+        Press(DesktopKey.End, control: true);
+        Type(".");
+        Assert.Equal("\ngh\nijklmn.", Says("a"));
+    }
+
+    [Fact]
+    public void AnAreaThatFollowsStaysAtTheEndUntilSomeoneScrollsUp()
+    {
+        Show("""<TextArea name="a" x="0" y="0" width="200" height="60" readOnly="true" follows="true"/>""");
+        var area = Named<TextAreaElement>("a");
+        var bar = ((TextControl)view.ControlOf(area)!).Bar;
+        var text = "1\n2\n3\n4\n5\n6\n7\n8";
+        view.SetText(area, text);
+        Assert.True(bar.IsAtEnd && bar.Offset > 0);
+
+        view.Scroll(10, 10, -40);
+        var offset = bar.Offset;
+        view.SetText(area, text + "\n9");
+        Assert.Equal(offset, bar.Offset);
+
+        ClickOn("a");
+        Type("x");
+        Press(DesktopKey.Enter);
+        Press(DesktopKey.Delete);
+        Assert.Equal(text + "\n9", Says("a"));
+        Press(DesktopKey.Home);
+        Assert.Equal(0, bar.Offset);
+    }
+
+    private const string Files = """
+        <List name="files" x="0" y="0" width="200" height="80">
+          <Item name="a" text="Apples"/><Item name="b" text="Bread"/><Item name="c" text="Butter"/><Item text="Cheese"/><Item text="Dates"/><Item text="Eggs"/>
+        </List>
+        """;
+
+    [Fact]
+    public void AClickChoosesAndASecondOpens()
+    {
+        Show(Files);
+        ClickItem("files", 1);
+        Assert.Equal("files:Chosen=b", Told());
+        ClickItem("files", 1, isSecond: true);
+        Assert.Equal("files:Opened=b", Told());
+
+        // A slow second click is only another click, and so is a quick one on something else.
+        ClickItem("files", 1);
+        ClickItem("files", 2, isSecond: true);
+        Assert.Equal("files:Chosen=c", Told());
+    }
+
+    [Fact]
+    public void AListWorksFromTheKeyboard()
+    {
+        Show(Files + """<Button name="ok" x="0" y="100" width="50" default="true"/>""");
+        Press(DesktopKey.Tab);
+        Press(DesktopKey.Enter);
+        Assert.Equal("ok:Pressed", Told());
+
+        Press(DesktopKey.Down);
+        Press(DesktopKey.Up);
+        Type("bb");
+        Press(DesktopKey.Enter);
+        Assert.Equal("files:Chosen=a files:Chosen=b files:Chosen=c files:Opened=c", Told());
+
+        Press(DesktopKey.End);
+        var list = Named<ListElement>("files");
+        Assert.Equal(5, view.ChosenIn(list));
+        Assert.True(view.AreaOf(list, 5).Bottom <= view.AreaOf(list).Bottom);
+        Press(DesktopKey.PageUp);
+        Assert.InRange(view.ChosenIn(list)!.Value, 1, 4);
+    }
+
+    [Fact]
+    public void ReplacingItemsChoosesNothingAndStartsAtTheTop()
+    {
+        Show(Files);
+        var list = Named<ListElement>("files");
+        view.SetChosen(list, 5);
+        view.SetItems(list, [new InterfaceItem(null, "New")]);
+
+        Assert.Null(view.ChosenIn(list));
+        Assert.Equal(1, view.AreaOf(list, 0).Y);
+        Assert.Empty(view.TakeEvents());
+        Assert.Throws<ArgumentOutOfRangeException>(() => view.SetChosen(list, 1));
+    }
+
+    [Fact]
+    public void AClickBelowTheItemsChoosesNothing()
+    {
+        Show("""<List name="a" x="0" y="0" width="100" height="100"><Item text="One"/></List>""");
+        ClickItem("a", 0);
+        Click(50, 90);
+        Assert.Equal("a:Chosen=1 a:Chosen", Told());
+    }
+
+    [Fact]
+    public void AGridsArrowsGoAcrossAndDown()
+    {
+        var items = string.Concat(Enumerable.Range(1, 5).Select(number => $"<Item text=\"{number}\"/>"));
+        Show($"""<Grid name="a" x="0" y="0" width="{(ItemsControl.CellWidth * 3) + 2}" height="200">{items}</Grid>""");
+        var grid = Named<GridElement>("a");
+        Press(DesktopKey.Tab);
+        List<int?> visited = [];
+        foreach (var key in (DesktopKey[])[DesktopKey.Right, DesktopKey.Right, DesktopKey.Right, DesktopKey.Down, DesktopKey.Down, DesktopKey.Up, DesktopKey.Left])
+        {
+            Press(key);
+            visited.Add(view.ChosenIn(grid));
+        }
+
+        Assert.Equal([0, 1, 2, 4, 4, 1, 0], visited);
+    }
+
+    [Fact]
+    public void AHugeListOnlyLooksAtWhatCanBeSeen()
+    {
+        Show(Files);
+        var list = Named<ListElement>("files");
+        view.SetItems(list, [.. Enumerable.Range(0, 10_000).Select(number => new InterfaceItem(null, $"{number}"))]);
+        view.SetChosen(list, 9_999);
+        var control = (ItemsControl)view.ControlOf(list)!;
+        Assert.InRange(control.Seen.End - control.Seen.First, 1, 10);
+        Assert.Equal(10_000, control.Seen.End);
+    }
+
+    private const string Panes = """
+        <Sidebar width="100"><List name="pages"><Item name="p1" text="One" pane="one"/><Item name="p2" text="Two" pane="two"/></List></Sidebar>
+        <Pane name="one"><TextField name="first" x="0" y="0" width="80"/></Pane>
+        <Pane name="two"><Button name="second" x="0" y="0" width="80" keys="s" default="true"/></Pane>
+        """;
+
+    [Fact]
+    public void ChoosingAnItemShowsItsPaneAndNothingInTheOthersAnswers()
+    {
+        Show(Panes);
+        Assert.Equal((true, false), (view.IsShown(Named<TextFieldElement>("first")), view.IsShown(Named<ButtonElement>("second"))));
+        Press(DesktopKey.Enter);
+        Type("s");
+        Assert.Equal("", Told());
+
+        Click(10, 10);
+        Assert.Equal("first", view.Focused?.Name);
+        ClickItem("pages", 1);
+        Assert.Equal("pages:Chosen=p2", Told());
+        Assert.False(view.IsShown(Named<TextFieldElement>("first")));
+        Type("s");
+        Assert.Equal("second:Pressed", Told());
+        Assert.Throws<InvalidOperationException>(() => view.SetItems(Named<ListElement>("pages"), []));
+        Assert.Throws<ArgumentOutOfRangeException>(() => view.SetChosen(Named<ListElement>("pages"), null));
+    }
+
+    [Fact]
+    public void APaneGoingAwayTakesTheKeyboardWithIt()
+    {
+        Show(Panes);
+        view.Focus(Named<TextFieldElement>("first"));
+        view.SetChosen(Named<ListElement>("pages"), 1);
+        view.AreaOf(Named<TextFieldElement>("first"));
+        Assert.Null(view.Focused);
+        Assert.False(view.Focus(Named<TextFieldElement>("first")));
+    }
+
+    [Fact]
+    public void ASliderGoesByItsStepsAndSaysWhenItsLetGo()
+    {
+        Show("""<Slider name="a" x="0" y="0" width="115" min="0" max="10" step="4" value="0"/>""");
+        var slider = Named<SliderElement>("a");
+        now += TimeSpan.FromSeconds(1);
+        view.PointerDown(view.KnobAt(slider, 0) + 3, 9, now);
+        Assert.Equal("", Told());
+        view.PointerMoved(view.KnobAt(slider, 4) + 3, 9);
+        view.PointerMoved(999, 9);
+        Assert.Equal("a:Changed=4 a:Changed=8", Told());
+        view.PointerUp(999, 9);
+        Assert.Equal("a:Settled=8", Told());
+
+        view.Focus(slider);
+        Press(DesktopKey.Left);
+        Assert.Equal("a:Changed=4 a:Settled=4", Told());
+        Press(DesktopKey.Home);
+        Press(DesktopKey.Home);
+        Assert.Equal("a:Changed=0 a:Settled=0", Told());
+        view.SetValue(slider, 99);
+        Assert.Equal((8.0, ""), (view.ValueOf(slider), Told()));
+    }
+
+    [Fact]
+    public void AProgressBarIsOnlyLookedAt()
+    {
+        Show("""<ProgressBar name="a" x="0" y="0" width="100" max="4"/><Button name="b" x="0" y="50" width="9"/>""");
+        ClickOn("a");
+        Press(DesktopKey.Tab);
+        Assert.Equal("b", view.Focused?.Name);
+        view.SetValue(Named<ProgressBarElement>("a"), 3);
+        Assert.Equal(3, view.ValueOf(Named<ProgressBarElement>("a")));
+        Assert.Empty(view.TakeEvents());
+    }
+
+    [Fact]
+    public void ARegionSaysWhereTheMouseIsAndWhenItsSizeChanges()
+    {
+        Show("""<Region name="a" x="10" right="10" y="10" bottom="10"/>""", isResizable: true);
+        now += TimeSpan.FromSeconds(1);
+        view.PointerDown(31, 21, now);
+        view.PointerMoved(31, 21);
+        view.PointerMoved(5, 21);
+        view.PointerUp(5, 21);
+        var events = view.TakeEvents();
+        Assert.Equal([ViewEventKind.Pressed, ViewEventKind.Moved, ViewEventKind.Released], events.Select(happened => happened.Kind));
+        Assert.Equal([(20, 10), (-6, 10), (-6, 10)], events.Select(happened => happened.Point!.Value));
+
+        view.Resize(400, 200);
+        Assert.Equal((378, 178), Assert.Single(view.TakeEvents()).Size);
+        Assert.Equal((378, 178), view.SizeOf(Named<RegionElement>("a")));
+    }
+
+    [Fact]
+    public void AControlThatsTurnedOffIgnoresEverything()
+    {
+        Show(Files);
+        Press(DesktopKey.Tab);
+        view.SetDisabled(Named<ListElement>("files"), true);
+        ClickItem("files", 1);
+        Press(DesktopKey.Down);
+        Press(DesktopKey.Tab);
+        Assert.Null(view.Focused);
+        Assert.Empty(view.TakeEvents());
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(40, 30)]
+    public void AWindowTooSmallForItsControlsIsOnlyCutOff(int width, int height)
+    {
+        Show(Bar + """<TextArea name="t" x="0" right="0" y="0" bottom="0" text="some words"/><Grid name="g" x="0" right="0" y="0" bottom="0"><Item text="a"/></Grid>""", isResizable: true);
+        view.Focus(Named<TextAreaElement>("t"));
+        view.Resize(width, height);
+        Type("x");
+        Press(DesktopKey.Down);
+        for (var x = -5; x < width + 5; x += 3)
+            Click(x, 5);
+        for (var stop = 0; stop < 6; stop++)
+            Press(DesktopKey.Tab);
+    }
+}

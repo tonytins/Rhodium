@@ -1,6 +1,6 @@
 # Testing an app
 
-An app's tests are Lua files in its project's `Tests/`. They use the app as a person would: click a button, press a key,
+An app's tests are Lua files in its project's `Tests/`. They use the app as a person would: click a button, type in a field,
 read what a window says. `airo test` runs them on the same shell, windows, and menus the kernel runs, with nothing drawn.
 
 They're drafts until 1.0, like the formats they test.
@@ -95,14 +95,23 @@ Names are the ones in the `.uix`.
 | Call | What it does |
 | --- | --- |
 | `app:press(name)` | Clicks a button, or chooses a menu item |
-| `app:key(keys)` | Presses a key: a character, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, or `F10`, with `Ctrl+`, `Alt+`, or `Shift+` before it, such as `Ctrl+W` |
+| `app:key(keys)` | Presses a key: a character, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, or `F10`, with `Ctrl+`, `Alt+`, or `Shift+` before it, such as `Ctrl+W` |
+| `app:type(text)` | Types, wherever the keyboard is. A line break is Enter |
+| `app:fill(name, text)` | Clicks a field or an area, and types in place of what it says. The toolbar's field needs `app:key("Enter")` after it |
+| `app:choose(name, item)` | Clicks an item in a list or a grid, by its name or what it says, scrolling to it first |
+| `app:open(name, item)` | Double-clicks one |
+| `app:slide(name, value)` | Drags a slider as near to a value as it goes. Give it a `step`, or test its ends, to know exactly where that is |
+| `app:click(name, x, y)` | Clicks a point in a region, from its top left corner |
 
 | Call | What it gives |
 | --- | --- |
 | `app:text(name)` | What it says |
 | `app:checked(name)` | Whether a button or menu item is checked |
-| `app:disabled(name)` | Whether a button or menu item is disabled, or is in a menu that is |
-| `app:has(name)` | Whether the window has something with that name |
+| `app:disabled(name)` | Whether a control or menu item is disabled, or is in a menu that is |
+| `app:items(name)` | What each item in a list or a grid says, as a table |
+| `app:chosen(name)` | What the chosen item says, or `nil` |
+| `app:value(name)` | What a slider or a progress bar is at |
+| `app:has(name)` | Whether the window has something with that name, and isn't hiding it in another pane |
 | `app:title()` | The window's title |
 | `app:windows()` | How many windows are open, alerts included |
 | `app:printed()` | What the app and the system have written so far, as a table of lines |
@@ -121,6 +130,7 @@ Paths are the system's, such as `/mnt/user/notes.txt`, and can't lead outside it
 
 ## What's different from a real system
 
+- **What's in a region can't be read.** Say what matters in it somewhere else in the window, which is kinder to people too.
 - **Nothing is drawn, and text is measured roughly.** A test can't tell you that a window looks right, or that a long word
   fits. Open the app in QEMU for that.
 - **It's faster.** Code that's quick here can be slow on Cosmos.

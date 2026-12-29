@@ -4,6 +4,7 @@ using Rhodium.Bundles;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Windows;
 using Rhodium.Shell;
@@ -20,6 +21,7 @@ internal sealed class DesktopCommand(
     WindowManager windows,
     AppWindows appWindows,
     Dialogs dialogs,
+    Clipboard clipboard,
     CosmosTypeface typeface,
     HeldOutput held,
     Func<Appearance> appearance) : IShellCommand
@@ -91,12 +93,13 @@ internal sealed class DesktopCommand(
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("The screen has no pixels to draw on.");
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
-        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs);
+        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard);
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
 
         MouseManager.SetScreenSize(canvas.Width, canvas.Height);
         MouseManager.SetPosition(canvas.Width / 2, canvas.Height / 2);
+        MouseManager.ResetScrollDelta();
         var opened = Stopwatch.GetTimestamp();
         var (x, y) = (-1, -1);
         KernelLog.WriteSerialLine($"The desktop opened at {canvas.Width} by {canvas.Height}.");
@@ -104,8 +107,11 @@ internal sealed class DesktopCommand(
         while (!session.IsFinished)
         {
             var started = Stopwatch.GetTimestamp();
+            var wheel = MouseManager.ScrollDelta;
+            if (wheel != 0)
+                MouseManager.ResetScrollDelta();
             DesktopInput input = new(
-                MouseManager.X, MouseManager.Y, MouseManager.LeftButton, DesktopKeys.Read(), Stopwatch.GetElapsedTime(opened));
+                MouseManager.X, MouseManager.Y, MouseManager.LeftButton, DesktopKeys.Read(), Stopwatch.GetElapsedTime(opened), wheel);
             var needsDrawing = session.Update(input);
 
             appWindows.Tick(apps.Supervisor);

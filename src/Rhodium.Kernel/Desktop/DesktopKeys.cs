@@ -35,6 +35,10 @@ internal static class DesktopKeys
             Key.RightArrow => DesktopKey.Right,
             Key.UpArrow => DesktopKey.Up,
             Key.DownArrow => DesktopKey.Down,
+            Key.Home => DesktopKey.Home,
+            Key.End => DesktopKey.End,
+            Key.PageUp => DesktopKey.PageUp,
+            Key.PageDown => DesktopKey.PageDown,
             Key.F10 => DesktopKey.F10,
             _ => null,
         };

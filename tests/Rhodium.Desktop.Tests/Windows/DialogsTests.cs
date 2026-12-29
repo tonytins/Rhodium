@@ -1,3 +1,5 @@
+using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Windows;
@@ -45,7 +47,7 @@ public sealed class DialogsTests
         dialogs.ShowAboutSystem();
         var about = Assert.Single(windows.Windows);
 
-        about.Pressed!("button0");
+        about.Reported!(new ViewEvent("button0", ViewEventKind.Pressed));
         Assert.Empty(windows.Windows);
         dialogs.ShowAboutSystem();
         Assert.Single(windows.Windows);
@@ -59,7 +61,7 @@ public sealed class DialogsTests
         dialogs.ShowAbout(app);
         dialogs.ShowAboutSystem();
         foreach (var window in windows.Windows)
-            StandardMenus.For(window, windows, dialogs, () => { });
+            StandardMenus.For(window, windows, dialogs, new Clipboard(), () => { });
         foreach (var key in (string[])["appCrashed", "appCrashedWhy"])
             _ = dialogs.Text[key];
 

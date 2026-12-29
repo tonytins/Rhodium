@@ -1,3 +1,5 @@
+using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
 
@@ -12,7 +14,7 @@ internal static class StandardMenus
     /// <param name="front">The window in front, or <see langword="null"/>.</param>
     /// <param name="leave">Goes back to the prompt.</param>
     public static IReadOnlyList<BarMenu> For(
-        DesktopWindow? front, WindowManager windows, Dialogs dialogs, Action leave)
+        DesktopWindow? front, WindowManager windows, Dialogs dialogs, Clipboard clipboard, Action leave)
     {
         var text = dialogs.Text;
         List<BarMenu> menus =
@@ -43,7 +45,7 @@ internal static class StandardMenus
         file.Add(new(text["closeWindow"]) { Shortcut = Control('w'), Chosen = () => windows.Close(front) });
         menus.Add(new(text["file"], BarTitle.Plain, file));
 
-        AddStandard(MenuRole.Edit, "edit");
+        AddMenu("edit", [.. Editing(front.View, text, clipboard), .. From(front, MenuRole.Edit)]);
         AddStandard(MenuRole.View, "view");
         foreach (var menu in front.View.Document.Menus)
         {
@@ -54,11 +56,42 @@ internal static class StandardMenus
         AddStandard(MenuRole.Help, "help");
         return menus;
 
-        void AddStandard(MenuRole role, string title)
+        void AddStandard(MenuRole role, string title) => AddMenu(title, From(front, role));
+
+        void AddMenu(string title, IReadOnlyList<MenuLine> lines)
         {
-            if (From(front, role) is { Count: > 0 } lines)
+            if (lines.Count > 0)
                 menus.Add(new(text[title], BarTitle.Plain, lines));
         }
+    }
+
+    // What can be done with text, in any window that has some to do it with. It works on whatever the keyboard is on.
+    private static IEnumerable<MenuLine> Editing(InterfaceView view, DesktopText text, Clipboard clipboard)
+    {
+        if (!view.HasText)
+            return [];
+
+        List<MenuLine> lines =
+        [
+            Line("undo", EditCommand.Undo, 'z'),
+            Line("redo", EditCommand.Redo, 'z', shift: true),
+            MenuLine.Separator,
+            Line("cut", EditCommand.Cut, 'x'),
+            Line("copy", EditCommand.Copy, 'c'),
+            Line("paste", EditCommand.Paste, 'v'),
+            MenuLine.Separator,
+            Line("selectAll", EditCommand.SelectAll, 'a'),
+        ];
+        if (view.Document.Menus.Any(menu => menu.Role == MenuRole.Edit))
+            lines.Add(MenuLine.Separator);
+        return lines;
+
+        MenuLine Line(string key, EditCommand command, char letter, bool shift = false) => new(text[key])
+        {
+            Shortcut = new(letter, Control: true, Shift: shift, Alt: false),
+            Chosen = () => view.Do(command, clipboard),
+            Disabled = () => !view.Can(command, clipboard),
+        };
     }
 
     private static Shortcut Control(char key) => new(key, Control: true, Shift: false, Alt: false);
@@ -82,7 +115,7 @@ internal static class StandardMenus
         MenuItem item => new MenuLine(item.Title)
         {
             Shortcut = item.Shortcut,
-            Chosen = () => window.Pressed?.Invoke(item.Name),
+            Chosen = () => window.ReportMenu(item.Name),
             Disabled = () => window.View.IsMenuDisabled(item.Name),
             Checked = () => window.View.IsMenuChecked(item.Name),
         },

@@ -24,7 +24,7 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
     /// <summary>The window whose close button is held down with the mouse on it.</summary>
     public DesktopWindow? Closing { get; private set; }
 
-    public void Down(int x, int y)
+    public void Down(int x, int y, TimeSpan now)
     {
         if (windows.At(x, y) is not { } found)
             return;
@@ -40,8 +40,10 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
             (grab, Closing) = (Grab.Close, found);
             windows.NeedsDrawing = true;
         }
-        else if (found.TitleBar.Contains(x, y))
+        else if (found.TitleBar.Contains(x, y) && found.View.ControlAt(x - found.Content.X, y - found.Content.Y) is null)
         {
+            // It's still a click away from whatever was being typed in.
+            found.View.PointerDown(x - found.Content.X, y - found.Content.Y, now);
             (grab, held) = (Grab.Move, (x - found.Area.X, y - found.Area.Y));
         }
         else if (found.Grip.Contains(x, y))
@@ -51,8 +53,20 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
         else
         {
             grab = Grab.Content;
-            found.View.PointerDown(x - found.Content.X, y - found.Content.Y);
+            found.View.PointerDown(x - found.Content.X, y - found.Content.Y, now);
         }
+
+        found.Report();
+    }
+
+    /// <summary>The wheel turned over a point, which scrolls what's there, even in a window that's behind.</summary>
+    /// <param name="distance">How far down to go, in pixels.</param>
+    public void Wheel(int x, int y, int distance)
+    {
+        if (windows.At(x, y) is not { } found || windows.IsWaiting(found))
+            return;
+        found.View.Scroll(x - found.Content.X, y - found.Content.Y, distance);
+        found.Report();
     }
 
     /// <summary>The mouse may have moved with its button down.</summary>
@@ -82,10 +96,11 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
                 windows.Move(window, x - held.X, y - held.Y, screenWidth, screenHeight);
                 break;
             case Grab.Resize:
-                windows.Resize(
-                    window, x + held.X - window.Area.X, y + held.Y - window.Area.Y - DesktopLook.TitleBarHeight);
+                windows.Resize(window, x + held.X - window.Content.X, y + held.Y - window.Content.Y);
                 break;
         }
+
+        window.Report();
     }
 
     public void Up(int x, int y)
@@ -96,10 +111,15 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
         if (on is null)
             return;
 
-        if (was == Grab.Content && on.View.PointerUp(x - on.Content.X, y - on.Content.Y)?.Name is { } name)
-            on.Pressed?.Invoke(name);
+        if (was == Grab.Content)
+        {
+            on.View.PointerUp(x - on.Content.X, y - on.Content.Y);
+            on.Report();
+        }
         else if (closing is not null)
+        {
             windows.Close(closing);
+        }
     }
 
     private void Forget()

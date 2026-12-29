@@ -11,6 +11,8 @@ public sealed class FramePainter : IPainter
     private readonly TextCache text;
     private readonly Dictionary<int, byte[]> corners = [];
     private Rect clip;
+    private (Rect Area, Corners Corners) kept;
+    private int[] behind = [];
 
     /// <param name="pixels">The frame, row by row.</param>
     /// <exception cref="ArgumentException"><paramref name="pixels"/> is smaller than its size says.</exception>
@@ -92,6 +94,51 @@ public sealed class FramePainter : IPainter
             DrawMask(mask, x + 1, y, color);
     }
 
+    public void KeepCorners(Rect area, Corners corners)
+    {
+        // One row and column after another, for each of the four: the top two, then the bottom two.
+        kept = (area, corners);
+        var needed = 2 * ((corners.Top * corners.Top) + (corners.Bottom * corners.Bottom));
+        if (behind.Length < needed)
+            behind = new int[needed];
+        EachCornerPixel((ref int pixel, int index, int _) => behind[index] = pixel);
+    }
+
+    public void RoundCorners() => EachCornerPixel((ref int pixel, int index, int covered) =>
+    {
+        var under = behind[index];
+        Mix(ref pixel, new Color((byte)(under >> 16), (byte)(under >> 8), (byte)under), 255 - covered);
+    });
+
+    private delegate void CornerPixel(ref int pixel, int index, int covered);
+
+    private void EachCornerPixel(CornerPixel use)
+    {
+        var (area, rounded) = kept;
+        var index = 0;
+        foreach (var isTop in (ReadOnlySpan<bool>)[true, false])
+        {
+            var radius = isTop ? rounded.Top : rounded.Bottom;
+            for (var row = 0; row < radius; row++)
+            {
+                var y = isTop ? area.Y + row : area.Bottom - 1 - row;
+                var coverage = CornerRow(radius, row);
+                for (var column = 0; column < radius; column++)
+                {
+                    Use(area.X + column, y, coverage[column]);
+                    Use(area.Right - 1 - column, y, coverage[column]);
+                }
+            }
+        }
+
+        void Use(int x, int y, int covered)
+        {
+            if (clip.Contains(x, y))
+                use(ref pixels[(y * width) + x], index, covered);
+            index++;
+        }
+    }
+
     public void DrawShadow(Rect window, Shadow shadow)
     {
         ArgumentNullException.ThrowIfNull(shadow);
@@ -141,8 +188,33 @@ public sealed class FramePainter : IPainter
         return point >= 0 ? 1 - tail : tail;
     }
 
-    private void DrawMask(TextMask mask, int x, int y, Color color)
+    public void DrawPicture(Picture picture, Rect area)
     {
+        ArgumentNullException.ThrowIfNull(picture);
+        if (area.IsEmpty || area.Intersect(clip).IsEmpty)
+            return;
+
+        var (across, down) = picture.Fitting(area.Width, area.Height);
+        var scaled = picture.At(across, down);
+        var (x, y) = (area.X + ((area.Width - across) / 2), area.Y + ((area.Height - down) / 2));
+        var seen = new Rect(x, y, across, down).Intersect(clip);
+        for (var row = seen.Y; row < seen.Bottom; row++)
+        {
+            var line = pixels.AsSpan(row * width, width);
+            var source = scaled.Pixels.AsSpan((row - y) * across, across);
+            for (var column = seen.X; column < seen.Right; column++)
+            {
+                var pixel = source[column - x];
+                var alpha = (pixel >> 24) & 0xFF;
+                if (alpha != 0)
+                    Mix(ref line[column], new Color((byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel), alpha);
+            }
+        }
+    }
+
+    public void DrawMask(TextMask mask, int x, int y, Color color)
+    {
+        ArgumentNullException.ThrowIfNull(mask);
         x -= mask.Offset;
         var seen = new Rect(x, y, mask.Width, mask.Height).Intersect(clip);
         for (var row = seen.Y; row < seen.Bottom; row++)

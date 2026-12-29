@@ -2,6 +2,8 @@ using Rhodium.Airo.Projects;
 using Rhodium.Bundles;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
@@ -25,6 +27,9 @@ internal sealed class SimulatedSystem : IDisposable
     // How long a frame lasts by the desktop's clock. Nothing waits for it to pass.
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(20);
 
+    // Longer than a double click can take, so two things a test does in a row are never taken for one.
+    private static readonly TimeSpan BetweenClicks = InterfaceView.DoubleClick * 2;
+
     private readonly SimulatedDisk disk;
     private readonly Lines commandOutput = new();
     private readonly Lines printed = new();
@@ -43,9 +48,9 @@ internal sealed class SimulatedSystem : IDisposable
         SimulatedSystemInfo info = new(version, disk.Root);
         DesktopText text = new(StringTables.Shared(paths.Strings), log);
         Dialogs dialogs = new(windows, new RoughTypeface(), text, version.Number);
-        appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings);
+        appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings) { LoadPicture = path => BlankPicture(path, log) };
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
-        session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance()), dialogs);
+        session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
 
         if (shell.Apps.OpenApp(app, disk.Root.ToScript(paths.User), printed))
             process = shell.Apps.Running[0].Process;
@@ -85,17 +90,30 @@ internal sealed class SimulatedSystem : IDisposable
         }
     }
 
-    /// <summary>Clicks a point on the screen.</summary>
-    /// <returns>Whether it's a point the mouse can reach.</returns>
-    public bool Click(int x, int y)
-    {
-        if (x is < 0 or >= ScreenWidth || y is < 0 or >= ScreenHeight)
-            return false;
+    /// <summary>Whether the mouse can get to a point.</summary>
+    public static bool CanReach(int x, int y) => x is >= 0 and < ScreenWidth && y is >= 0 and < ScreenHeight;
 
+    /// <summary>Clicks a point on the screen, as many times as it's told, quickly enough to be a double click.</summary>
+    public void Click(int x, int y, int times = 1)
+    {
+        now += BetweenClicks;
         pointer = (x, y);
+        for (var time = 0; time < times; time++)
+        {
+            Update(isButtonDown: true);
+            Update();
+        }
+    }
+
+    /// <summary>Holds the mouse button down at one point, and lets go of it at another.</summary>
+    public void Drag((int X, int Y) from, (int X, int Y) to)
+    {
+        now += BetweenClicks;
+        pointer = from;
+        Update(isButtonDown: true);
+        pointer = to;
         Update(isButtonDown: true);
         Update();
-        return true;
     }
 
     /// <summary>Presses a key, with whatever is held down with it.</summary>
@@ -104,7 +122,7 @@ internal sealed class SimulatedSystem : IDisposable
     /// <summary>Chooses one of the front window's own menu items.</summary>
     public void ChooseMenuItem(string name)
     {
-        Front?.Pressed?.Invoke(name);
+        Front?.ReportMenu(name);
         Update();
     }
 
@@ -127,6 +145,16 @@ internal sealed class SimulatedSystem : IDisposable
         foreach (var running in shell.Apps.Running.ToArray())
             shell.Apps.Supervisor.End(running.Process, EndingKind.Closed, "The test ended.");
         disk.Dispose();
+    }
+
+    // Nothing is drawn, so a picture only has to be one the kernel could read.
+    private static Picture? BlankPicture(string path, Action<string> log)
+    {
+        var problem = "it isn't there";
+        if (File.Exists(path) && Picture.PngSize(File.ReadAllBytes(path), out problem) is not null)
+            return new Picture(1, 1, [0]);
+        log($"{Path.GetFileName(path)} couldn't be shown: {problem}.");
+        return null;
     }
 
     // A frame, as the kernel's loop has it: the desktop hears what happened, then apps that have finished are ended. A

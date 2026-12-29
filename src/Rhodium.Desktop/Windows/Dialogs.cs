@@ -108,9 +108,9 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         {
             App = app,
             IsAlert = isAlert,
-            Pressed = name =>
+            Reported = pressed =>
             {
-                answer = name[^1] - '0';
+                answer = pressed.Name[^1] - '0';
                 windows.Close(window!);
             },
             Closed = () => answered?.Invoke(answer),

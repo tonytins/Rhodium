@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A toolbar over the same shapes as icons and as a list. Choosing one in either chooses it in the other. -->
+<Interface version="1">
+  <Window width="400" height="260" resizable="true" minWidth="340" minHeight="160"/>
+
+  <String name="find" table="1" key="find"/>
+
+  <Toolbar>
+    <HStack joined="true"><Button name="back" symbol="back"/><Button name="forward" symbol="forward"/></HStack>
+    <Button name="first" symbol="up"/>
+    <TextField name="find" placeholderString="find"/>
+    <HStack joined="true"><Button name="useIcons" symbol="icons"/><Button name="useList" symbol="list"/></HStack>
+  </Toolbar>
+
+  <Grid name="icons" x="0" y="0" bottom="0" width="190" frame="false"/>
+  <List name="list" x="198" y="8" right="8" bottom="42"/>
+  <Text name="count" x="200" right="24" bottom="14" style="dim"/>
+</Interface>

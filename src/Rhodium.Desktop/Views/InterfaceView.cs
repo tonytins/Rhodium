@@ -1,117 +1,250 @@
 using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Views.Controls;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Views;
 
 /// <summary>
-/// An interface in use: what its document says, and what's changed since, such as a button that's checked or held down.
-/// It's told what the mouse and keyboard did, and answers with the button that was pressed, if one was.
+/// An interface in use. It decides which control the mouse and the keyboard are on, passes them what happened, and keeps
+/// what they report until it's taken. What a control does with it is the control's.
 /// </summary>
-public sealed class InterfaceView
+/// <remarks>Points are measured from the top left of the window's content, so the title bar's are above 0.</remarks>
+public sealed class InterfaceView : IControlHost, ILayoutContents
 {
     /// <summary>How long a button looks held down after a key presses it, so it can be seen.</summary>
     public static readonly TimeSpan KeyFlash = TimeSpan.FromSeconds(0.12);
 
+    /// <summary>How soon a second click has to come to make a double click.</summary>
+    public static readonly TimeSpan DoubleClick = TimeSpan.FromSeconds(0.5);
+
+    // How far the mouse can drift between the two.
+    private const int ClickDrift = 4;
+
     private readonly ITypeface typeface;
+    private readonly Func<string, Picture?>? pictures;
+    private readonly Dictionary<string, Picture?> icons = new(StringComparer.Ordinal);
     private readonly string[] texts;
-    private readonly bool[] isChecked;
-    private readonly bool[] isDisabled;
-    private readonly ButtonElement[] buttons;
+    private readonly Control?[] controls;
     private readonly HashSet<string> checkedMenus = new(StringComparer.Ordinal);
     private readonly HashSet<string> disabledMenus = new(StringComparer.Ordinal);
-    private Rect[]? areas;
-    private ButtonElement? held;
-    private bool isPointerOnHeld;
-    private ButtonElement? flashed;
-    private TimeSpan flashEnds;
+    private List<ViewEvent> events = [];
+    private Rect?[]? areas;
+    private Control? held;
+    private Control? focused;
+    private (Control Control, int X, int Y, TimeSpan Time)? lastClick;
 
-    public InterfaceView(InterfaceDocument document, ITypeface typeface)
+    /// <param name="pictures">Finds a picture by the path an item gives, or gives <see langword="null"/> when there's none.</param>
+    public InterfaceView(InterfaceDocument document, ITypeface typeface, Func<string, Picture?>? pictures = null)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(typeface);
         Document = document;
         this.typeface = typeface;
+        this.pictures = pictures;
         texts = [.. document.Elements.Select(element => element is LabelledElement labelled ? labelled.Text : "")];
-        isChecked = new bool[texts.Length];
-        isDisabled = new bool[texts.Length];
-        buttons = [.. document.Elements.OfType<ButtonElement>()];
+        controls = [.. document.Elements.Select(MakeControl)];
+        foreach (var items in document.Elements.OfType<ItemsElement>())
+            FindIcons(items.Items);
         Width = document.Window.Width;
         Height = document.Window.Height;
     }
 
     public InterfaceDocument Document { get; }
 
-    /// <summary>How wide it is now, since its window can be resized.</summary>
+    /// <summary>How wide it is now, since its window can be resized. A sidebar is beside it.</summary>
     public int Width { get; private set; }
 
-    /// <summary>How tall it is now.</summary>
+    /// <summary>How tall it is now, without the title bar.</summary>
     public int Height { get; private set; }
 
-    /// <summary>The button the keyboard is on, if Tab has put it on one.</summary>
-    public ButtonElement? Focused { get; private set; }
+    /// <summary>What has the keyboard, if anything does.</summary>
+    public InterfaceElement? Focused => focused?.Element;
+
+    /// <summary>Whether to show what has the keyboard. After a click, someone knows already.</summary>
+    public bool ShowsFocus { get; private set; }
 
     /// <summary>Whether something changed how it looks since this was last cleared.</summary>
     public bool NeedsDrawing { get; set; } = true;
 
-    /// <summary>Where an element is, from the top left of the window's content.</summary>
+    /// <summary>Whether it has text that can be selected, so the Edit menu has something to do.</summary>
+    internal bool HasText => Array.Exists(controls, control => control is TextControl);
+
+    ITypeface IControlHost.Typeface => typeface;
+
+    private ButtonControl? Default =>
+        (ButtonControl?)Array.Find(controls, control => control is ButtonControl { Button.IsDefault: true, IsDisabled: false } && IsShown(control.Element));
+
+    /// <summary>Takes what has happened since this was last asked, in order.</summary>
+    public IReadOnlyList<ViewEvent> TakeEvents()
+    {
+        if (events.Count == 0)
+            return [];
+        var taken = events;
+        events = [];
+        return taken;
+    }
+
+    /// <summary>Where an element is, from the top left of the window's content. It's empty while its pane isn't shown.</summary>
     public Rect AreaOf(InterfaceElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        areas ??= InterfaceLayout.Arrange(Document, Width, Height, TextOf, typeface);
-        return areas[element.Index];
+        return Areas()[element.Index] ?? default;
+    }
+
+    /// <summary>Whether it's anywhere, rather than in a pane that isn't shown.</summary>
+    public bool IsShown(InterfaceElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return Areas()[element.Index] is not null;
+    }
+
+    /// <summary>Where the window's title goes, or empty when a field is there in its place.</summary>
+    public Rect TitleRoom
+    {
+        get
+        {
+            var height = InterfaceLayout.TitleBarHeight(Document);
+            var left = Document.Sidebar is null ? DesktopLook.CloseTargetWidth : InterfaceLayout.ToolbarPadding;
+            if (Document.Toolbar is not { } toolbar)
+                return new Rect(left, -height, Math.Max(0, Width - left - InterfaceLayout.ToolbarPadding), height);
+            if (toolbar.Children.Any(child => child is TextFieldElement))
+                return default;
+            return new Rect(left, -height, Math.Max(0, AreaOf(toolbar.Children[0]).X - InterfaceLayout.ToolbarPadding - left), height);
+        }
     }
 
     /// <summary>What an element says now.</summary>
     public string TextOf(LabelledElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return texts[element.Index];
+        return controls[element.Index] is TextControl control ? control.Text : texts[element.Index];
     }
 
+    /// <summary>Changes what an element says. Like everything code changes, it reports nothing.</summary>
     public void SetText(LabelledElement element, string text)
     {
         ArgumentNullException.ThrowIfNull(element);
         ArgumentNullException.ThrowIfNull(text);
+        if (controls[element.Index] is TextControl control)
+        {
+            Areas();
+            NeedsDrawing |= control.SetText(text);
+            return;
+        }
+
         if (texts[element.Index] == text)
             return;
-
         texts[element.Index] = text;
-        areas = null; // Its height may have changed, and with it, where everything below goes.
+        Rearrange(); // Its height may have changed, and with it, where everything below goes.
+    }
+
+    public bool IsChecked(ButtonElement button) => Find<ButtonControl>(button).IsChecked;
+
+    public void SetChecked(ButtonElement button, bool value) => NeedsDrawing |= Find<ButtonControl>(button).SetChecked(value);
+
+    /// <summary>Whether a control is turned off. Text and stacks never are.</summary>
+    public bool IsDisabled(InterfaceElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return controls[element.Index] is { IsDisabled: true };
+    }
+
+    /// <summary>Turns a control off or on. One that's turned off gives up the keyboard and the mouse.</summary>
+    public void SetDisabled(InterfaceElement element, bool value)
+    {
+        var control = Find<Control>(element);
+        NeedsDrawing |= control.SetDisabled(value);
+        if (value)
+            LetGoOf(control);
+    }
+
+    public IReadOnlyList<InterfaceItem> ItemsOf(ItemsElement element) => Find<ItemsControl>(element).Items;
+
+    /// <summary>Replaces what a list or a grid holds. Nothing is chosen afterwards.</summary>
+    /// <exception cref="InvalidOperationException">Its items choose the pane.</exception>
+    public void SetItems(ItemsElement element, IReadOnlyList<InterfaceItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var control = Find<ItemsControl>(element);
+        if (control.ChoosesPane)
+            throw new InvalidOperationException("Its items choose the pane, so they can't be replaced.");
+        FindIcons(items);
+        control.SetItems(items);
+        Rearrange();
+    }
+
+    /// <summary>Which item is chosen, counting from 0, or <see langword="null"/>.</summary>
+    public int? ChosenIn(ItemsElement element) => Find<ItemsControl>(element).Chosen;
+
+    /// <exception cref="ArgumentOutOfRangeException">There's no such item, or something has to be chosen.</exception>
+    public void SetChosen(ItemsElement element, int? index)
+    {
+        var control = Find<ItemsControl>(element);
+        if (index is { } wanted ? wanted < 0 || wanted >= control.Items.Count : control.ChoosesPane)
+            throw new ArgumentOutOfRangeException(nameof(index), index, "It has no such item to choose.");
+
+        Areas();
+        if (!control.SetChosen(index))
+            return;
+        NeedsDrawing = true;
+        if (control.ChoosesPane)
+            Rearrange();
+    }
+
+    /// <summary>Where an item is, which can be past the edge of its list or grid.</summary>
+    public Rect AreaOf(ItemsElement element, int index)
+    {
+        Areas();
+        return Find<ItemsControl>(element).PlaceOf(index);
+    }
+
+    /// <summary>Scrolls a list or a grid until an item can be seen.</summary>
+    public void Reveal(ItemsElement element, int index)
+    {
+        Areas();
+        Find<ItemsControl>(element).Reveal(index);
+    }
+
+    /// <summary>What a slider or a progress bar is at.</summary>
+    public double ValueOf(RangeElement element) => Find<RangeControl>(element).Value;
+
+    public void SetValue(RangeElement element, double value) => NeedsDrawing |= Find<RangeControl>(element).SetValue(value);
+
+    /// <summary>Where the middle of a slider's knob is, across, when it's at a value.</summary>
+    public int KnobAt(SliderElement element, double value)
+    {
+        Areas();
+        return Find<RangeControl>(element).KnobAt(value);
+    }
+
+    /// <summary>Changes what's drawn in a region.</summary>
+    public void Draw(RegionElement element, IReadOnlyList<RegionShape> shapes)
+    {
+        ArgumentNullException.ThrowIfNull(shapes);
+        Find<RegionControl>(element).Draw(shapes);
         NeedsDrawing = true;
     }
 
-    public bool IsChecked(ButtonElement button)
+    /// <summary>How much of a region there is to draw in.</summary>
+    public (int Width, int Height) SizeOf(RegionElement element)
     {
-        ArgumentNullException.ThrowIfNull(button);
-        return isChecked[button.Index];
+        Areas();
+        var inside = Find<RegionControl>(element).Inside;
+        return (inside.Width, inside.Height);
     }
 
-    public void SetChecked(ButtonElement button, bool value)
+    /// <summary>Gives a control the keyboard, if it can have it now.</summary>
+    /// <returns>Whether it does.</returns>
+    public bool Focus(InterfaceElement element)
     {
-        ArgumentNullException.ThrowIfNull(button);
-        NeedsDrawing |= isChecked[button.Index] != value;
-        isChecked[button.Index] = value;
-    }
-
-    public bool IsDisabled(ButtonElement button)
-    {
-        ArgumentNullException.ThrowIfNull(button);
-        return isDisabled[button.Index];
-    }
-
-    /// <summary>Turns a button off or on. One that's turned off gives up the keyboard and the mouse.</summary>
-    public void SetDisabled(ButtonElement button, bool value)
-    {
-        ArgumentNullException.ThrowIfNull(button);
-        NeedsDrawing |= isDisabled[button.Index] != value;
-        isDisabled[button.Index] = value;
-        if (!value)
-            return;
-
-        if (Focused == button)
-            Focused = null;
-        if (held == button)
-            held = null;
+        var control = Find<Control>(element);
+        Areas();
+        if (!CanFocus(control))
+            return false;
+        MoveFocus(control, isFromKeyboard: true);
+        return true;
     }
 
     /// <summary>Changes how much room it has.</summary>
@@ -123,8 +256,10 @@ public sealed class InterfaceView
             return;
 
         (Width, Height) = (width, height);
-        areas = null;
-        NeedsDrawing = true;
+        Rearrange();
+
+        // A region has to hear of its new size even if nothing asks where it is.
+        Areas();
     }
 
     /// <summary>Whether a menu item has a check mark, by its name.</summary>
@@ -140,86 +275,291 @@ public sealed class InterfaceView
         NeedsDrawing |= value ? disabledMenus.Add(name) : disabledMenus.Remove(name);
 
     /// <summary>Whether a button looks pushed in.</summary>
-    public bool IsDown(ButtonElement button) => (held == button && isPointerOnHeld) || flashed == button;
+    public bool IsDown(ButtonElement button) => Find<ButtonControl>(button).IsDown;
 
-    /// <summary>The mouse button went down at a point in the content.</summary>
-    public void PointerDown(int x, int y)
+    /// <summary>The control at a point, on top of any others, or <see langword="null"/>.</summary>
+    public InterfaceElement? ControlAt(int x, int y)
     {
-        held = ButtonAt(x, y);
-        isPointerOnHeld = held is not null;
-        if (held is null)
-            return;
+        Areas();
 
-        LeaveFocus(held);
-        NeedsDrawing = true;
+        // The last one in the document is drawn on top, so it's found first.
+        for (var index = controls.Length - 1; index >= 0; index--)
+        {
+            if (controls[index] is { } control && control.Area.Contains(x, y) && IsWithinItsPart(control.Element, x, y))
+                return control.Element;
+        }
+
+        return null;
+    }
+
+    /// <summary>The mouse button went down at a point.</summary>
+    public void PointerDown(int x, int y, TimeSpan now)
+    {
+        var control = ControlAt(x, y) is { } element ? controls[element.Index] : null;
+
+        // A field in the title bar goes back to what it said when someone clicks away, but not on a button beside it, which
+        // may be for what was typed.
+        if (focused is TextControl { IsInToolbar: true } && y >= 0)
+            LeaveFocus();
+        if (control is null || control.IsDisabled)
+        {
+            lastClick = null;
+            return;
+        }
+
+        var isDouble = lastClick is { } last && last.Control == control && now - last.Time <= DoubleClick
+            && Math.Abs(x - last.X) <= ClickDrift && Math.Abs(y - last.Y) <= ClickDrift;
+        lastClick = isDouble ? null : (control, x, y, now);
+
+        // A button takes the keyboard off another button, so Enter answers again. It leaves a field its typing.
+        if (control is ButtonControl)
+        {
+            if (focused is ButtonControl && focused != control)
+                LeaveFocus();
+        }
+        else if (control.TakesKeyboard)
+        {
+            MoveFocus(control, isFromKeyboard: false);
+        }
+
+        held = control;
+        control.PointerDown(x, y, isDouble ? 2 : 1);
     }
 
     /// <summary>The mouse moved, with its button still down.</summary>
     public void PointerMoved(int x, int y)
     {
-        if (held is null)
-            return;
-
-        var isOn = ButtonAt(x, y) == held;
-        NeedsDrawing |= isOn != isPointerOnHeld;
-        isPointerOnHeld = isOn;
+        Areas();
+        held?.PointerMoved(x, y);
     }
 
-    /// <summary>The mouse button came up. Letting go anywhere but the button changes nothing.</summary>
-    /// <returns>The button that was pressed.</returns>
-    public ButtonElement? PointerUp(int x, int y)
+    /// <summary>The mouse button came up. Whatever it went down on hears of it, wherever it is now.</summary>
+    public void PointerUp(int x, int y)
     {
         PointerMoved(x, y);
-        var pressed = isPointerOnHeld ? held : null;
-        ReleasePointer();
-        return pressed;
+        var on = held;
+        held = null;
+        on?.PointerUp(x, y);
     }
 
-    /// <summary>Lets go of a button without pressing it.</summary>
+    /// <summary>Lets go of a control without pressing it.</summary>
     public void ReleasePointer()
     {
-        NeedsDrawing |= held is not null;
+        var on = held;
         held = null;
-        isPointerOnHeld = false;
+        on?.PointerLost();
     }
 
-    /// <summary>Gives it a key.</summary>
-    /// <returns>The button that was pressed.</returns>
-    public ButtonElement? Press(KeyPress key, TimeSpan now)
+    /// <summary>The wheel turned over a point.</summary>
+    /// <param name="distance">How far down to go, in pixels.</param>
+    public void Scroll(int x, int y, int distance)
     {
-        if (key.Control || key.Alt)
-            return null;
+        if (ControlAt(x, y) is { } element)
+            controls[element.Index]!.Scroll(distance);
+    }
 
-        if (key.Key == DesktopKey.Tab)
+    /// <summary>Gives it a key. What has the keyboard comes first, then the buttons with that key.</summary>
+    public void Press(KeyPress key, TimeSpan now)
+    {
+        Areas();
+        if (key.Alt)
+            return;
+
+        if (key is { Key: DesktopKey.Tab, Control: false })
         {
-            MoveFocus(key.Shift ? -1 : 1);
-            return null;
+            Tab(key.Shift ? -1 : 1);
+            return;
         }
 
-        if (PressedBy(key) is not { } button || isDisabled[button.Index])
-            return null;
+        // Enter in a form means the button that answers. The title bar's field isn't part of one.
+        var isAnswer = key.Key == DesktopKey.Enter && focused is TextControl { IsField: true, IsInToolbar: false } && Default is not null;
+        if (!isAnswer && focused is not null && focused.Press(key, now))
+        {
+            NeedsDrawing |= !ShowsFocus && focused is not TextControl;
+            ShowsFocus = true;
+            return;
+        }
 
-        LeaveFocus(button);
-        flashed = button;
-        flashEnds = now + KeyFlash;
-        NeedsDrawing = true;
-        return button;
+        if (key.Control)
+            return;
+        if (focused is TextControl { IsInToolbar: true } && key.Key == DesktopKey.Escape)
+        {
+            LeaveFocus();
+            return;
+        }
+
+        if (ButtonFor(key) is not { IsDisabled: false } button || !IsShown(button.Element))
+            return;
+        if (focused is ButtonControl && focused != button)
+            LeaveFocus();
+        button.PressFromKey(now);
+    }
+
+    /// <summary>Whether the Edit menu can do something now.</summary>
+    internal bool Can(EditCommand command, Clipboard clipboard) => focused is TextControl text && text.Can(command, clipboard);
+
+    internal void Do(EditCommand command, Clipboard clipboard)
+    {
+        Areas();
+        (focused as TextControl)?.Do(command, clipboard);
     }
 
     /// <summary>Lets a button that a key pressed come back up, once it's been seen.</summary>
     public void Tick(TimeSpan now)
     {
-        if (flashed is null || now < flashEnds)
-            return;
-        flashed = null;
+        foreach (var control in controls)
+            control?.Tick(now);
+    }
+
+    void IControlHost.Report(ViewEvent happened) => events.Add(happened);
+
+    void IControlHost.Redraw() => NeedsDrawing = true;
+
+    void IControlHost.Rearrange() => Rearrange();
+
+    int ILayoutContents.HeightOf(InterfaceElement control, int width) => controls[control.Index]?.HeightAt(width) ?? 0;
+
+    bool ILayoutContents.IsShown(PaneElement pane) => Array.Exists(controls, control => control is ItemsControl items && items.Pane == pane.Name);
+
+    /// <summary>Reads a picture the first time it's asked for, and keeps it.</summary>
+    internal Picture? FindPicture(string path)
+    {
+        if (!icons.TryGetValue(path, out var picture))
+            icons[path] = picture = pictures?.Invoke(path);
+        return picture;
+    }
+
+    /// <summary>An item's icon, or <see langword="null"/> when it has none that could be read.</summary>
+    internal Picture? PictureOf(InterfaceItem item) => item.Icon is { } icon ? icons.GetValueOrDefault(icon) : null;
+
+    /// <summary>A control as its painter sees it.</summary>
+    internal Control? ControlOf(InterfaceElement element) => controls[element.Index];
+
+    /// <summary>Whether a control has the keyboard, and it's worth showing.</summary>
+    internal bool IsFocusSeen(Control control) => focused == control && (ShowsFocus || control is TextControl);
+
+    /// <summary>What of the window an element is drawn in: its title bar, its sidebar, or its content.</summary>
+    internal Rect PartOf(InterfaceElement element)
+    {
+        var bar = InterfaceLayout.TitleBarHeight(Document);
+        if (Document.Sidebar is { } sidebar && IsIn(sidebar, element))
+            return AreaOf(sidebar);
+        return Document.Toolbar is { } toolbar && IsIn(toolbar, element)
+            ? new Rect(0, -bar, Width, bar)
+            : new Rect(0, 0, Width, Height);
+    }
+
+    // Elements are numbered in the order they're written, so what's in a stack comes right after it.
+    private static bool IsIn(StackElement stack, InterfaceElement element) =>
+        element.Index >= stack.Index && element.Index <= LastIn(stack);
+
+    private static int LastIn(InterfaceElement element) =>
+        element is StackElement { Children: [.., var last] } ? LastIn(last) : element.Index;
+
+    private bool IsWithinItsPart(InterfaceElement element, int x, int y) => PartOf(element).Contains(x, y);
+
+    private Control? MakeControl(InterfaceElement element) => element switch
+    {
+        ButtonElement button => new ButtonControl(button, this),
+        TextEntryElement text => new TextControl(text, this),
+        ItemsElement items => new ItemsControl(items, this),
+        RangeElement range => new RangeControl(range, this),
+        RegionElement region => new RegionControl(region, this),
+        _ => null,
+    };
+
+    // They're read before anything is drawn, since a frame can't wait for a file.
+    private void FindIcons(IReadOnlyList<InterfaceItem> items)
+    {
+        foreach (var item in items)
+        {
+            if (item.Icon is { } icon)
+                FindPicture(icon);
+        }
+    }
+
+    private T Find<T>(InterfaceElement element)
+        where T : Control
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return controls[element.Index] as T ?? throw new ArgumentException($"The element on line {element.Line} isn't one of those.", nameof(element));
+    }
+
+    private void Rearrange()
+    {
+        areas = null;
         NeedsDrawing = true;
     }
 
-    // The button the keyboard is on comes first for the keys that press what's focused.
-    private ButtonElement? PressedBy(KeyPress key) => key.Key switch
+    // Everything is placed when something first needs to know where it is.
+    private Rect?[] Areas()
     {
-        DesktopKey.Enter => Focused ?? Array.Find(buttons, button => button.IsDefault),
-        DesktopKey.Character when key.Character == ' ' => Focused,
+        if (areas is not null)
+            return areas;
+
+        areas = InterfaceLayout.Arrange(Document, Width, Height, this, typeface);
+        Rect corner = Document.Window.IsResizable
+            ? new(Width - DesktopLook.GripSize, Height - DesktopLook.GripSize, DesktopLook.GripSize, DesktopLook.GripSize)
+            : default;
+        foreach (var control in controls)
+        {
+            if (control is null)
+                continue;
+            var area = areas[control.Element.Index];
+            control.Arrange(area ?? default, corner);
+            if (area is not { IsEmpty: false })
+                LetGoOf(control);
+        }
+
+        return areas;
+    }
+
+    private void LetGoOf(Control control)
+    {
+        if (focused == control)
+            LeaveFocus();
+        if (held == control)
+            ReleasePointer();
+    }
+
+    private bool CanFocus(Control control) => control.TakesKeyboard && !control.IsDisabled && !control.Area.IsEmpty;
+
+    private void MoveFocus(Control control, bool isFromKeyboard)
+    {
+        NeedsDrawing = true;
+        ShowsFocus = isFromKeyboard;
+        if (focused == control)
+            return;
+        var left = focused;
+        focused = control;
+        left?.KeyboardLeft();
+        control.KeyboardCame(isFromKeyboard);
+    }
+
+    private void LeaveFocus()
+    {
+        var left = focused;
+        focused = null;
+        NeedsDrawing = true;
+        left?.KeyboardLeft();
+    }
+
+    private void Tab(int step)
+    {
+        var from = focused is null ? (step > 0 ? -1 : controls.Length) : focused.Element.Index;
+        for (var tried = 0; tried < controls.Length; tried++)
+        {
+            from = (from + step + controls.Length) % controls.Length;
+            if (controls[from] is not { } control || !CanFocus(control))
+                continue;
+            MoveFocus(control, isFromKeyboard: true);
+            return;
+        }
+    }
+
+    private ButtonControl? ButtonFor(KeyPress key) => key.Key switch
+    {
+        DesktopKey.Enter => Default,
         DesktopKey.Character => WithKey(new ButtonKey(key.Character)),
         DesktopKey.Escape => WithKey(new ButtonKey(NamedKey.Escape)),
         DesktopKey.Backspace => WithKey(new ButtonKey(NamedKey.Backspace)),
@@ -227,40 +567,6 @@ public sealed class InterfaceView
         _ => null,
     };
 
-    private ButtonElement? WithKey(ButtonKey key) => Array.Find(buttons, button => button.Keys.Contains(key));
-
-    // Once someone goes back to typing or clicking, Enter should answer again. Otherwise a button they tabbed to earlier,
-    // such as one that clears everything, would still take it.
-    private void LeaveFocus(ButtonElement pressed)
-    {
-        if (Focused != pressed)
-            Focused = null;
-    }
-
-    private void MoveFocus(int step)
-    {
-        var from = Focused is null ? (step > 0 ? -1 : buttons.Length) : Array.IndexOf(buttons, Focused);
-        for (var tried = 0; tried < buttons.Length; tried++)
-        {
-            from = (from + step + buttons.Length) % buttons.Length;
-            if (isDisabled[buttons[from].Index])
-                continue;
-
-            Focused = buttons[from];
-            NeedsDrawing = true;
-            return;
-        }
-    }
-
-    // The last one in the document is drawn on top, so it's found first.
-    private ButtonElement? ButtonAt(int x, int y)
-    {
-        for (var index = buttons.Length - 1; index >= 0; index--)
-        {
-            if (AreaOf(buttons[index]).Contains(x, y))
-                return isDisabled[buttons[index].Index] ? null : buttons[index];
-        }
-
-        return null;
-    }
+    private ButtonControl? WithKey(ButtonKey key) =>
+        (ButtonControl?)Array.Find(controls, control => control is ButtonControl button && button.Button.Keys.Contains(key));
 }

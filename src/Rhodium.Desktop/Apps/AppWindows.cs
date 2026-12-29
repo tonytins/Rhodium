@@ -22,6 +22,12 @@ public sealed class AppWindows(
     /// <summary>How long an app's code may take to answer a button. The whole desktop waits for it.</summary>
     public static readonly TimeSpan HandlerLimit = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// Reads a picture from its full path, or gives <see langword="null"/> when it can't, having said why. Left out, there are
+    /// none, and what would have an icon shows a plain tile.
+    /// </summary>
+    public Func<string, Picture?>? LoadPicture { get; init; }
+
     private readonly List<App> apps = [];
 
     // Looking through the apps in every frame would be for nothing, until a window closes or an app is asked to quit.

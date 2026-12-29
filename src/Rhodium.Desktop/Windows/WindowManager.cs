@@ -140,8 +140,7 @@ public sealed class WindowManager
 
             // An alert is in the middle, where it's looked for, and doesn't use up a step.
             var offset = window.IsAlert ? 0 : placed++ % StepsBeforeRepeating * Step;
-            var width = window.View.Width;
-            var height = window.View.Height + DesktopLook.TitleBarHeight;
+            var (width, height) = window.FrameSize;
             var top = DesktopLook.MenuBarHeight;
 
             // A window bigger than the screen keeps its title bar on it, so it can still be closed.

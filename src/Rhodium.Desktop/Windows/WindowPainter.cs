@@ -17,13 +17,14 @@ internal static class WindowPainter
         var corners = look.WindowCorners;
         painter.DrawShadow(area, isFront ? look.FrontShadow : look.BehindShadow);
         painter.Fill(area.Inset(-1), Corners.All(corners.Top + 1), new Paint(look.WindowEdge));
-        painter.Fill(window.Content, corners with { Top = 0 }, look.WindowBody);
-        DrawTitleBar(painter, look, window, isFront, isCloseDown);
-
-        var clip = painter.Clip;
-        painter.Clip = clip.Intersect(window.Content);
+        painter.KeepCorners(area, corners with { Top = 0 });
+        painter.Fill(area with { Y = window.Content.Y, Height = window.Content.Height }, Corners.Square, look.WindowBody);
+        DrawBar(painter, look, window, isFront);
+        DrawSidebar(painter, look, window);
+        DrawCloseButton(painter, look, window, isFront, isCloseDown);
+        DrawTitle(painter, look, window, isFront);
         ViewPainter.Draw(painter, look, window.View, window.Content, isFront);
-        painter.Clip = clip;
+        painter.RoundCorners();
         if (!window.Grip.IsEmpty)
             DrawGrip(painter, look, window.Grip);
     }
@@ -42,23 +43,43 @@ internal static class WindowPainter
         }
     }
 
-    private static void DrawTitleBar(
-        IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, bool isCloseDown)
-    {
-        Rect bar = new(window.Area.X, window.Area.Y, window.Area.Width, DesktopLook.TitleBarHeight);
-        painter.Fill(bar, look.WindowCorners with { Bottom = 0 }, isFront ? look.TitleBar : look.TitleBarBehind);
+    private static void DrawBar(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront) =>
+        painter.Fill(window.TitleBar, look.WindowCorners with { Bottom = 0 }, isFront ? look.TitleBar : look.TitleBarBehind);
 
+    // It runs the whole height of the window, with the window's corners at its left and a line at its right.
+    private static void DrawSidebar(IPainter painter, DesktopLook look, DesktopWindow window)
+    {
+        var sidebar = window.Sidebar;
+        if (sidebar.IsEmpty)
+            return;
+
+        var clip = painter.Clip;
+        painter.Clip = clip.Intersect(sidebar);
+        painter.Fill(window.Area, look.WindowCorners with { Bottom = 0 }, new Paint(look.Sidebar));
+        painter.Fill(sidebar with { X = sidebar.Right - 1, Width = 1 }, Corners.Square, new Paint(look.Line));
+        painter.Clip = clip;
+    }
+
+    private static void DrawCloseButton(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, bool isDown)
+    {
         var button = window.CloseButton;
         var face = isFront ? look.CloseButton : look.WindowButtonBehind;
         painter.Fill(button, Corners.All(button.Width / 2), new Paint(face.Edge));
-        painter.Fill(button.Inset(1), Corners.All(button.Width / 2), isCloseDown ? new Paint(face.Paint.Bottom) : face.Paint);
+        painter.Fill(button.Inset(1), Corners.All(button.Width / 2), isDown ? new Paint(face.Paint.Bottom) : face.Paint);
+    }
 
-        // Centred on the whole bar, unless that would run into the button.
-        var left = window.CloseTarget.Width;
-        var room = bar.Width - left - 8;
-        var title = TextLines.Break(window.Title, room, TitleSize, TextOverflow.Shorten, painter.Typeface)[0];
+    private static void DrawTitle(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront)
+    {
+        var room = window.View.TitleRoom.Offset(window.Content.X, window.Content.Y);
+        if (room.IsEmpty)
+            return;
+
+        // Centred on the whole bar, unless that would run into something.
+        var bar = window.TitleBar;
+        var title = TextLines.Break(window.Title, room.Width, TitleSize, TextOverflow.Shorten, painter.Typeface)[0];
         var width = painter.Typeface.Measure(title, TitleSize) + 1;
-        var x = bar.X + Math.Clamp((bar.Width - width) / 2, left, Math.Max(left, bar.Width - 8 - width));
+        var start = window.Sidebar.IsEmpty ? bar.X : window.Content.X;
+        var x = Math.Clamp(start + ((bar.Right - start - width) / 2), room.X, Math.Max(room.X, room.Right - width));
         var y = bar.Y + ((bar.Height - 1 - painter.Typeface.LineHeight(TitleSize)) / 2);
         painter.DrawText(
             title, x, y, TitleSize, isBold: true, look.Role(isFront ? ColorRole.Text : ColorRole.DisabledText));

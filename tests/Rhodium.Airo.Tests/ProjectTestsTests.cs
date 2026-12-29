@@ -44,6 +44,60 @@ public sealed partial class ProjectTestsTests : IDisposable
     public void ACaseFailsAtItsOwnLine(string body, string why) =>
         Assert.Equal($"Tests/a.lua:1: {why}", sample.RunCase(body));
 
+    private static SampleProject WithControls()
+    {
+        SampleProject project = new("""
+            local window = foundation.ui.open("main.uix")
+            for _, name in ipairs({ "find", "field", "pages", "canvas" }) do
+              window:on(name, function(event)
+                window:setText("said", event.kind .. " " .. tostring(event.text or event.index or event.x))
+              end)
+            end
+            """);
+        project.Write("App/Resources/main.uix", """
+            <Interface>
+              <Window width="300" height="200"/>
+              <Toolbar><TextField name="find"/></Toolbar>
+              <Text name="said" x="10" y="180" width="280"/>
+              <List name="pages" x="0" y="0" width="100" height="40"><Item text="One" pane="one"/><Item name="two" text="Second" pane="two"/><Item text="Last" pane="three"/></List>
+              <Pane name="one"><TextField name="field" x="110" y="0" width="100"/><TextField name="fixed" x="110" y="40" width="100" text="Fixed" readOnly="true"/></Pane>
+              <Pane name="two"><Slider name="slider" x="110" y="0" width="100" max="4" step="1"/><Region name="canvas" x="110" y="40" width="52" height="52"/></Pane>
+              <Pane name="three"/>
+            </Interface>
+            """);
+        return project;
+    }
+
+    [Theory]
+    [InlineData("app:fill('field', 'Ada') app:fill('field', 'Bo') test.equal(app:text('field'), 'Bo') app:type('b') test.equal(app:text('field'), 'Bob')")]
+    [InlineData("app:fill('find', 'x') app:key('Enter') test.equal(app:text('said'), 'submitted x')")]
+    [InlineData("app:choose('pages', 'two') test.equal(app:text('said'), 'chosen 2') test.equal(app:chosen('pages'), 'Second') test.expect(app:has('slider') and not app:has('field'))")]
+    [InlineData("app:choose('pages', 'One') app:choose('pages', 'One') test.equal(app:text('said'), '')")]
+    [InlineData("app:open('pages', 'Last') test.equal(app:text('said'), 'opened 3')")]
+    [InlineData("test.equal(table.concat(app:items('pages'), ' '), 'One Second Last')")]
+    [InlineData("app:choose('pages', 'two') app:slide('slider', 3) test.equal(app:value('slider'), 3.0) app:slide('slider', 0) test.equal(app:value('slider'), 0.0)")]
+    [InlineData("app:choose('pages', 'two') app:click('canvas', 0, 49) test.equal(app:text('said'), 'released 0')")]
+    public void ACaseUsesControls(string body)
+    {
+        using var project = WithControls();
+        Assert.Null(project.RunCase(body));
+    }
+
+    [Theory]
+    [InlineData("app:fill('fixed', 'x')", "app:fill: \"fixed\" can only be read")]
+    [InlineData("app:fill('field', 'a\\nb')", "app:fill: \"field\" has one line")]
+    [InlineData("app:fill('said', 'x')", "app:fill: \"said\" isn't a field or an area")]
+    [InlineData("app:slide('slider', 1)", "app:slide: \"slider\" isn't in the pane that's shown")]
+    [InlineData("app:choose('pages', 'two') app:slide('slider', 5)", "app:slide: 5 isn't between 0 and 4, which \"slider\" goes from and to")]
+    [InlineData("app:choose('pages', 'Third')", "app:choose: there's no \"Third\" in \"pages\"")]
+    [InlineData("app:choose('pages', 'two') app:click('canvas', 50, 0)", "app:click: 50, 0 is outside \"canvas\", which is 50 by 50")]
+    [InlineData("app:chosen('field')", "app:chosen: \"field\" isn't a list or a grid")]
+    public void AControlRefusesWhatAPersonCouldntDo(string body, string why)
+    {
+        using var project = WithControls();
+        Assert.Equal($"Tests/a.lua:1: {why}", project.RunCase(body));
+    }
+
     [Fact]
     public void AnItemInADisabledMenuCannotBeChosen()
     {

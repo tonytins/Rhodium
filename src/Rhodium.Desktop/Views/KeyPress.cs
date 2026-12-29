@@ -14,6 +14,10 @@ public enum DesktopKey
     Right,
     Up,
     Down,
+    Home,
+    End,
+    PageUp,
+    PageDown,
     F10,
 }
 

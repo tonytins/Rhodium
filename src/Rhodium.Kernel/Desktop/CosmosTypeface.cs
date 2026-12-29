@@ -36,7 +36,7 @@ internal sealed class CosmosTypeface(string path) : ITypeface
 
     public int LineHeight(int size) => Font.GetLineHeight(Height(size));
 
-    public int Measure(string text, int size) => Font.MeasureString(text, Height(size));
+    public int Measure(string text, int size) => Font.MeasureString(Spaced(text), Height(size));
 
     public TextMask Render(string text, int size)
     {
@@ -45,7 +45,7 @@ internal sealed class CosmosTypeface(string path) : ITypeface
         var height = LineHeight(size);
         Canvas canvas = new(width, height);
         canvas.Clear(System.Drawing.Color.Black);
-        canvas.DrawString(text, Font, Height(size), System.Drawing.Color.White, Overhang, 0);
+        canvas.DrawString(Spaced(text), Font, Height(size), System.Drawing.Color.White, Overhang, 0);
 
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("A canvas in memory has no pixels.");
         var coverage = new byte[width * height];
@@ -56,6 +56,9 @@ internal sealed class CosmosTypeface(string path) : ITypeface
 
     // An app opened from the prompt can need it before the desktop has shown.
     private TrueTypeFont Font => Load() is { } problem ? throw new InvalidOperationException(problem) : font!;
+
+    // The font has no tab, and would draw a box for it.
+    private static string Spaced(string text) => text.Replace("\t", "    ");
 
     private int Height(int size) => Math.Max(1, (int)Math.Round(size * heightPerEm));
 }

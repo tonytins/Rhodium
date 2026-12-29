@@ -1,5 +1,6 @@
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Strings;
 using Rhodium.Kernel.Desktop;
@@ -99,11 +100,12 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         WindowManager windows = new();
         DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
         Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
-        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings);
+        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings) { LoadPicture = PngLoader.Load };
+        Clipboard clipboard = new();
         AppearanceCommand appearance = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         opened.Register(appearance);
-        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, dialogs, typeface, held, () => appearance.Current));
+        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, dialogs, clipboard, typeface, held, () => appearance.Current));
         return opened;
     }
 

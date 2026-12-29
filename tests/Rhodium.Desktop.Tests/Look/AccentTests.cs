@@ -45,8 +45,11 @@ public sealed class AccentTests
         foreach (var color in Chosen())
         {
             DesktopLook look = new(new Appearance { IsDark = isDark, Accent = color });
-            var ratio = Contrast.Between(look.Accent.Middle, look.Role(ColorRole.Panel));
-            Assert.True(ratio >= Contrast.ForShapes, $"{color} is {ratio:0.00} to 1.");
+            foreach (var behind in (Color[])[look.Role(ColorRole.Panel), look.Box, look.Sidebar, look.Pane, look.TitleBar.Top])
+            {
+                var ratio = Contrast.Between(look.Accent.Middle, behind);
+                Assert.True(ratio >= Contrast.ForShapes, $"{color} on {behind} is {ratio:0.00} to 1.");
+            }
         }
     }
 

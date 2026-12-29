@@ -27,9 +27,10 @@ write a reader for it.
 
 - It's UTF-8, and well-formed XML with no `DOCTYPE`. The five standard entities, such as `&lt;`, work.
 - The root is `<Interface>`. Its `version` is `1`, and stays there while the format is a draft. A newer version is refused.
-- It holds exactly one `<Window>`, any number of `<Style>`s and `<String>`s, up to 8 `<Menu>`s, and what goes in the window,
-  in any order.
-- Only a stack or a menu holds other elements. Text goes in attributes, never between tags.
+- It holds exactly one `<Window>`, up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and
+  `<Pane>`s, up to 8 `<Menu>`s, and what goes in the window, in any order.
+- Only stacks, toolbars, sidebars, panes, lists, grids, and menus hold other elements. Text goes in attributes, never between
+  tags.
 - Elements are drawn in the order they're written, with later ones on top.
 - Names are unique, menu items' included. Styles and strings each have a set of their own.
 - Sizes and positions are whole pixels, up to 16384.
@@ -46,7 +47,7 @@ A refusal gives the line and the reason. A reader never shows part of a document
 
 | Attribute | Required | Value |
 | --- | --- | --- |
-| `width`, `height` | Yes | The size of what's inside it, without the title bar. At least 1 |
+| `width`, `height` | Yes | The size of what's inside it, without the title bar or a sidebar. At least 1 |
 | `resizable` | No | `true` lets it be resized, from its bottom right corner. That corner, 16 pixels each way, belongs to the window |
 | `minWidth`, `minHeight` | No | The smallest it can be made. Left out, it can only grow |
 
@@ -54,7 +55,7 @@ The title comes from the code that opens it, or is the app's name.
 
 ## Where things go
 
-An element directly in `<Interface>` has a place of its own, measured from the edges of the window's content:
+An element directly in `<Interface>` or a `<Pane>` has a place of its own, measured from the edges of the window's content:
 
 | Attribute | Value |
 | --- | --- |
@@ -72,13 +73,14 @@ In a stack, all four distances refuse the document, since the stack places it, a
 
 ### `<VStack>` and `<HStack>`
 
-A `<VStack>` places what it holds down the page, and an `<HStack>` places it across. Either can hold any element but
-`<Window>`, `<Menu>`, `<Style>`, and `<String>`, other stacks included.
+A `<VStack>` places what it holds down the page, and an `<HStack>` places it across. Either can hold text, any control, and
+other stacks.
 
 | Attribute | Value |
 | --- | --- |
 | `spacing` | The room between things. `8` unless it's given |
 | `align` | `<HStack>` only. Where things shorter than the tallest go: `top`, the default, `center`, or `bottom` |
+| `joined` | `<HStack>` only. `true` makes its buttons touch, as one control with parts. It then holds only buttons, and can't have `spacing` |
 
 - **Widths come from the outside in.** In a `<VStack>`, something without a `width` is as wide as the stack. In an
   `<HStack>`, those without one share what's left equally, and pixels that don't divide go to the first ones.
@@ -86,6 +88,56 @@ A `<VStack>` places what it holds down the page, and an `<HStack>` places it acr
 - **An empty stack is a gap** that takes up its share of a row.
 
 When code changes text so that it takes more lines, whatever is below it in the stack moves down. The window doesn't grow.
+
+### `<Box>`
+
+A `<VStack>` with a background, an edge, and 12 pixels of room inside, for controls that belong together. Its attributes are
+the same.
+
+### `<Toolbar>`
+
+A row in the title bar, which gets taller to hold it, from 26 pixels to 38. The window places it, so it only has `name` and
+`spacing`.
+
+```xml
+<Toolbar>
+  <HStack joined="true"><Button name="back" symbol="back"/><Button name="forward" symbol="forward"/></HStack>
+  <TextField name="path"/>
+</Toolbar>
+```
+
+- It holds `<Button>`s, `<Text>`, joined `<HStack>`s, and up to one `<TextField>`.
+- Each thing is as wide as it needs. A field without a `width` takes what's left, and the title makes way for it. With no
+  field, things keep to the right, and the title is beside them.
+- **Its field only counts once Enter is pressed.** Escape, or clicking in the window below, puts back what it said.
+- The rest of the title bar still moves the window.
+
+### `<Sidebar>`
+
+A column down the window's left, from top to bottom, for places to go. It needs a `width`, which is added to the window's own,
+so nothing in the content moves. It can also have `name` and `spacing`, and holds whatever a `<VStack>` can.
+
+A `<List>` in one has no frame, and takes the sidebar's colour.
+
+### `<Pane>`
+
+A page of the window's content that shares its place with others, one at a time. A pane shows while its `<Item>` is chosen in a
+[list or a grid](#list-and-grid).
+
+```xml
+<Sidebar width="120">
+  <List name="pages">
+    <Item text="Sound" pane="sound"/>
+    <Item text="Display" pane="display"/>
+  </List>
+</Sidebar>
+<Pane name="sound">…</Pane>
+<Pane name="display">…</Pane>
+```
+
+- It needs a `name`. What it holds has places of its own, as things directly in `<Interface>` do.
+- Every pane needs an item that shows it, and an item can't name a pane that isn't there.
+- Nothing in a hidden pane can be used, by its keys either. What it holds is kept for next time.
 
 ## `<Text>` and `<FormattedText>`
 
@@ -112,15 +164,98 @@ Text wraps between words. A word wider than the whole line is broken.
 | `style` | The name of a [style](#style) |
 | `tone` | `alternate` sets it apart from the rest. `standard` is the default |
 | `default` | `true` on the button that answers. It takes the accent, and Enter presses it. A document can have one |
+| `symbol` | `back`, `forward`, `up`, `icons`, or `list`: a picture in place of its label. A toolbar is what it's for |
 | `keys` | The keys that press it, with spaces between: characters, or `Escape`, `Backspace`, or `Delete`. Capitals don't matter. Two buttons can't share one |
 
 A button is 27 pixels tall unless it says otherwise. Code can turn it off, or check it, so it looks like it's on.
 
 It's pressed by letting go of the mouse on it. Letting go anywhere else changes nothing.
 
-**From the keyboard,** Tab and Shift+Tab move between the buttons, and Space or Enter presses the one they're on. Otherwise,
-Enter presses the default. Typing one of the `keys`, or clicking, takes the keyboard off the button Tab was on, so Enter
-answers again. Keys held with Ctrl or Alt never reach a button.
+**From the keyboard,** Space or Enter presses the button that Tab is on. Otherwise, Enter presses the default. Typing one of
+the `keys`, or clicking another button, takes the keyboard off it, so Enter answers again. Keys held with Ctrl or Alt never
+reach a button.
+
+## `<TextField>` and `<TextArea>`
+
+Somewhere to type: a line, or as many as it takes. An area wraps, and scrolls once it's full.
+
+| Attribute | On | Value |
+| --- | --- | --- |
+| `name` | Both | Required |
+| `text`, or `string` | Both | What it says at first. A field's is one line |
+| `placeholder`, or `placeholderString` | Both | A hint that shows while it's empty |
+| `maximumLength` | Both | The most that can be typed, up to 1048576. `256` in a field and `65536` in an area. Code can go past it |
+| `readOnly` | Both | `true` lets it be selected and copied, not changed |
+| `style` | Both | The name of a [style](#style) |
+| `secure` | `<TextField>` | `true` shows dots, and won't copy |
+| `follows` | `<TextArea>` | `true` stays at the end as code adds to it, unless someone has scrolled up |
+| `frame` | `<TextArea>` | `false` leaves out the edge, for one that fills its window |
+
+A field is 27 pixels tall. An area is five lines tall unless it says otherwise.
+
+**In a window with either,** the Edit menu gets Undo, Redo, Cut, Copy, Paste, and Select All, and a `<MenuItem>` can't use
+their shortcuts: `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, and `Ctrl+A`. Every app shares the clipboard.
+
+| Key | Does |
+| --- | --- |
+| Arrows, Home, End, Page Up, Page Down | Move. With Shift, they select. With Ctrl, Left and Right go by words, and Home and End to the start and the end |
+| Enter | A line break in an area. In a field, it presses the default button, or, if there isn't one, submits |
+| Escape | Puts back what a field said when the keyboard came to it. If nothing had changed, it goes to the buttons |
+| Tab | Goes to the next control, from an area too |
+
+Tab into a field selects all of it, and a double click selects a word.
+
+## `<List>` and `<Grid>`
+
+Things to choose one of: rows, or icons.
+
+```xml
+<List name="files" x="0" right="0" y="0" bottom="0">
+  <Item name="notes" text="Notes" detail="4 KB" icon="notes.png"/>
+</List>
+```
+
+| Attribute | On | Value |
+| --- | --- | --- |
+| `name` | Both | Required on a list or a grid. An item's is how code knows it, and only has to be its own among the others |
+| `frame` | `<List>`, `<Grid>` | `false` leaves out the edge |
+| `text`, or `string` | `<Item>` | Required. What it's called |
+| `detail` | `<Item>` | What a list shows at the end of its row |
+| `icon` | `<Item>` | A PNG in `Contents/Resources`, shown at 48 pixels in a grid and 16 in a list. Without one, a grid shows the first letter |
+| `pane` | `<Item>` | The [pane](#pane) that shows while it's chosen |
+
+- Without a `height`, or a `y` and `bottom`, each is as tall as its items. Otherwise it scrolls.
+- **Either every item shows a pane or none does,** and only one list or grid in a document can choose panes. Its first item is
+  chosen when the window opens, one always is, and code can't replace them. It can't be in a pane itself.
+
+**From the keyboard,** the arrows, Page Up, Page Down, Home, and End choose, a letter goes to the next item that starts with it,
+and Enter opens what's chosen. So does a double click. Clicking where there's no item chooses nothing.
+
+## `<Slider>` and `<ProgressBar>`
+
+A value between two others. Only a slider can be moved.
+
+| Attribute | Value |
+| --- | --- |
+| `name` | Required on a slider |
+| `min`, `max` | `0` and `1` unless they're given. A fraction is fine |
+| `value` | Where it starts. `min` unless it's given |
+| `step` | `<Slider>` only. It stops only at each of these from `min` |
+
+A slider is 18 pixels tall, and a progress bar 10. The arrows move a slider by its `step`, or a tenth of the way, and Home and
+End go to its ends.
+
+## `<Region>`
+
+A part of the window that code draws in, such as a chart or a board.
+
+| Attribute | Value |
+| --- | --- |
+| `name` | Required |
+| `frame` | `false` leaves out the edge |
+
+It needs a `height`, or a `y` and `bottom`. It hears the mouse but not the keyboard, so give whatever it does another way to be
+done, such as a button or a menu.
 
 ## `<Menu>`
 
@@ -148,15 +283,23 @@ A menu in the menu bar, which shows the menus of the window in front.
 
 - A menu holds from 1 to 30 items, separators, and submenus. A `<MenuSeparator>` has no attributes.
 - **The order in the bar** is the system's menu, the app's, File, Edit, View, the app's others as they're written, then Help.
-- **The system adds** the app's own menu, with About and Quit, and Close Window at the end of File.
+- **The system adds** the app's own menu, with About and Quit, Close Window at the end of File, and what
+  [fields and areas](#textfield-and-textarea) need at the start of Edit.
 
 **From the keyboard,** F10 opens the menu bar. The arrows move, Enter or Space chooses, a letter goes to the next item that
 starts with it, and Escape closes one menu at a time.
 
+## The keyboard
+
+Tab and Shift+Tab go from one control to the next, in the order they're written, passing what's turned off or in a hidden pane.
+A key goes to the control they're on first. If it has no use for it, the key goes to the buttons.
+
+A ring shows where the keyboard is once it's been used. After a click, only fields and areas show it.
+
 ## `<String>`
 
-Words kept in a table, a `.cst` file, apart from the document. Name one with `string="…"` in place of `text` or `title`. An
-element can't have both.
+Words kept in a table, a `.cst` file, apart from the document. Name one with `string="…"` in place of `text` or `title`, or
+`placeholderString="…"` in place of `placeholder`. An element can't have both.
 
 ```xml
 <String name="save" table="100" key="save"/>
@@ -222,12 +365,60 @@ end)
 | Function | What it does |
 | --- | --- |
 | `foundation.ui.open(path, options)` | Opens a window. `options.title` is its title |
-| `window:on(name, function)` | Calls the function when the button is pressed or the menu item is chosen, with a table whose `name` is its name. Each has one, so a second replaces the first |
-| `window:text(name)` | What an element says |
-| `window:setText(name, text)` | Changes it |
+| `window:on(name, function)` | Calls the function with an [event](#events) when something is done with a control or a menu item. Each has one, so a second replaces the first |
+| `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off |
+| `window:text(name)` | What text, a button, a field, or an area says |
+| `window:setText(name, text)` | Changes it. It can't be undone from the keyboard |
 | `window:setChecked(name, on)` | Checks a button or a menu item, or doesn't |
-| `window:setDisabled(name, off)` | Turns a button, a menu item, or a submenu off with `true` |
+| `window:setDisabled(name, off)` | Turns a control, a menu item, or a submenu off with `true` |
+| `window:items(name)` | What a list or a grid holds, as `setItems` takes it |
+| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, or `icon` if it has them. Nothing is chosen afterwards |
+| `window:chosen(name)` | The chosen item's place, counting from 1, and its name. Nothing when none is |
+| `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen |
+| `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
+| `window:size(name)` | A region's width and height |
+| `window:draw(name, shapes)` | Replaces what's [drawn](#drawing) in a region |
 | `window:close()` | Closes it. Doing it twice is harmless |
+
+### Events
+
+An event is a table with `name`, the control's, and `kind`:
+
+| `kind` | From | When | Also has |
+| --- | --- | --- | --- |
+| `pressed` | Buttons, menu items | It's pressed or chosen | |
+| `changed` | Fields, areas | Something was typed, pasted, or undone | `text` |
+| `submitted` | Fields | Enter was pressed in it | `text` |
+| `changed` | Sliders | It moved, at each step on the way | `value` |
+| `settled` | Sliders | It was let go, somewhere new | `value` |
+| `chosen` | Lists, grids | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
+| `opened` | Lists, grids | An item was double-clicked, or had Enter pressed on it | `index`, `item` |
+| `pressed`, `moved`, `released` | Regions | The mouse went down in it, moved while it was down, and came up | `x`, `y`, which can be outside it |
+| `resized` | Regions | The window gave it another size | `width`, `height` |
+
+**Only what a person does is an event.** What code changes isn't, so two controls can keep each other in step.
+
+### Drawing
+
+```lua
+window:draw("chart", {
+  { x = 10, y = 20, width = 30, height = 80, color = "accent", corners = 3 },
+  { x = 10, y = 104, text = "Mon", size = "caption", color = "secondaryText" },
+  { x = 50, y = 20, width = 48, height = 48, picture = "sun.png" },
+})
+```
+
+Each shape is a filled rectangle, unless it has `text` or a `picture`. Later ones go on top, and the region cuts off what's
+outside it. There can be 10,000.
+
+- `x` and `y` are from its top left corner, and `0` unless they're given.
+- `color` and `size` are a [style](#style)'s, roles included, so a drawing follows the theme. They're `text` and `body` unless
+  they're given.
+- `picture` is a PNG in `Contents/Resources`, made to fit `width` and `height` without changing its shape.
+
+A PNG can be 4096 pixels a side, and 8 megapixels in all. One that can't be read is reported, and left out.
+
+### Alerts
 
 An alert asks or tells something, and the app's windows wait until it's answered. Other apps don't.
 
@@ -249,6 +440,8 @@ end)
 - The script carries on while the alert is open.
 - An app can have 100 windows open, alerts included.
 
+### Mistakes
+
 - A name that isn't in the document, or a document that's refused, is an error where it's used.
 - A function has 5 seconds to finish, since the desktop waits for it. One that fails is reported, and three failures within
   a minute close the app.
@@ -257,5 +450,5 @@ end)
 ## Credits
 
 It started from [Hudini](https://github.com/tonytins/Hudini)'s UIScript Extended, at commit `a16839a`, and they've been
-separate since. The root, the `readout` style, `keys`, and `right` and `bottom` are
-Rhodium's.
+separate since. The root, the `readout` style, `keys`, `right` and `bottom`, `<Toolbar>`, joined buttons, and items that choose
+a pane are Rhodium's.

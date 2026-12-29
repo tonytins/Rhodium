@@ -131,4 +131,46 @@ public sealed class FramePainterTests
     [Fact]
     public void RefusesAFrameSmallerThanItsSize() =>
         Assert.Throws<ArgumentException>(() => new FramePainter(new int[10], 4, 4, typeface));
+
+    [Fact]
+    public void RoundingCornersPutsBackWhatWasThereAndNothingElse()
+    {
+        Rect area = new(10, 10, 30, 30);
+        painter.KeepCorners(area, new Corners(0, 6));
+        painter.Fill(area, default, new Paint(Color.Black));
+
+        painter.RoundCorners();
+
+        Assert.Equal(Color.Black.Packed, At(10, 10));
+        Assert.Equal((White, White), (At(10, 39), At(39, 39)));
+        Assert.Equal(Color.Black.Packed, At(20, 39));
+        Assert.Equal(White, At(9, 39));
+    }
+
+    [Theory]
+    [InlineData(-3, -3)]
+    [InlineData(50, 50)]
+    [InlineData(200, 200)]
+    public void CornersOffTheFrameAreLeftAlone(int x, int y)
+    {
+        painter.KeepCorners(new Rect(x, y, 20, 20), Corners.All(6));
+        painter.RoundCorners();
+        Assert.All(pixels, pixel => Assert.Equal(White, pixel));
+    }
+
+    [Fact]
+    public void APictureIsScaledClippedAndSeenThrough()
+    {
+        const int Red = unchecked((int)0xFFFF0000);
+        const int Clear = 0x0000FF00;
+        Picture picture = new(2, 2, [Red, Clear, Clear, Red]);
+        painter.Clip = new Rect(0, 0, 25, 60);
+
+        painter.DrawPicture(picture, new Rect(10, 10, 20, 20));
+
+        Assert.Equal((Red, White), (At(12, 12), At(22, 12)));
+        Assert.Equal(White, At(12, 22));
+        Assert.Equal(White, At(27, 27));
+        Assert.Equal(White, At(9, 10));
+    }
 }

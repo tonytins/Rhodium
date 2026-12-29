@@ -17,27 +17,36 @@ public sealed class InterfaceViewTests
     private ButtonElement Button(string name) => (ButtonElement)view.Document.Find(name)!;
 
     private string? Press(DesktopKey key, char character = '\0', bool shift = false, bool control = false) =>
-        view.Press(new KeyPress(key, character, control, shift), TimeSpan.Zero)?.Name;
+        Told(() => view.Press(new KeyPress(key, character, control, shift), TimeSpan.Zero));
+
+    private string? LetGo(int x, int y) => Told(() => view.PointerUp(x, y));
+
+    // The name of what's reported, when something is.
+    private string? Told(Action act)
+    {
+        act();
+        return view.TakeEvents().SingleOrDefault()?.Name;
+    }
 
     [Fact]
     public void LettingGoOnAButtonPressesIt()
     {
-        view.PointerDown(10, 10);
+        view.PointerDown(10, 10, TimeSpan.Zero);
         Assert.True(view.IsDown(Button("one")));
 
-        Assert.Equal("one", view.PointerUp(12, 12)?.Name);
+        Assert.Equal("one", LetGo(12, 12));
         Assert.False(view.IsDown(Button("one")));
     }
 
     [Fact]
     public void LettingGoSomewhereElseChangesNothing()
     {
-        view.PointerDown(10, 10);
+        view.PointerDown(10, 10, TimeSpan.Zero);
         view.PointerMoved(70, 10);
         Assert.False(view.IsDown(Button("one")));
         Assert.False(view.IsDown(Button("two")));
 
-        Assert.Null(view.PointerUp(70, 10));
+        Assert.Null(LetGo(70, 10));
     }
 
     [Fact]
@@ -72,8 +81,8 @@ public sealed class InterfaceViewTests
 
         if (isClick)
         {
-            view.PointerDown(10, 10);
-            view.PointerUp(10, 10);
+            view.PointerDown(10, 10, TimeSpan.Zero);
+            Assert.Equal("one", LetGo(10, 10));
         }
         else
         {
@@ -104,17 +113,17 @@ public sealed class InterfaceViewTests
     public void AButtonThatsTurnedOffAnswersNothing()
     {
         Press(DesktopKey.Tab);
-        view.PointerDown(10, 10);
+        view.PointerDown(10, 10, TimeSpan.Zero);
 
         view.SetDisabled(Button("one"), true);
         view.SetDisabled(Button("done"), true);
 
         Assert.Null(view.Focused);
-        Assert.Null(view.PointerUp(10, 10));
+        Assert.Null(LetGo(10, 10));
         Assert.Null(Press(DesktopKey.Character, '1'));
         Assert.Null(Press(DesktopKey.Enter));
-        view.PointerDown(10, 10);
-        Assert.Null(view.PointerUp(10, 10));
+        view.PointerDown(10, 10, TimeSpan.Zero);
+        Assert.Null(LetGo(10, 10));
     }
 
     [Fact]
@@ -151,7 +160,7 @@ public sealed class InterfaceViewTests
         view.SetText(Button("one"), "");
         view.SetChecked(Button("one"), false);
         view.SetDisabled(Button("one"), false);
-        view.PointerDown(199, 99);
+        view.PointerDown(199, 99, TimeSpan.Zero);
 
         Assert.False(view.NeedsDrawing);
     }

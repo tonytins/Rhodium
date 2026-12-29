@@ -38,6 +38,16 @@ public enum ButtonTone
     Alternate,
 }
 
+/// <summary>A small drawing a button can show in place of its label.</summary>
+public enum Symbol
+{
+    Back,
+    Forward,
+    Up,
+    Icons,
+    List,
+}
+
 /// <summary>A key a document can name because it types nothing.</summary>
 public enum NamedKey
 {
@@ -124,18 +134,59 @@ public sealed record ButtonElement : LabelledElement
     /// <summary>Whether Enter presses it, which the accent shows.</summary>
     public bool IsDefault { get; init; }
 
+    /// <summary>What it shows in place of its label, or <see langword="null"/> for the label.</summary>
+    public Symbol? Symbol { get; init; }
+
+    /// <summary>Which of its ends join another button, so they're drawn as one piece.</summary>
+    public (bool Left, bool Right) Joins { get; init; }
+
     /// <summary>The keys that press it.</summary>
     public IReadOnlyList<ButtonKey> Keys { get; init; } = [];
 }
 
-/// <summary><c>&lt;VStack&gt;</c> or <c>&lt;HStack&gt;</c>, which places what it holds one after another.</summary>
+/// <summary>Which way a stack goes, and what it's for.</summary>
+public enum StackKind
+{
+    /// <summary><c>&lt;VStack&gt;</c>.</summary>
+    Column,
+
+    /// <summary><c>&lt;HStack&gt;</c>.</summary>
+    Row,
+
+    /// <summary><c>&lt;Box&gt;</c>, a column with a background that shows what belongs together.</summary>
+    Box,
+
+    /// <summary><c>&lt;Toolbar&gt;</c>, a row in the window's title bar.</summary>
+    Toolbar,
+
+    /// <summary><c>&lt;Sidebar&gt;</c>, a column down the window's left.</summary>
+    Sidebar,
+}
+
+/// <summary>What places the things in it one after another.</summary>
 public sealed record StackElement : InterfaceElement
 {
     /// <summary>The room between things when a stack doesn't say.</summary>
     public const int DefaultSpacing = 8;
 
+    /// <summary>The room between a box's edge, or a sidebar's, and what's in it.</summary>
+    public const int BoxPadding = 12;
+
+    /// <inheritdoc cref="BoxPadding"/>
+    public const int SidebarPadding = 7;
+
+    public required StackKind Kind { get; init; }
+
     /// <summary>Whether it's a row rather than a column.</summary>
-    public required bool IsRow { get; init; }
+    public bool IsRow => Kind is StackKind.Row or StackKind.Toolbar;
+
+    /// <summary>The room it keeps around what's in it.</summary>
+    public int Padding => Kind switch
+    {
+        StackKind.Box => BoxPadding,
+        StackKind.Sidebar => SidebarPadding,
+        _ => 0,
+    };
 
     public int Spacing { get; init; } = DefaultSpacing;
 

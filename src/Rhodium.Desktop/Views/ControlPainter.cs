@@ -1,0 +1,377 @@
+using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Views.Controls;
+using Rhodium.Interface;
+using Rhodium.Interface.Documents;
+
+namespace Rhodium.Desktop.Views;
+
+/// <summary>
+/// Draws the controls that aren't buttons: what's typed in, chosen from, or moved, and what an app draws itself. It changes
+/// nothing about them.
+/// </summary>
+/// <param name="offset">Where the window's content starts on the screen.</param>
+/// <param name="isFront">Whether they're in the window in front, whose selection takes the accent.</param>
+internal readonly struct ControlPainter(
+    IPainter painter, DesktopLook look, InterfaceView view, (int X, int Y) offset, bool isFront)
+{
+    // How far a focus ring goes past the edge of what it's around.
+    private const int Ring = 2;
+    private const int RowPadding = 10;
+    private const int SidebarRowPadding = 9;
+    private const int IconGap = 7;
+
+    public void Draw(Control control)
+    {
+        // Something squeezed to nothing has nothing to show, and nothing worked out about it.
+        if (control.Area.IsEmpty)
+            return;
+
+        switch (control)
+        {
+            case TextControl { IsField: true } field:
+                DrawField(field);
+                break;
+            case TextControl area:
+                DrawTextArea(area);
+                break;
+            case ItemsControl items:
+                DrawItems(items);
+                break;
+            case RangeControl { Element: SliderElement } slider:
+                DrawSlider(slider);
+                break;
+            case RangeControl progress:
+                DrawProgress(progress);
+                break;
+            case RegionControl region:
+                DrawRegion(region);
+                break;
+        }
+    }
+
+    private Rect OnScreen(Rect area) => area.Offset(offset.X, offset.Y);
+
+    private Color Role(ColorRole role) => look.Role(role);
+
+    private bool HasKeyboard(Control control) => isFront && view.IsFocusSeen(control);
+
+    // Narrows what can be drawn on, and says what it was, so it can be put back.
+    private Rect Narrow(Rect to)
+    {
+        var clip = painter.Clip;
+        painter.Clip = clip.Intersect(to);
+        return clip;
+    }
+
+    // Its edge joins the ring, so together they're one line three pixels thick.
+    private void DrawEdge(Control control, Rect area, Corners corners, Color edge, Paint inside)
+    {
+        var isOn = HasKeyboard(control);
+        if (isOn)
+            painter.Fill(area.Inset(-Ring), Corners.All(corners.Top + Ring), new Paint(look.Accent.Middle));
+        painter.Fill(area, corners, new Paint(isOn ? look.Accent.Middle : edge));
+        painter.Fill(area.Inset(1), corners.Inset(1), inside);
+    }
+
+    // For what has no edge, and may reach the window's own.
+    private void DrawInnerRing(Rect area)
+    {
+        Paint accent = new(look.Accent.Middle);
+        painter.Fill(area with { Height = Ring }, Corners.Square, accent);
+        painter.Fill(area with { Y = area.Bottom - Ring, Height = Ring }, Corners.Square, accent);
+        painter.Fill(area with { Width = Ring }, Corners.Square, accent);
+        painter.Fill(area with { X = area.Right - Ring, Width = Ring }, Corners.Square, accent);
+    }
+
+    private Paint Sunk(TextControl control)
+    {
+        var background = look.Background(control.Entry.Style) ?? Role(control.IsDisabled ? ColorRole.Panel : ColorRole.InputBackground);
+        return new Paint(background) { FirstRow = look.InsetShade };
+    }
+
+    private Color TextColor(TextControl control) =>
+        control.IsDisabled ? Role(ColorRole.DisabledText) : look.Text(control.Entry.Style) ?? Role(ColorRole.Text);
+
+    private void DrawField(TextControl field)
+    {
+        var area = OnScreen(field.Area);
+        DrawEdge(field, area, look.ControlCorners, look.Border(field.Entry.Style) ?? Role(ColorRole.Border), Sunk(field));
+
+        var inside = OnScreen(field.Inside);
+        var height = painter.Typeface.LineHeight(field.Size);
+        var y = inside.Y + ((inside.Height - height) / 2);
+        var clip = Narrow(inside);
+        DrawLine(field, field.Shown, 0, inside.X - field.Slide, y, height, wrapsSelection: false);
+        if (field.Text.Length == 0)
+            painter.DrawText(field.Entry.Placeholder, inside.X, y, field.Size, isBold: false, Role(ColorRole.DisabledText));
+        painter.Clip = clip;
+    }
+
+    private void DrawTextArea(TextControl control)
+    {
+        var area = OnScreen(control.Area);
+        var hasFrame = control.Entry is TextAreaElement { HasFrame: true };
+        if (hasFrame)
+            DrawEdge(control, area, look.ControlCorners, look.Border(control.Entry.Style) ?? Role(ColorRole.Border), Sunk(control));
+        else
+            painter.Fill(area, Corners.Square, new Paint(Sunk(control).Middle));
+
+        var inside = OnScreen(control.Inside);
+        var height = painter.Typeface.LineHeight(control.Size);
+        var clip = Narrow(area.Inset(hasFrame ? 1 : 0) with { Width = inside.Right - area.X });
+        var first = control.Bar.Offset / height;
+        for (var line = first; line < control.Flow.Lines.Count; line++)
+        {
+            var y = inside.Y + (line * height) - control.Bar.Offset;
+            if (y >= area.Bottom)
+                break;
+            var (start, length) = control.Flow.Lines[line];
+            DrawLine(control, control.Text.Substring(start, length), start, inside.X, y, height, start + length < control.Selection.End);
+        }
+
+        if (control.Text.Length == 0)
+            painter.DrawText(control.Entry.Placeholder, inside.X, inside.Y, control.Size, isBold: false, Role(ColorRole.DisabledText));
+        painter.Clip = clip;
+
+        DrawScrollBar(control.Bar);
+        if (!hasFrame && HasKeyboard(control))
+            DrawInnerRing(area);
+    }
+
+    /// <param name="start">Where the line starts in the text.</param>
+    /// <param name="wrapsSelection">Whether the selection carries on below, so the line break is in it.</param>
+    private void DrawLine(TextControl control, string line, int start, int x, int y, int height, bool wrapsSelection)
+    {
+        var color = TextColor(control);
+        painter.DrawText(line, x, y, control.Size, isBold: false, color);
+
+        var typeface = painter.Typeface;
+        var (from, to) = (Math.Clamp(control.Selection.Start - start, 0, line.Length), Math.Clamp(control.Selection.End - start, 0, line.Length));
+        var hasBreak = wrapsSelection && control.Selection.Start <= start + line.Length;
+        if (from < to || hasBreak)
+        {
+            // The whole line is drawn again in the selection's colour, seen only where it's selected. Drawing the pieces
+            // would let the letters shift.
+            var selection = isFront && view.Focused == control.Element ? look.Selection : look.SelectionBehind;
+            var left = x + typeface.Measure(line[..from], control.Size);
+            var right = x + typeface.Measure(line[..to], control.Size) + (hasBreak ? 4 : 0);
+            Rect chosen = new(left, y, right - left, height);
+            painter.Fill(chosen, Corners.Square, new Paint(selection.Paint.Middle));
+            var clip = Narrow(chosen);
+            painter.DrawText(line, x, y, control.Size, isBold: false, selection.Text);
+            painter.Clip = clip;
+            return;
+        }
+
+        var isCaretHere = control.IsField || control.Flow.Lines[control.Flow.LineOf(control.Caret)].Start == start;
+        if (HasKeyboard(control) && !control.Entry.IsReadOnly && isCaretHere && control.Selection.Start == control.Selection.End)
+        {
+            Rect caret = new(x + typeface.Measure(line[..(control.Caret - start)], control.Size), y + 1, 1, height - 2);
+            painter.Fill(caret, Corners.Square, new Paint(color));
+        }
+    }
+
+    private void DrawItems(ItemsControl items)
+    {
+        var area = OnScreen(items.Area);
+        var isInSidebar = items.Element is ListElement { IsInSidebar: true };
+        if (items.Kind.HasFrame)
+            DrawEdge(items, area, look.ControlCorners, look.Line, new Paint(look.Pane));
+        else if (!isInSidebar)
+            painter.Fill(area, Corners.Square, new Paint(look.Pane));
+
+        var clip = Narrow(OnScreen(items.Inside));
+        var (first, end) = items.Seen;
+        for (var index = first; index < end; index++)
+        {
+            var place = OnScreen(items.PlaceOf(index));
+            if (items.IsGrid)
+                DrawCell(items, index, place);
+            else
+                DrawRow(items, index, place, isInSidebar);
+        }
+
+        painter.Clip = clip;
+        DrawScrollBar(items.Bar);
+        if (!items.Kind.HasFrame && HasKeyboard(items))
+            DrawInnerRing(area);
+    }
+
+    private Face SelectedFace => isFront ? look.Selection : look.SelectionBehind;
+
+    private void DrawRow(ItemsControl items, int index, Rect row, bool isInSidebar)
+    {
+        var item = items.Items[index];
+        var isChosen = items.Chosen == index;
+        if (isChosen)
+            painter.Fill(row, isInSidebar ? look.ControlCorners : Corners.Square, SelectedFace.Paint);
+        else if (!isInSidebar && index % 2 == 1)
+            painter.Fill(row, Corners.Square, new Paint(look.AlternateRow));
+
+        const int Size = 13;
+        var color = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
+        var quiet = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.SecondaryText);
+        var padding = isInSidebar ? SidebarRowPadding : RowPadding;
+        var (left, right) = (row.X + padding, row.Right - padding);
+        var y = row.Y + ((row.Height - painter.Typeface.LineHeight(Size)) / 2);
+        if (view.PictureOf(item) is { } picture)
+        {
+            const int Icon = DesktopLook.SmallIconSize;
+            painter.DrawPicture(picture, new Rect(left, row.Y + ((row.Height - Icon) / 2), Icon, Icon));
+            left += Icon + IconGap;
+        }
+
+        if (item.Detail.Length > 0)
+        {
+            // It gives way to the name, which matters more, by never taking over half of the row.
+            var detail = TextLines.Break(item.Detail, (right - left) / 2, Size, TextOverflow.Shorten, painter.Typeface)[0];
+            var width = painter.Typeface.Measure(detail, Size);
+            painter.DrawText(detail, right - width, y, Size, isBold: false, quiet);
+            right -= width + IconGap;
+        }
+
+        painter.DrawText(
+            TextLines.Break(item.Text, right - left, Size, TextOverflow.Shorten, painter.Typeface)[0], left, y, Size, isBold: false, color);
+    }
+
+    // What's chosen is marked twice: its name takes the accent, and its icon sits on a neutral plate, so no icon has to work
+    // on every accent.
+    private void DrawCell(ItemsControl items, int index, Rect cell)
+    {
+        const int Size = 13;
+        const int NameHeight = 18;
+        var item = items.Items[index];
+        var isChosen = items.Chosen == index;
+        Rect plate = new(cell.X + ((cell.Width - 56) / 2), cell.Y + 2, 56, 54);
+        if (isChosen)
+            painter.Fill(plate, look.ControlCorners, new Paint(Role(ColorRole.Selection)));
+
+        const int Icon = DesktopLook.IconSize;
+        Rect icon = new(plate.X + 4, plate.Y + 3, Icon, Icon);
+        if (view.PictureOf(item) is { } picture)
+            painter.DrawPicture(picture, icon);
+        else
+            DrawTile(item.Text, icon);
+
+        var name = TextLines.Break(item.Text, cell.Width - 10, Size, TextOverflow.Shorten, painter.Typeface)[0];
+        var width = painter.Typeface.Measure(name, Size);
+        Rect label = new(cell.X + ((cell.Width - width - 10) / 2), plate.Bottom + 3, width + 10, NameHeight);
+        if (isChosen)
+            painter.Fill(label, look.ReadoutCorners, new Paint(isFront ? look.Selection.Paint.Middle : look.SelectionBehind.Paint.Bottom));
+        var color = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
+        painter.DrawText(name, label.X + 5, label.Y + ((NameHeight - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, color);
+    }
+
+    // Something with no icon gets a plain tile with its first letter.
+    private void DrawTile(string name, Rect icon)
+    {
+        const int Size = 22;
+        var tile = icon.Inset(3);
+        painter.Fill(tile, Corners.All(8), new Paint(look.Standard.Edge));
+        painter.Fill(tile.Inset(1), Corners.All(7), look.Standard.Paint);
+        var letter = name[..(char.IsHighSurrogate(name[0]) && name.Length > 1 ? 2 : 1)].ToUpperInvariant();
+        painter.DrawText(
+            letter,
+            tile.X + ((tile.Width - painter.Typeface.Measure(letter, Size)) / 2),
+            tile.Y + ((tile.Height - painter.Typeface.LineHeight(Size)) / 2),
+            Size,
+            isBold: false,
+            look.Standard.Text);
+    }
+
+    private void DrawScrollBar(ScrollBar bar)
+    {
+        if (bar.Track.IsEmpty)
+            return;
+
+        var track = OnScreen(bar.Track);
+        painter.Fill(track, Corners.Square, new Paint(look.Track) { FirstRow = look.InsetShade });
+        painter.Fill(track with { Width = 1 }, Corners.Square, new Paint(look.TrackEdge));
+
+        var thumb = OnScreen(bar.Thumb);
+        var (left, right, edge) = look.Thumb;
+        if (!isFront)
+            (left, right, edge) = (look.Disabled.Paint.Top, look.Disabled.Paint.Bottom, look.Disabled.Edge);
+        else if (bar.IsHeld)
+            (left, right) = (look.Alternate.Paint.Top, look.Alternate.Paint.Bottom);
+        painter.Fill(thumb, look.ControlCorners, new Paint(edge));
+
+        // It's round from side to side, so it's filled a column at a time. The ones at each side stop short of the corners.
+        var inside = thumb.Inset(1);
+        for (var column = 0; column < inside.Width; column++)
+        {
+            var ends = Math.Max(0, 2 - Math.Min(column, inside.Width - 1 - column));
+            var color = Paint.Mix(left, right, column * 255 / Math.Max(1, inside.Width - 1));
+            painter.Fill(new Rect(inside.X + column, inside.Y + ends, 1, inside.Height - (ends * 2)), Corners.Square, new Paint(color));
+        }
+
+        for (var line = -1; line <= 1; line++)
+        {
+            Rect grip = new(thumb.X + ((thumb.Width - 5) / 2), thumb.Y + (thumb.Height / 2) + (line * 3), 5, 1);
+            painter.Fill(grip, Corners.Square, new Paint(edge));
+        }
+    }
+
+    private void DrawSlider(RangeControl slider)
+    {
+        const int TrackHeight = 5;
+        const int Knob = RangeControl.KnobSize;
+        var area = OnScreen(slider.Area);
+        var middle = area.Y + (area.Height / 2);
+        Rect track = area with { Y = middle - (TrackHeight / 2), Height = TrackHeight };
+        var knobX = slider.KnobX + offset.X;
+        painter.Fill(track, Corners.All(2), new Paint(look.TrackEdge));
+        painter.Fill(track.Inset(1), Corners.All(1), new Paint(look.Track) { FirstRow = look.InsetShade });
+        if (slider.Share > 0)
+            painter.Fill(track with { Width = knobX - track.X }, Corners.All(2), FilledPaint(slider));
+
+        Rect knob = new(knobX - (Knob / 2), middle - (Knob / 2), Knob, Knob);
+        var round = Corners.All((Knob + 1) / 2);
+        var face = slider.IsDisabled || !isFront ? look.Disabled : slider.IsHeld ? look.Alternate : look.Standard;
+        if (HasKeyboard(slider))
+        {
+            painter.Fill(knob.Inset(-3), Corners.All((Knob + 7) / 2), new Paint(look.Accent.Middle));
+            painter.Fill(knob.Inset(-1), Corners.All((Knob + 3) / 2), new Paint(Role(ColorRole.Panel)));
+        }
+
+        painter.Fill(knob, round, new Paint(face.Edge));
+        painter.Fill(knob.Inset(1), round, face.Paint);
+    }
+
+    private void DrawProgress(RangeControl progress)
+    {
+        var area = OnScreen(progress.Area);
+        painter.Fill(area, look.ReadoutCorners, new Paint(Role(ColorRole.Border)));
+        painter.Fill(area.Inset(1), Corners.All(2), new Paint(Role(ColorRole.InputBackground)) { FirstRow = look.InsetShade });
+        var room = area.Inset(2);
+        var filled = (int)Math.Round(room.Width * progress.Share);
+        if (filled > 0)
+            painter.Fill(room with { Width = filled }, Corners.All(1), FilledPaint(progress));
+    }
+
+    private Paint FilledPaint(Control control) => isFront && !control.IsDisabled ? look.Accent.Paint : new Paint(look.Disabled.Text);
+
+    private void DrawRegion(RegionControl region)
+    {
+        var area = OnScreen(region.Area);
+        if (region.Region.HasFrame)
+            DrawEdge(region, area, look.ReadoutCorners, look.Line, new Paint(look.Pane));
+
+        var inside = OnScreen(region.Inside);
+        var clip = Narrow(inside);
+        foreach (var shape in region.Shapes)
+        {
+            var place = shape.Place.Offset(inside.X, inside.Y);
+            var color = look.Resolve(shape.Color);
+            if (shape.Picture is { } picture)
+                painter.DrawPicture(picture, place);
+            else if (shape.Text is { } text)
+                painter.DrawText(text, place.X, place.Y, DesktopLook.Size(shape.Size), isBold: false, color);
+            else
+                painter.Fill(place, Corners.All(shape.Corners), new Paint(color));
+        }
+
+        painter.Clip = clip;
+    }
+}

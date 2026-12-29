@@ -26,6 +26,16 @@ internal sealed record Palette
     /// <summary>The shade along a readout's or a field's top, which makes it look sunk in.</summary>
     public required Color InsetShade { get; init; }
     public required Color SelectionBehind { get; init; }
+    public required Color SelectionBehindBottom { get; init; }
+    public required Color AlternateRow { get; init; }
+    public required Color Sidebar { get; init; }
+    public required Color Box { get; init; }
+    public required Color BoxEdge { get; init; }
+    public required Color Track { get; init; }
+    public required Color TrackEdge { get; init; }
+
+    /// <summary>A scroll bar's thumb, which the standard button is too faint for on the track.</summary>
+    public required (Color Left, Color Right, Color Edge) Thumb { get; init; }
     public required Color Good { get; init; }
     public required Color Warning { get; init; }
     public required Color Pinstripe { get; init; }
@@ -57,6 +67,14 @@ internal sealed record Palette
         ReadoutEdge = Hex(0x858993),
         InsetShade = Black(34),
         SelectionBehind = Hex(0xCFD2DA),
+        SelectionBehindBottom = Hex(0xC2C6CF),
+        AlternateRow = Hex(0xF7F7F9),
+        Sidebar = Hex(0xE7E9ED),
+        Box = Hex(0xE2E4E9),
+        BoxEdge = Hex(0xB9BDC6),
+        Track = Hex(0xCBCFD7),
+        TrackEdge = Hex(0x8A8E98),
+        Thumb = (Hex(0xFDFDFE), Hex(0xE6E8ED), Hex(0x6A6E79)),
         Good = Hex(0x1A6B3A),
         Warning = Hex(0x9A4300),
         Pinstripe = White(77),
@@ -87,6 +105,14 @@ internal sealed record Palette
         ReadoutEdge = Hex(0x4A4F5B),
         InsetShade = Black(90),
         SelectionBehind = Hex(0x434854),
+        SelectionBehindBottom = Hex(0x3A3E49),
+        AlternateRow = Hex(0x20232A),
+        Sidebar = Hex(0x20232A),
+        Box = Hex(0x1F2229),
+        BoxEdge = Hex(0x14161B),
+        Track = Hex(0x111318),
+        TrackEdge = Hex(0x424651),
+        Thumb = (Hex(0x6A7080), Hex(0x606674), Hex(0x16181E)),
         Good = Hex(0x7FD79C),
         Warning = Hex(0xFFB35C),
         Pinstripe = White(5),

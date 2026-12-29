@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Rhodium.Interface.Documents;
 
 /// <summary>What a colour is for. The system decides what each one is today.</summary>
@@ -30,6 +32,30 @@ public readonly record struct ColorValue
     /// <summary>The colour itself, when it has no role.</summary>
     public Color Exact { get; private init; }
 
+    /// <summary>Reads one as documents and code write it: a role such as <c>secondaryText</c>, or <c>#203020</c>.</summary>
+    public static ColorValue? Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ColorRole? role = text switch
+        {
+            "text" => ColorRole.Text,
+            "secondaryText" => ColorRole.SecondaryText,
+            "disabledText" => ColorRole.DisabledText,
+            "highlightedText" => ColorRole.HighlightedText,
+            "accent" => ColorRole.Accent,
+            "panel" => ColorRole.Panel,
+            "inputBackground" => ColorRole.InputBackground,
+            "border" => ColorRole.Border,
+            "selection" => ColorRole.Selection,
+            "good" => ColorRole.Good,
+            "warning" => ColorRole.Warning,
+            _ => null,
+        };
+        if (role is { } known)
+            return known;
+        return Color.TryParse(text, out var color) ? color : null;
+    }
+
     public static implicit operator ColorValue(ColorRole role) => new() { Role = role };
 
     public static implicit operator ColorValue(Color color) => new() { Exact = color };
@@ -52,6 +78,28 @@ public readonly record struct SizeValue
 
     /// <summary>The size itself, when it has no role.</summary>
     public int Exact { get; private init; }
+
+    /// <summary>The largest that text can be asked to be.</summary>
+    public const int Largest = 200;
+
+    /// <summary>Reads one as documents and code write it: a role such as <c>title</c>, or a number of pixels.</summary>
+    public static SizeValue? Parse(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        SizeRole? role = text switch
+        {
+            "caption" => SizeRole.Caption,
+            "body" => SizeRole.Body,
+            "title" => SizeRole.Title,
+            "largeTitle" => SizeRole.LargeTitle,
+            _ => null,
+        };
+        if (role is { } known)
+            return known;
+        return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) && pixels is > 0 and <= Largest
+            ? pixels
+            : null;
+    }
 
     public static implicit operator SizeValue(SizeRole role) => new() { Role = role };
 

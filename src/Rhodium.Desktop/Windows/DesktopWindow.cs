@@ -25,8 +25,8 @@ public sealed class DesktopWindow
     /// <summary>Whether it's an alert, which its app's other windows wait behind until it's answered.</summary>
     public bool IsAlert { get; init; }
 
-    /// <summary>Told the name of each button that's pressed, and each menu item that's chosen.</summary>
-    public Action<string>? Pressed { get; init; }
+    /// <summary>Told what's done with its controls, and each menu item that's chosen.</summary>
+    public Action<ViewEvent>? Reported { get; init; }
 
     /// <summary>Told once it has closed, however that happened.</summary>
     public Action? Closed { get; init; }
@@ -37,30 +37,50 @@ public sealed class DesktopWindow
     /// <summary>Where it is, title bar included, without the line around it or its shadow.</summary>
     public Rect Area { get; private set; }
 
-    public Rect TitleBar => Area with { Height = DesktopLook.TitleBarHeight };
+    /// <summary>How big it is around a view, title bar and sidebar included.</summary>
+    public (int Width, int Height) FrameSize => (View.Width + SidebarWidth, View.Height + BarHeight);
 
-    /// <summary>Where its interface goes.</summary>
-    public Rect Content => new(
-        Area.X, Area.Y + DesktopLook.TitleBarHeight, Area.Width, Area.Height - DesktopLook.TitleBarHeight);
+    public Rect TitleBar => Area with { Height = BarHeight };
+
+    /// <summary>What's down its left, from the top of the window, or empty.</summary>
+    public Rect Sidebar => Area with { Width = SidebarWidth };
+
+    /// <summary>Where its interface goes. What the interface puts in the title bar and the sidebar is outside this.</summary>
+    public Rect Content => new(Area.X + SidebarWidth, Area.Y + BarHeight, View.Width, View.Height);
 
     /// <summary>The button that closes it, at the left of its title bar.</summary>
     public Rect CloseButton => new(
         Area.X + 9,
-        Area.Y + ((DesktopLook.TitleBarHeight - DesktopLook.WindowButtonSize) / 2),
+        Area.Y + ((BarHeight - DesktopLook.WindowButtonSize) / 2),
         DesktopLook.WindowButtonSize,
         DesktopLook.WindowButtonSize);
 
     /// <summary>What a click has to land on to close it, which is easier to hit than the button is.</summary>
-    public Rect CloseTarget => new(Area.X, Area.Y, 28, DesktopLook.TitleBarHeight);
+    public Rect CloseTarget => new(Area.X, Area.Y, DesktopLook.CloseTargetWidth, BarHeight);
 
     /// <summary>What resizes it, in its bottom right corner. It's empty when the window keeps its size.</summary>
     public Rect Grip => View.Document.Window.IsResizable
         ? new(Area.Right - DesktopLook.GripSize, Area.Bottom - DesktopLook.GripSize, DesktopLook.GripSize, DesktopLook.GripSize)
         : default;
 
+    private int BarHeight => InterfaceLayout.TitleBarHeight(View.Document);
+
+    private int SidebarWidth => View.Document.Sidebar?.Width ?? 0;
+
+    /// <summary>Passes on what has happened in its view since the last time.</summary>
+    internal void Report()
+    {
+        foreach (var happened in View.TakeEvents())
+            Reported?.Invoke(happened);
+    }
+
+    /// <summary>Says that a menu item was chosen.</summary>
+    public void ReportMenu(string name) => Reported?.Invoke(new ViewEvent(name, ViewEventKind.Pressed));
+
     internal void Place(int x, int y)
     {
-        Area = new Rect(x, y, View.Width, View.Height + DesktopLook.TitleBarHeight);
+        var (width, height) = FrameSize;
+        Area = new Rect(x, y, width, height);
         IsPlaced = true;
     }
 

@@ -28,7 +28,7 @@ the docs.
   `Storage/` is the RAM disk the system runs from, which starts empty at every boot, and `Network/` the adapter.
   `SystemConsole` and `KernelSystemInfo` give the shell the machine, `KernelLog` writes to the serial port and the
   console, and `KernelPanic` stops a boot that can't go on. `Desktop/` is the `desktop` command, with its frame loop, keys,
-  and font. `SystemFiles.targets` builds `rootfs/system/` and the apps into it, and
+  font, and PNG reader. `SystemFiles.targets` builds `rootfs/system/` and the apps into it, and
   `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
@@ -37,7 +37,8 @@ the docs.
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
-  painter, `Views/` an interface's layout, state, and controls, `Windows/` the windows and alerts, `Menus/` the menu bar, `Keyboard/` who
+  painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
+  undo, and the clipboard, `Windows/` the windows and alerts, `Menus/` the menu bar, `Keyboard/` who
   gets a key, and `Apps/` what Lua can do with them.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
   `Rhodium.Common` never refers to it.
@@ -50,8 +51,8 @@ the docs.
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   `airo test` runs.
-- `samples/<Name>.rproj/` is laid out the same, for an app that shows what no built-in app uses. It's built in only when
-  `RHODIUM_SAMPLES=1` is set.
+- `samples/<Name>.rproj/` is laid out the same, for an app that isn't built in. Sampler shows every control, so a change to one
+  is looked at there. It's built in only when `RHODIUM_SAMPLES=1` is set.
 - `tests/Rhodium.Common.Tests` covers `Rhodium.Common`, the XML and string tables, and `rootfs/system/`, and
   `tests/Rhodium.Desktop.Tests` the desktop and the documents. `tests/Rhodium.Airo.Tests` covers airo, with a sample project it
   writes itself, and runs the example in the guide to testing.
@@ -79,6 +80,7 @@ dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
 dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and each other app
+dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
 ./run.sh                                           # builds and boots x64; --headless for serial only

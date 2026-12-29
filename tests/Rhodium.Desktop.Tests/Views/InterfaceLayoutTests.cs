@@ -1,4 +1,5 @@
 using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
 using Rhodium.Interface.Documents;
 
@@ -117,4 +118,67 @@ public sealed class InterfaceLayoutTests
     [InlineData("ab😀cd", 24, "ab…")]
     public void ShortensWithAnEllipsis(string text, int width, string expected) =>
         Assert.Equal([expected], TextLines.Break(text, width, 13, TextOverflow.Shorten, new FakeTypeface()));
+
+    [Fact]
+    public void AToolbarIsInTheTitleBarAndItsFieldTakesWhatsLeft()
+    {
+        var view = View("""
+            <Toolbar>
+              <HStack name="pair" joined="true"><Button name="back" symbol="back"/><Button name="on" symbol="forward"/></HStack>
+              <TextField name="path"/><Button name="go" text="Go"/>
+            </Toolbar>
+            """);
+
+        Assert.Equal(new Rect(28, -33, 30, 27), Area(view, "back"));
+        Assert.Equal(new Rect(57, -33, 30, 27), Area(view, "on"));
+
+        // Its letters are 6 across, with 8 at each side and one for the edge.
+        Assert.Equal(new Rect(363, -33, 29, 27), Area(view, "go"));
+        Assert.Equal(new Rect(95, -33, 260, 27), Area(view, "path"));
+        Assert.True(view.TitleRoom.IsEmpty);
+        Assert.Equal("path", view.ControlAt(200, -20)?.Name);
+    }
+
+    [Fact]
+    public void AToolbarWithNoFieldLeavesRoomForTheTitle()
+    {
+        var view = View("""<Toolbar><Button name="a" symbol="list"/></Toolbar>""");
+
+        Assert.Equal(362, Area(view, "a").X);
+        Assert.Equal(new Rect(28, -38, 326, 38), view.TitleRoom);
+
+        view.Resize(20, 100);
+        Assert.Equal(0, view.TitleRoom.Width);
+    }
+
+    [Fact]
+    public void ASidebarIsBesideTheContentAndDoesntMoveIt()
+    {
+        var view = View("""<Sidebar width="100"><Text name="title" text="Places"/><List name="places"><Item text="Home"/></List></Sidebar><Button name="a" x="0" y="0" width="50"/>""");
+
+        Assert.Equal(new Rect(-100, -26, 100, 326), view.AreaOf(view.Document.Sidebar!));
+        Assert.Equal((-93, 86), (Area(view, "title").X, Area(view, "title").Width));
+        Assert.Equal(DesktopLook.SidebarRowHeight, Area(view, "places").Height);
+        Assert.Equal(new Rect(0, 0, 50, 27), Area(view, "a"));
+    }
+
+    [Fact]
+    public void ABoxKeepsWhatItHoldsOffItsEdge()
+    {
+        var view = View("""<Box name="box" x="10" y="10" width="100"><Button name="a"/><Slider name="b"/></Box>""");
+
+        Assert.Equal(new Rect(10, 10, 100, 24 + 27 + 8 + 18), Area(view, "box"));
+        Assert.Equal(new Rect(22, 22, 76, 27), Area(view, "a"));
+    }
+
+    [Fact]
+    public void AListIsAsTallAsItsRowsUntilItsToldOtherwise()
+    {
+        var view = View("""<List name="a" x="0" y="0" width="90"><Item text="1"/><Item text="2"/></List><List name="b" x="0" y="0" width="90" height="30" frame="false"/>""");
+
+        Assert.Equal((DesktopLook.RowHeight * 2) + 2, Area(view, "a").Height);
+        view.SetItems((ItemsElement)view.Document.Find("a")!, [new InterfaceItem(null, "1")]);
+        Assert.Equal(DesktopLook.RowHeight + 2, Area(view, "a").Height);
+        Assert.Equal(30, Area(view, "b").Height);
+    }
 }

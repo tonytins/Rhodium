@@ -1,4 +1,5 @@
 using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Keyboard;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
@@ -10,7 +11,9 @@ namespace Rhodium.Desktop;
 /// <summary>What the mouse and keyboard did since the last frame.</summary>
 /// <param name="Keys">The keys pressed, in order.</param>
 /// <param name="Now">The time since the desktop opened.</param>
-public readonly record struct DesktopInput(int X, int Y, bool IsButtonDown, IReadOnlyList<KeyPress> Keys, TimeSpan Now);
+/// <param name="Wheel">How many notches the wheel turned, towards the end of what it scrolls when it's more than 0.</param>
+public readonly record struct DesktopInput(
+    int X, int Y, bool IsButtonDown, IReadOnlyList<KeyPress> Keys, TimeSpan Now, int Wheel = 0);
 
 /// <summary>
 /// One visit to the desktop. It's told what the mouse and keyboard did, passes it to whichever part it's for, and says
@@ -21,11 +24,18 @@ public sealed class DesktopSession
     // How far a window goes for one press of a key.
     private const int KeyStep = 24;
 
+    // How far one notch of the wheel goes, which is three rows of a list.
+    private const int WheelStep = DesktopLook.RowHeight * 3;
+
+    // More than anyone can turn it in a frame, so a mouse that reports nonsense can't overflow anything.
+    private const int MostWheel = 100;
+
     private readonly int width;
     private readonly int height;
     private readonly WindowManager windows;
     private readonly DesktopLook look;
     private readonly Dialogs dialogs;
+    private readonly Clipboard clipboard;
     private readonly MenuBar menus;
     private readonly WindowMouse mouse;
     private DesktopWindow? menusAreFor;
@@ -34,18 +44,20 @@ public sealed class DesktopSession
     private bool menusHaveMouse;
     private bool isFirstFrame = true;
 
-    public DesktopSession(int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs)
+    public DesktopSession(int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
         ArgumentNullException.ThrowIfNull(windows);
         ArgumentNullException.ThrowIfNull(look);
         ArgumentNullException.ThrowIfNull(dialogs);
+        ArgumentNullException.ThrowIfNull(clipboard);
         this.width = width;
         this.height = height;
         this.windows = windows;
         this.look = look;
         this.dialogs = dialogs;
+        this.clipboard = clipboard;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
         mouse = new WindowMouse(windows, width, height);
     }
@@ -61,11 +73,13 @@ public sealed class DesktopSession
     {
         KeepUp();
         UpdatePointer(input);
+        ReportWhatsLeft();
         foreach (var key in input.Keys)
         {
             // What came before may have closed a window, or brought another forward.
             KeepUp();
             Press(key, input.Now);
+            ReportWhatsLeft();
         }
 
         KeepUp();
@@ -95,6 +109,17 @@ public sealed class DesktopSession
         MenuPainter.Draw(painter, look, menus, width);
     }
 
+    // Most of what happens in a window is passed on where it happens. The Edit menu, and code that changes a region's size,
+    // work on a view directly. Hearing of it can close windows, so what's left is looked at again each time.
+    private void ReportWhatsLeft()
+    {
+        for (var index = windows.Windows.Count - 1; index >= 0; index--)
+        {
+            if (index < windows.Windows.Count)
+                windows.Windows[index].Report();
+        }
+    }
+
     // New windows get a place, and the bar shows the front one's menus.
     private void KeepUp()
     {
@@ -103,7 +128,7 @@ public sealed class DesktopSession
             return;
 
         menusAreFor = windows.Front;
-        menus.Show(StandardMenus.For(menusAreFor, windows, dialogs, () => IsFinished = true));
+        menus.Show(StandardMenus.For(menusAreFor, windows, dialogs, clipboard, () => IsFinished = true));
     }
 
     // Whichever part the button went down on has the mouse until it comes up.
@@ -122,7 +147,7 @@ public sealed class DesktopSession
             if (menusHaveMouse)
                 menus.PointerDown(x, y);
             else
-                mouse.Down(x, y);
+                mouse.Down(x, y, input.Now);
             return;
         }
 
@@ -137,6 +162,10 @@ public sealed class DesktopSession
             mouse.Moved(x, y);
         if (cameUp)
             menusHaveMouse = false;
+
+        // While the button is down, the mouse is already doing something with what the wheel would move.
+        if (input.Wheel != 0 && !input.IsButtonDown && !menus.IsOpen)
+            mouse.Wheel(x, y, Math.Clamp(input.Wheel, -MostWheel, MostWheel) * WheelStep);
     }
 
     private void Press(KeyPress key, TimeSpan now)
@@ -163,8 +192,12 @@ public sealed class DesktopSession
                 Choose(shortcut);
                 break;
             default:
-                if (windows.Front is { } window && window.View.Press(key, now)?.Name is { } name)
-                    window.Pressed?.Invoke(name);
+                if (windows.Front is { } window)
+                {
+                    window.View.Press(key, now);
+                    window.Report();
+                }
+
                 break;
         }
     }
@@ -192,5 +225,6 @@ public sealed class DesktopSession
             windows.Resize(window, window.View.Width + x, window.View.Height + y);
         else
             windows.Move(window, window.Area.X + x, window.Area.Y + y, width, height);
+        window.Report();
     }
 }

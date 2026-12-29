@@ -1,5 +1,6 @@
 using Cosmos.Executable.Lua;
 using Rhodium.Airo.Simulation;
+using Rhodium.Interface.Documents;
 using Rhodium.Scripting;
 using Rhodium.Shell;
 
@@ -91,10 +92,29 @@ internal static class TestLibrary
 
         Does("press", state => user.Press(Text(state, 1)));
         Does("key", state => user.PressKey(Text(state, 1)));
+        Does("type", state => user.Type(Text(state, 1)));
+        Does("fill", state => user.Fill(Text(state, 1), Text(state, 2)));
+        Does("choose", state => user.Choose(Text(state, 1), Text(state, 2), opens: false));
+        Does("open", state => user.Choose(Text(state, 1), Text(state, 2), opens: true));
+        Does("slide", state => user.Slide(Text(state, 1), state.L_CheckNumber(2)));
+        Does("click", state => user.ClickAt(Text(state, 1), Whole(state, 2), Whole(state, 3)));
         Tells("has", state => user.Has(Text(state, 1)));
         Tells("checked", state => user.IsChecked(Text(state, 1)));
         Tells("disabled", state => user.IsDisabled(Text(state, 1)));
         Add("text", state => PushText(state, user.Text(Text(state, 1))));
+        Add("items", state => PushLines(state, user.Items(Text(state, 1))));
+        Add("chosen", state =>
+        {
+            if (user.Chosen(Text(state, 1)) is { } chosen)
+                return PushText(state, chosen);
+            state.PushNil();
+            return 1;
+        });
+        Add("value", state =>
+        {
+            state.PushNumber(user.Value(Text(state, 1)));
+            return 1;
+        });
         Add("title", state => PushText(state, user.Title));
         Add("windows", state =>
         {
@@ -153,6 +173,14 @@ internal static class TestLibrary
     }
 
     private static string Text(ILuaState lua, int argument) => LuaText.Decode(lua.L_CheckString(argument));
+
+    private static int Whole(ILuaState lua, int argument)
+    {
+        var number = lua.L_CheckNumber(argument);
+        return Math.Abs(number) <= InterfaceReader.LargestNumber && number == Math.Floor(number)
+            ? (int)number
+            : throw new AppUseException($"{number} isn't a whole number of pixels");
+    }
 
     private static string HostPath(ILuaState lua, SimulatedSystem system)
     {

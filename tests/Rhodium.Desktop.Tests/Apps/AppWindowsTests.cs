@@ -1,8 +1,10 @@
 using Rhodium.Bundles;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
+using Rhodium.Desktop.Views.Controls;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
 using Rhodium.Processes;
@@ -40,7 +42,7 @@ public sealed class AppWindowsTests : IDisposable
         dialogs = TestDialogs.For(windows);
         appWindows = new AppWindows(windows, dialogs, held, log.Add);
         apps = new AppManager(root, new RuntimeCommands(_ => false), supervisor, addToApp: appWindows.AddTo);
-        session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs);
+        session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
     }
 
     public void Dispose()
@@ -117,8 +119,8 @@ public sealed class AppWindowsTests : IDisposable
     [InlineData("""foundation.ui.open("missing.uix")""", "missing.uix couldn't be read")]
     [InlineData("""foundation.ui.open("../Info.xml")""", "needs a file in Contents/Resources")]
     [InlineData("""foundation.ui.open("main.uix", "Title")""", "options are a table")]
-    [InlineData("""foundation.ui.open("main.uix"):setText("cuont", "1")""", "there's nothing called \"cuont\" in main.uix")]
-    [InlineData("""foundation.ui.open("main.uix"):on("count", print)""", "\"count\" in main.uix isn't a button or a menu item")]
+    [InlineData("""foundation.ui.open("main.uix"):setText("cuont", "1")""", "window:setText found nothing called \"cuont\" in main.uix")]
+    [InlineData("""foundation.ui.open("main.uix"):on("count", print)""", "window:on never hears from \"count\" in main.uix")]
     [InlineData("""foundation.ui.open("main.uix"):on("add")""", "needs a function for \"add\"")]
     [InlineData("""foundation.ui.open("main.uix"):setChecked("add", 1)""", "needs true or false")]
     [InlineData("""foundation.ui.open("main.uix").text("count")""", "with a colon")]
@@ -341,5 +343,83 @@ public sealed class AppWindowsTests : IDisposable
         public void WriteLine(string text) => All.Add(text);
 
         public void Clear() => All.Clear();
+    }
+
+    private const string Everything = """
+        <Interface>
+          <Window width="200" height="300"/>
+          <TextField name="field" x="0" y="0" width="100"/>
+          <List name="list" x="0" y="30" width="100" height="60"/>
+          <Slider name="slider" x="0" y="100" width="100" max="10"/>
+          <ProgressBar name="progress" x="0" y="130" width="100"/>
+          <Region name="region" x="0" y="150" width="102" height="52"/>
+          <Text name="words" x="0" y="250" width="50"/>
+        </Interface>
+        """;
+
+    [Fact]
+    public void AnAppUsesEveryControl()
+    {
+        Assert.True(Open("""
+            local window = foundation.ui.open("main.uix")
+            window:setItems("list", { "One", { text = "Two", name = "two", detail = "2 KB", icon = "gone.png" } })
+            window:setChosen("list", "two")
+            print(window:chosen("list"))
+            window:setChosen("list", 1)
+            print(window:chosen("list"))
+            window:setChosen("list")
+            print(select("#", window:chosen("list")), window:items("list")[2].detail, #window:items("list"))
+            window:setValue("slider", 99)
+            window:setValue("progress", 0.25)
+            print(window:value("slider"), window:value("progress"))
+            print(window:size("region"))
+            window:draw("region", { { x = 1, y = 2, width = 3, height = 4, color = "accent" }, { x = 0, y = 0, text = "Hi", size = "title" }, { width = 9, height = 9, picture = "gone.png" } })
+            window:on("field", function(event) print(event.kind, event.text) end)
+            window:on("list", function(event) print(event.kind, event.index, event.item) end)
+            window:on("slider", function(event) print(event.kind, event.value) end)
+            window:focus("field")
+            """, Everything));
+
+        Press(DesktopKey.Character, 'a');
+        Press(DesktopKey.Enter);
+        Press(DesktopKey.Tab);
+        Press(DesktopKey.End);
+        Press(DesktopKey.Enter);
+        Press(DesktopKey.Tab);
+        Press(DesktopKey.Home);
+
+        Assert.Equal(["2\ttwo", "1\tnil", "0\t2 KB\t2", "10.0\t0.25", "100\t50"], output.All);
+        Assert.Equal(
+            [
+                "changed\ta", "submitted\ta", "chosen\t2\ttwo", "opened\t2\ttwo", "changed\t0.0", "settled\t0.0",
+            ],
+            Written().Split('\n'));
+        var view = windows.Front!.View;
+        Assert.Equal(3, ((RegionControl)view.ControlOf(view.Document.Find("region")!)!).Shapes.Count);
+    }
+
+    [Theory]
+    [InlineData("""setItems("list", 3)""", "needs a table of items")]
+    [InlineData("""setItems("list", { "One", 2 })""", "needs item 2 to be text, or a table with text in it")]
+    [InlineData("""setItems("list", { { name = "a" } })""", "needs item 1 to be text")]
+    [InlineData("""setItems("list", { { text = "A", name = "a" }, { text = "B", name = "a" } })""", "more than one item called \"a\"")]
+    [InlineData("""setItems("list", { { text = "A", icon = "../a.png" } })""", "needs icons in Contents/Resources")]
+    [InlineData("""setItems("field", {})""", "which isn't a list or a grid")]
+    [InlineData("""setChosen("list", 1)""", "found no item 1 in \"list\", which has 0")]
+    [InlineData("""setChosen("list", "a")""", "found no item called \"a\"")]
+    [InlineData("""setValue("slider", 0/0)""", "needs a number")]
+    [InlineData("""setValue("field", 1)""", "which has no value")]
+    [InlineData("""draw("region", { 1 })""", "needs shape 1 to be a table")]
+    [InlineData("""draw("region", { { width = -1 } })""", "a size of 0 or more")]
+    [InlineData("""draw("region", { { x = 1e9 } })""", "needs x to be a number of pixels")]
+    [InlineData("""draw("region", { { color = "loud" } })""", "doesn't know the colour \"loud\"")]
+    [InlineData("""draw("region", { { picture = "/a.png" } })""", "needs pictures in Contents/Resources")]
+    [InlineData("""focus("words")""", "can't give \"words\" the keyboard")]
+    [InlineData("""setDisabled("words", true)""", "can't turn off \"words\"")]
+    [InlineData("""on("progress", print)""", "never hears from \"progress\"")]
+    public void AMistakeWithAControlSaysWhatItIs(string call, string expected)
+    {
+        Assert.False(Open($"foundation.ui.open(\"main.uix\"):{call}", Everything));
+        Assert.Contains(output.All, line => line.Contains(expected, StringComparison.Ordinal));
     }
 }

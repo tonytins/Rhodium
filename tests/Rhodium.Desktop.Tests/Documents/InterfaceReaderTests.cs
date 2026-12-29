@@ -34,6 +34,23 @@ public sealed class InterfaceReaderTests
     }
 
     [Fact]
+    public void ReadsTheBarsAndPanesApartFromTheContent()
+    {
+        var document = Read("""
+            <Toolbar><HStack joined="true"><Button name="back" symbol="back"/><Button name="on" symbol="forward"/></HStack><TextField name="find"/></Toolbar>
+            <Sidebar width="120"><List name="places"><Item text="Home" pane="home"/></List></Sidebar>
+            <Pane name="home"><Box x="0" right="0" y="0"><Text text="Hi"/></Box></Pane>
+            """);
+
+        Assert.Equal(["home"], document.Roots.Select(root => root.Name));
+        Assert.Equal((false, true), Assert.IsType<ButtonElement>(document.Find("back")).Joins);
+        Assert.Same(document.Find("back"), Assert.IsType<StackElement>(document.Toolbar!.Children[0]).Children[0]);
+        Assert.True(Assert.IsType<TextFieldElement>(document.Find("find")).IsInToolbar);
+        Assert.Equal(120, document.Sidebar!.Width);
+        Assert.True(Assert.IsType<ListElement>(document.Find("places")).IsInSidebar);
+    }
+
+    [Fact]
     public void AStyleWithAReadyMadeNameKeepsWhatItDoesntSet()
     {
         var document = Read("""
@@ -111,7 +128,7 @@ public sealed class InterfaceReaderTests
     }
 
     [Theory]
-    [InlineData("""<Slider name="a"/>""", "<Slider> isn't something this can read.")]
+    [InlineData("""<Slyder name="a"/>""", "<Slyder> isn't something this can read.")]
     [InlineData("""<Button x="0" y="0" width="9"/>""", "A <Button> needs a name, which is how code hears it's pressed.")]
     [InlineData("""<Text y="0" width="9"/>""", "It needs two of x, right, and width.")]
     [InlineData("""<Text x="0" y="0" right="0" width="9"/>""", "It needs two of x, right, and width.")]
@@ -142,7 +159,7 @@ public sealed class InterfaceReaderTests
     [InlineData("""<VStack x="0" y="0" width="9"><Text x="1"/></VStack>""", "Its stack places it, so it can't have x.")]
     [InlineData("""<VStack x="0" y="0" width="9" height="9"/>""", "A stack is as tall as what it holds, so it can't have a height.")]
     [InlineData("""<VStack x="0" y="0" width="9" align="top"/>""", "Only an <HStack> can have align.")]
-    [InlineData("""<VStack x="0" y="0" width="9"><Window width="1" height="1"/></VStack>""", "A <Window> can't be in a stack.")]
+    [InlineData("""<VStack x="0" y="0" width="9"><Window width="1" height="1"/></VStack>""", "A <Window> can only be directly in <Interface>.")]
     [InlineData("""<Text x="0" y="0" width="9"><Text/></Text>""", "<Text> can't hold anything.")]
     [InlineData("""<Text x="0" y="0" width="9" style="loud"/>""", "There's no style called \"loud\".")]
     [InlineData("""<Text x="0" y="0" width="9" alignment="middle"/>""", "alignment=\"middle\" has to be left or center or right.")]
@@ -156,6 +173,38 @@ public sealed class InterfaceReaderTests
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="c"/><Button name="b" x="0" y="0" width="9" keys="C"/>""", "The key C already presses \"a\".")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" default="true"/><Button name="b" x="0" y="0" width="9" default="true"/>""", "\"a\" is already the default button.")]
     [InlineData("""<Text name="a" x="0" y="0" width="9"/><Text name="a" x="0" y="0" width="9"/>""", "There's more than one thing called \"a\".")]
+    [InlineData("""<Toolbar x="1"><Button name="a"/></Toolbar>""", "The window places it, so it can't have x.")]
+    [InlineData("""<Toolbar/>""", "A <Toolbar> needs something in it.")]
+    [InlineData("""<Toolbar><Button name="a"/></Toolbar><Toolbar><Button name="b"/></Toolbar>""", "There's more than one <Toolbar>.")]
+    [InlineData("""<Toolbar><TextField name="a"/><TextField name="b"/></Toolbar>""", "A <Toolbar> can have one <TextField>.")]
+    [InlineData("""<Toolbar><Slider name="a"/></Toolbar>""", "A <Slider> can't be in a <Toolbar>.")]
+    [InlineData("""<Toolbar><HStack><Button name="a"/></HStack></Toolbar>""", "An <HStack> in a <Toolbar> has to be joined.")]
+    [InlineData("""<Sidebar><Text/></Sidebar>""", "<Sidebar> needs a width.")]
+    [InlineData("""<Sidebar width="99" height="9"><Text/></Sidebar>""", "The window places it, so it can't have height.")]
+    [InlineData("""<HStack x="0" y="0" width="9" joined="true" spacing="1"/>""", "Joined buttons touch, so it can't have spacing.")]
+    [InlineData("""<HStack x="0" y="0" width="9" joined="true"><Text/></HStack>""", "Only a <Button> can be in a joined row.")]
+    [InlineData("""<Box x="0" y="0" width="9" joined="true"/>""", "Only an <HStack> can have joined.")]
+    [InlineData("""<Button name="a" x="0" y="0" width="9" symbol="star"/>""", "symbol=\"star\" has to be back or forward or up or icons or list.")]
+    [InlineData("""<TextField x="0" y="0" width="9"/>""", "A <TextField> needs a name, which is how code uses it.")]
+    [InlineData("""<TextField name="a" x="0" y="0" width="9" text="b&#10;c"/>""", "A <TextField> has one line.")]
+    [InlineData("""<TextArea name="a" x="0" y="0" width="9" maximumLength="0"/>""", "maximumLength=\"0\" has to be from 1 to 1048576.")]
+    [InlineData("""<TextField name="a" x="0" y="0" width="9"/><Menu title="A"><MenuItem name="b" title="B" shortcut="Ctrl+Z"/></Menu>""", "Ctrl+Z is the Edit menu's, in a window with a text field or area.")]
+    [InlineData("""<Item text="a"/>""", "An <Item> can only be in a <List> or a <Grid>.")]
+    [InlineData("""<List name="a" x="0" y="0" width="9"><Text/></List>""", "A list or a grid holds <Item>s, not a <Text>.")]
+    [InlineData("""<List name="a" x="0" y="0" width="9"><Item/></List>""", "An <Item> needs text.")]
+    [InlineData("""<Grid name="a" x="0" y="0" width="9"><Item name="b" text="B"/><Item name="b" text="C"/></Grid>""", "There's already an item called \"b\" here.")]
+    [InlineData("""<List name="a" x="0" y="0" width="9"><Item text="B" pane="b"/><Item text="C"/></List>""", "Either every <Item> in it shows a pane, or none does.")]
+    [InlineData("""<List name="a" x="0" y="0" width="9"><Item text="B" pane="b"/></List>""", "There's no pane called \"b\".")]
+    [InlineData("""<Pane name="b"/>""", "No <Item> shows the pane \"b\".")]
+    [InlineData("""<Pane/>""", "A <Pane> needs a name, which is how an <Item> shows it.")]
+    [InlineData("""<Pane name="b"><List name="a" x="0" y="0" width="9"><Item text="B" pane="b"/></List></Pane>""", "It's in a pane, so choosing another could hide it for good.")]
+    [InlineData("""<List name="a" x="0" y="0" width="9"><Item text="B" pane="b"/></List><List name="c" x="0" y="0" width="9"><Item text="B" pane="b"/></List>""", "The <Item>s on line 3 already choose the pane.")]
+    [InlineData("""<Slider name="a" x="0" y="0" width="9" min="2" max="2"/>""", "Its min has to be below its max.")]
+    [InlineData("""<ProgressBar x="0" y="0" width="9" value="2"/>""", "Its value has to be from its min to its max.")]
+    [InlineData("""<Slider name="a" x="0" y="0" width="9" step="2"/>""", "Its step has to be above 0, and no bigger than from its min to its max.")]
+    [InlineData("""<Slider name="a" x="0" y="0" width="9" value="NaN"/>""", "value=\"NaN\" isn't a number, such as 0.5.")]
+    [InlineData("""<Slider name="a" x="0" y="0" width="9" max="99999999999"/>""", "max=\"99999999999\" is too big.")]
+    [InlineData("""<Region name="a" x="0" y="0" width="9"/>""", "A <Region> needs a height, since what's drawn in it doesn't give it one.")]
     public void RefusesWhatItCantReadAndSaysWhere(string contents, string reason)
     {
         var exception = Assert.Throws<InterfaceException>(() => Read(contents));

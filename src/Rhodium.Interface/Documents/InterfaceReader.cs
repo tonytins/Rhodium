@@ -16,6 +16,12 @@ public static class InterfaceReader
     /// <summary>The largest number a document may give, far past any screen, so that sums of them can't overflow.</summary>
     public const int LargestNumber = 16384;
 
+    /// <summary>The largest value a slider or a progress bar can have, either side of zero.</summary>
+    public const double LargestFraction = 1_000_000_000;
+
+    /// <summary>The most characters a field or an area can be told to take.</summary>
+    public const int LongestText = 1_048_576;
+
     /// <summary>The most a menu can hold, so that all of it fits on a screen.</summary>
     public const int MostMenuEntries = 30;
 
@@ -28,6 +34,17 @@ public static class InterfaceReader
         new('q', Control: true, Shift: false, Alt: false),
         new('q', Control: true, Shift: true, Alt: false),
         new('w', Control: true, Shift: false, Alt: false),
+    ];
+
+    // Text that can be typed or copied brings the Edit menu's own.
+    private static readonly Shortcut[] EditingShortcuts =
+    [
+        new('z', Control: true, Shift: false, Alt: false),
+        new('z', Control: true, Shift: true, Alt: false),
+        new('x', Control: true, Shift: false, Alt: false),
+        new('c', Control: true, Shift: false, Alt: false),
+        new('v', Control: true, Shift: false, Alt: false),
+        new('a', Control: true, Shift: false, Alt: false),
     ];
 
     /// <summary>Reads the document in a file.</summary>
@@ -61,6 +78,15 @@ public static class InterfaceReader
         return new Reading(xml, findString).Read();
     }
 
+    // What an element is directly in.
+    private enum Holder
+    {
+        Window,
+        Stack,
+        JoinedRow,
+        Toolbar,
+    }
+
     /// <summary>One document being read.</summary>
     private sealed class Reading(FlatXmlDocument xml, Func<int, string, string?>? findString)
     {
@@ -68,13 +94,16 @@ public static class InterfaceReader
             InterfaceStyle.ReadyMade.ToDictionary(style => style.Name, StringComparer.Ordinal);
         private readonly Dictionary<string, string> strings = new(StringComparer.Ordinal);
         private readonly List<string> missingStrings = [];
-        private readonly HashSet<Shortcut> shortcuts = [];
+        private readonly Dictionary<Shortcut, int> shortcuts = [];
         private readonly HashSet<MenuRole> roles = [];
         private readonly List<InterfaceElement?> elements = [];
         private readonly HashSet<string> names = new(StringComparer.Ordinal);
         private readonly Dictionary<ButtonKey, string> keys = [];
         private readonly List<SkippedAttribute> skipped = [];
         private ButtonElement? defaultButton;
+        private bool isInSidebar;
+        private bool isInPane;
+        private ItemsElement? chooser;
 
         public InterfaceDocument Read()
         {
@@ -93,6 +122,7 @@ public static class InterfaceReader
 
             DocumentWindow? window = null;
             List<InterfaceElement> roots = [];
+            HashSet<StackKind> bars = [];
             List<InterfaceMenu> menus = [];
             foreach (var child in children)
             {
@@ -111,11 +141,23 @@ public static class InterfaceReader
                     case "Window":
                         window = ReadWindow(child);
                         break;
+                    case "Toolbar" or "Sidebar":
+                        var bar = ReadBar(child);
+                        if (!bars.Add(bar.Kind))
+                            throw new InterfaceException($"There's more than one <{element.Name}>.", element.Line);
+                        roots.Add(bar);
+                        break;
+                    case "Pane":
+                        roots.Add(ReadPane(child));
+                        break;
                     default:
-                        roots.Add(ReadElement(child, isInStack: false));
+                        roots.Add(ReadElement(child, Holder.Window));
                         break;
                 }
             }
+
+            CheckPanes(roots);
+            CheckEditingShortcuts();
 
             if (window is null)
                 throw new InterfaceException("There's no <Window>.", xml.Root.Line);
@@ -150,7 +192,7 @@ public static class InterfaceReader
             DocumentWindow window = new(
                 width,
                 height,
-                attributes.Choice("resizable", false, ("true", true), ("false", false)),
+                attributes.Flag("resizable"),
                 attributes.Number("minWidth", 1) ?? width,
                 attributes.Number("minHeight", 1) ?? height);
             if (window.MinWidth > width || window.MinHeight > height)
@@ -176,13 +218,13 @@ public static class InterfaceReader
         }
 
         /// <summary>Words written in the document, or taken from a table, or <see langword="null"/> with neither.</summary>
-        private string? Words(AttributeReader attributes, string literal)
+        private string? Words(AttributeReader attributes, string literal, string table = "string")
         {
             var text = attributes.Text(literal);
-            if (attributes.Text("string") is not { } name)
+            if (attributes.Text(table) is not { } name)
                 return text;
             if (text is not null)
-                throw attributes.Problem($"It can have {literal} or string, not both.");
+                throw attributes.Problem($"It can have {literal} or {table}, not both.");
             return strings.TryGetValue(name, out var found) ? found : throw attributes.Problem($"There's no string called \"{name}\".");
         }
 
@@ -238,7 +280,7 @@ public static class InterfaceReader
                     var shortcut = attributes.Shortcut("shortcut");
                     if (shortcut is { } own && SystemShortcuts.Contains(own))
                         throw attributes.Problem($"{own} is the system's.");
-                    if (shortcut is { } keys && !shortcuts.Add(keys))
+                    if (shortcut is { } keys && !shortcuts.TryAdd(keys, attributes.Line))
                         throw attributes.Problem($"{keys} already chooses something else.");
                     attributes.Finish();
                     return new MenuItem(name, title, shortcut, attributes.Line);
@@ -275,7 +317,85 @@ public static class InterfaceReader
             attributes.Finish();
         }
 
-        private InterfaceElement ReadElement(int index, bool isInStack)
+        // What's in the title bar, or down the side. The window places it, so it has no place of its own.
+        private StackElement ReadBar(int index)
+        {
+            var place = elements.Count;
+            elements.Add(null);
+            AttributeReader attributes = new(xml.Children[index], skipped);
+            var isSidebar = xml.Children[index].Name == "Sidebar";
+            RefusePlace(attributes, "The window places it", isSidebar ? ["height"] : ["width", "height"]);
+            isInSidebar = isSidebar;
+            StackElement bar = new()
+            {
+                Line = attributes.Line,
+                Index = place,
+                Kind = isSidebar ? StackKind.Sidebar : StackKind.Toolbar,
+                Name = UniqueName(attributes),
+                Width = isSidebar ? attributes.RequiredNumber("width", (StackElement.SidebarPadding * 2) + 1) : null,
+                Spacing = attributes.Number("spacing", 0) ?? StackElement.DefaultSpacing,
+                Alignment = isSidebar ? RowAlignment.Top : RowAlignment.Center,
+                Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, isSidebar ? Holder.Stack : Holder.Toolbar))],
+            };
+            isInSidebar = false;
+            if (bar.Children.Count == 0)
+                throw attributes.Problem($"A <{xml.Children[index].Name}> needs something in it.");
+            if (!isSidebar && bar.Children.OfType<TextFieldElement>().Count() > 1)
+                throw attributes.Problem("A <Toolbar> can have one <TextField>.");
+            attributes.Finish();
+            elements[place] = bar;
+            return bar;
+        }
+
+        private PaneElement ReadPane(int index)
+        {
+            var place = elements.Count;
+            elements.Add(null);
+            AttributeReader attributes = new(xml.Children[index], skipped);
+            isInPane = true;
+            PaneElement pane = new()
+            {
+                Line = attributes.Line,
+                Index = place,
+                Name = UniqueName(attributes) ?? throw attributes.Problem("A <Pane> needs a name, which is how an <Item> shows it."),
+                Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, Holder.Window))],
+            };
+            isInPane = false;
+            attributes.Finish();
+            elements[place] = pane;
+            return pane;
+        }
+
+        // A pane that nothing shows could never be seen, and an item for one that isn't there would show an empty window.
+        private void CheckPanes(List<InterfaceElement> roots)
+        {
+            var panes = roots.OfType<PaneElement>().ToList();
+            var items = chooser?.Items ?? [];
+            foreach (var pane in panes)
+            {
+                if (!items.Any(item => item.Pane == pane.Name))
+                    throw new InterfaceException($"No <Item> shows the pane \"{pane.Name}\".", pane.Line);
+            }
+
+            foreach (var item in items)
+            {
+                if (!panes.Exists(pane => pane.Name == item.Pane))
+                    throw new InterfaceException($"There's no pane called \"{item.Pane}\".", chooser!.Line);
+            }
+        }
+
+        private void CheckEditingShortcuts()
+        {
+            if (!elements.Exists(element => element is TextEntryElement))
+                return;
+            foreach (var (shortcut, line) in shortcuts)
+            {
+                if (EditingShortcuts.Contains(shortcut))
+                    throw new InterfaceException($"{shortcut} is the Edit menu's, in a window with a text field or area.", line);
+            }
+        }
+
+        private InterfaceElement ReadElement(int index, Holder holder)
         {
             // Its place is kept before what it holds is read, so elements stay in the order they're written.
             var place = elements.Count;
@@ -283,16 +403,32 @@ public static class InterfaceReader
 
             var source = xml.Children[index];
             AttributeReader attributes = new(source, skipped);
+            if (holder == Holder.JoinedRow && source.Name != "Button")
+                throw attributes.Problem("Only a <Button> can be in a joined row.");
+            if (holder == Holder.Toolbar && source.Name is not ("Button" or "TextField" or "Text" or "HStack"))
+                throw attributes.Problem($"A <{source.Name}> can't be in a <Toolbar>.");
+
             InterfaceElement element = source.Name switch
             {
                 "Text" or "FormattedText" => ReadText(index, place, attributes),
                 "Button" => ReadButton(index, place, attributes),
-                "VStack" or "HStack" => ReadStack(index, place, attributes),
-                "Window" or "Style" or "String" or "Menu" => throw attributes.Problem($"A <{source.Name}> can't be in a stack."),
+                "TextField" => ReadTextField(index, place, attributes, holder == Holder.Toolbar),
+                "TextArea" => ReadTextArea(index, place, attributes),
+                "List" or "Grid" => ReadItems(index, place, attributes),
+                "Slider" or "ProgressBar" => ReadRange(index, place, attributes),
+                "Region" => ReadRegion(index, place, attributes),
+                "VStack" or "HStack" or "Box" => ReadStack(index, place, attributes, holder),
+                "Window" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
+                    throw attributes.Problem($"A <{source.Name}> can only be directly in <Interface>."),
+                "Item" => throw attributes.Problem("An <Item> can only be in a <List> or a <Grid>."),
                 _ => throw attributes.Problem($"<{source.Name}> isn't something this can read."),
             };
 
-            element = Place(element with { Name = UniqueName(attributes) }, attributes, isInStack);
+            element = Place(element with { Name = UniqueName(attributes) }, attributes, holder);
+            if (element is TextEntryElement or ItemsElement or SliderElement or RegionElement && element.Name is null)
+                throw attributes.Problem($"A <{source.Name}> needs a name, which is how code uses it.");
+            if (element is RegionElement { Height: null } and not { Y: not null, Bottom: not null })
+                throw attributes.Problem("A <Region> needs a height, since what's drawn in it doesn't give it one.");
             if (element is ButtonElement button)
                 CheckButton(button, attributes);
             attributes.Finish();
@@ -300,20 +436,24 @@ public static class InterfaceReader
             return element;
         }
 
-        private static InterfaceElement Place(InterfaceElement element, AttributeReader attributes, bool isInStack)
+        private static void RefusePlace(AttributeReader attributes, string who, params ReadOnlySpan<string> others)
+        {
+            foreach (var name in (string[])["x", "y", "right", "bottom", .. others])
+            {
+                if (attributes.Text(name) is not null)
+                    throw attributes.Problem($"{who}, so it can't have {name}.");
+            }
+        }
+
+        private static InterfaceElement Place(InterfaceElement element, AttributeReader attributes, Holder holder)
         {
             element = element with { Width = attributes.Number("width", 0), Height = attributes.Number("height", 0) };
             if (element is StackElement && element.Height is not null)
                 throw attributes.Problem("A stack is as tall as what it holds, so it can't have a height.");
 
-            if (isInStack)
+            if (holder != Holder.Window)
             {
-                foreach (var name in (ReadOnlySpan<string>)["x", "y", "right", "bottom"])
-                {
-                    if (attributes.Text(name) is not null)
-                        throw attributes.Problem($"Its stack places it, so it can't have {name}.");
-                }
-
+                RefusePlace(attributes, "Its stack places it");
                 return element;
             }
 
@@ -364,9 +504,122 @@ public static class InterfaceReader
                 Style = Style(attributes),
                 Tone = attributes.Choice("tone", ButtonTone.Standard,
                     ("standard", ButtonTone.Standard), ("alternate", ButtonTone.Alternate)),
-                IsDefault = attributes.Choice("default", false, ("true", true), ("false", false)),
+                IsDefault = attributes.Flag("default"),
                 Keys = attributes.Keys("keys"),
+                Symbol = attributes.Choice<Symbol?>("symbol", null,
+                    ("back", Symbol.Back), ("forward", Symbol.Forward), ("up", Symbol.Up), ("icons", Symbol.Icons), ("list", Symbol.List)),
             };
+        }
+
+        private TextFieldElement ReadTextField(int index, int place, AttributeReader attributes, bool isInToolbar)
+        {
+            RefuseContents(index);
+            TextFieldElement field = new()
+            {
+                Line = attributes.Line,
+                Index = place,
+                Text = Words(attributes, "text") ?? "",
+                Style = Style(attributes),
+                Placeholder = Words(attributes, "placeholder", "placeholderString") ?? "",
+                MaximumLength = MaximumLength(attributes, TextFieldElement.DefaultMaximumLength),
+                IsReadOnly = attributes.Flag("readOnly"),
+                IsSecure = attributes.Flag("secure"),
+                IsInToolbar = isInToolbar,
+            };
+            return field.Text.Contains('\n') ? throw attributes.Problem("A <TextField> has one line.") : field;
+        }
+
+        private TextAreaElement ReadTextArea(int index, int place, AttributeReader attributes)
+        {
+            RefuseContents(index);
+            return new TextAreaElement
+            {
+                Line = attributes.Line,
+                Index = place,
+                Text = Words(attributes, "text") ?? "",
+                Style = Style(attributes),
+                Placeholder = Words(attributes, "placeholder", "placeholderString") ?? "",
+                MaximumLength = MaximumLength(attributes, TextAreaElement.DefaultMaximumLength),
+                IsReadOnly = attributes.Flag("readOnly"),
+                Follows = attributes.Flag("follows"),
+                HasFrame = attributes.Flag("frame", otherwise: true),
+            };
+        }
+
+        private static int MaximumLength(AttributeReader attributes, int otherwise)
+        {
+            if (attributes.Text("maximumLength") is not { } text)
+                return otherwise;
+            return int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var length) && length is > 0 and <= LongestText
+                ? length
+                : throw attributes.Problem($"maximumLength=\"{text}\" has to be from 1 to {LongestText}.");
+        }
+
+        private ItemsElement ReadItems(int index, int place, AttributeReader attributes)
+        {
+            HashSet<string> known = new(StringComparer.Ordinal);
+            List<InterfaceItem> items = [];
+            foreach (var child in xml.ChildrenOf(index))
+                items.Add(ReadItem(child, known));
+
+            var hasFrame = !isInSidebar && attributes.Flag("frame", otherwise: true);
+            ItemsElement element = xml.Children[index].Name == "List"
+                ? new ListElement { Line = attributes.Line, Index = place, Items = items, HasFrame = hasFrame, IsInSidebar = isInSidebar }
+                : new GridElement { Line = attributes.Line, Index = place, Items = items, HasFrame = hasFrame };
+
+            var shown = items.Count(item => item.Pane is not null);
+            if (shown == 0)
+                return element;
+            if (shown < items.Count)
+                throw attributes.Problem("Either every <Item> in it shows a pane, or none does.");
+            if (isInPane)
+                throw attributes.Problem("It's in a pane, so choosing another could hide it for good.");
+            if (chooser is not null)
+                throw attributes.Problem($"The <Item>s on line {chooser.Line} already choose the pane.");
+            return chooser = element;
+        }
+
+        private InterfaceItem ReadItem(int index, HashSet<string> known)
+        {
+            var source = xml.Children[index];
+            AttributeReader attributes = new(source, skipped);
+            if (source.Name != "Item")
+                throw attributes.Problem($"A list or a grid holds <Item>s, not a <{source.Name}>.");
+            RefuseContents(index);
+            var name = attributes.Name();
+            if (name is not null && !known.Add(name))
+                throw attributes.Problem($"There's already an item called \"{name}\" here.");
+            var text = Words(attributes, "text");
+            if (string.IsNullOrWhiteSpace(text))
+                throw attributes.Problem("An <Item> needs text.");
+            InterfaceItem item = new(name, text, attributes.Text("detail") ?? "", attributes.Text("icon"), attributes.Text("pane"));
+            attributes.Finish();
+            return item;
+        }
+
+        private RangeElement ReadRange(int index, int place, AttributeReader attributes)
+        {
+            RefuseContents(index);
+            var minimum = attributes.Fraction("min") ?? 0;
+            var maximum = attributes.Fraction("max") ?? 1;
+            if (minimum >= maximum)
+                throw attributes.Problem("Its min has to be below its max.");
+            var value = attributes.Fraction("value") ?? minimum;
+            if (value < minimum || value > maximum)
+                throw attributes.Problem("Its value has to be from its min to its max.");
+            if (xml.Children[index].Name == "ProgressBar")
+                return new ProgressBarElement { Line = attributes.Line, Index = place, Minimum = minimum, Maximum = maximum, Value = value };
+
+            var step = attributes.Fraction("step");
+            if (step is { } given && (given <= 0 || given > maximum - minimum))
+                throw attributes.Problem("Its step has to be above 0, and no bigger than from its min to its max.");
+            return new SliderElement { Line = attributes.Line, Index = place, Minimum = minimum, Maximum = maximum, Value = value, Step = step };
+        }
+
+        private RegionElement ReadRegion(int index, int place, AttributeReader attributes)
+        {
+            RefuseContents(index);
+            return new RegionElement { Line = attributes.Line, Index = place, HasFrame = attributes.Flag("frame", otherwise: true) };
         }
 
         private void CheckButton(ButtonElement button, AttributeReader attributes)
@@ -386,21 +639,47 @@ public static class InterfaceReader
             }
         }
 
-        private StackElement ReadStack(int index, int place, AttributeReader attributes)
+        private StackElement ReadStack(int index, int place, AttributeReader attributes, Holder holder)
         {
-            var isRow = xml.Children[index].Name == "HStack";
-            if (!isRow && attributes.Text("align") is not null)
-                throw attributes.Problem("Only an <HStack> can have align.");
+            var kind = xml.Children[index].Name switch
+            {
+                "HStack" => StackKind.Row,
+                "Box" => StackKind.Box,
+                _ => StackKind.Column,
+            };
+            foreach (var name in (ReadOnlySpan<string>)["align", "joined"])
+            {
+                if (kind != StackKind.Row && attributes.Text(name) is not null)
+                    throw attributes.Problem($"Only an <HStack> can have {name}.");
+            }
+
+            var isJoined = attributes.Flag("joined");
+            if (isJoined && attributes.Text("spacing") is not null)
+                throw attributes.Problem("Joined buttons touch, so it can't have spacing.");
+            if (holder == Holder.Toolbar && !isJoined)
+                throw attributes.Problem("An <HStack> in a <Toolbar> has to be joined.");
+
+            List<InterfaceElement> children =
+                [.. xml.ChildrenOf(index).Select(child => ReadElement(child, isJoined ? Holder.JoinedRow : Holder.Stack))];
+            for (var child = 0; isJoined && child < children.Count; child++)
+            {
+                var button = (ButtonElement)children[child] with { Joins = (child > 0, child < children.Count - 1) };
+                elements[button.Index] = children[child] = button;
+                if (button.IsDefault)
+                    defaultButton = button;
+            }
 
             return new StackElement
             {
                 Line = attributes.Line,
                 Index = place,
-                IsRow = isRow,
-                Spacing = attributes.Number("spacing", 0) ?? StackElement.DefaultSpacing,
+                Kind = kind,
+
+                // They share the edge between them.
+                Spacing = isJoined ? -1 : attributes.Number("spacing", 0) ?? StackElement.DefaultSpacing,
                 Alignment = attributes.Choice("align", RowAlignment.Top,
                     ("top", RowAlignment.Top), ("center", RowAlignment.Center), ("bottom", RowAlignment.Bottom)),
-                Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, isInStack: true))],
+                Children = children,
             };
         }
 

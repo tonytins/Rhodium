@@ -27,5 +27,21 @@ internal sealed class RecordingPainter : IPainter
 
     public void DrawText(string text, int x, int y, int size, bool isBold, Color color) => Texts.Add((text, x, y, color, Clip));
 
+    public List<TextMask> Masks { get; } = [];
+
+    public List<(Picture Picture, Rect Area)> Pictures { get; } = [];
+
+    public void DrawMask(TextMask mask, int x, int y, Color color) => Masks.Add(mask);
+
+    public void DrawPicture(Picture picture, Rect area) => Pictures.Add((picture, area));
+
+    public void KeepCorners(Rect area, Corners corners)
+    {
+    }
+
+    public void RoundCorners()
+    {
+    }
+
     public void DrawShadow(Rect window, Shadow shadow) => Shadows.Add(window);
 }

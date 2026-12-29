@@ -13,14 +13,26 @@ internal static class ViewPainter
     /// <param name="isFront">Whether it's in the window in front, which is the only one with a button that answers.</param>
     public static void Draw(IPainter painter, DesktopLook look, InterfaceView view, Rect area, bool isFront)
     {
+        var clip = painter.Clip;
+        ControlPainter controls = new(painter, look, view, (area.X, area.Y), isFront);
         foreach (var element in view.Document.Elements)
         {
+            if (!view.IsShown(element))
+                continue;
+
+            painter.Clip = clip.Intersect(view.PartOf(element).Offset(area.X, area.Y));
             var place = view.AreaOf(element).Offset(area.X, area.Y);
             if (element is TextElement text)
                 DrawText(painter, look, text, view.TextOf(text), place);
             else if (element is ButtonElement button)
                 DrawButton(painter, look, view, button, place, isFront);
+            else if (element is StackElement { Kind: StackKind.Box })
+                DrawBox(painter, look, place);
+            else if (view.ControlOf(element) is { } control)
+                controls.Draw(control);
         }
+
+        painter.Clip = clip;
     }
 
     private static void DrawText(IPainter painter, DesktopLook look, TextElement element, string text, Rect area)
@@ -53,6 +65,12 @@ internal static class ViewPainter
         }
     }
 
+    private static void DrawBox(IPainter painter, DesktopLook look, Rect area)
+    {
+        painter.Fill(area, look.ControlCorners, new Paint(look.BoxEdge));
+        painter.Fill(area.Inset(1), look.ControlCorners.Inset(1), new Paint(look.Box));
+    }
+
     // What holds a value looks sunk in, with a shade along its top.
     private static void DrawInset(IPainter painter, DesktopLook look, InterfaceStyle? style, Rect area)
     {
@@ -67,7 +85,7 @@ internal static class ViewPainter
     {
         var corners = look.ControlCorners;
         var isDisabled = view.IsDisabled(button);
-        if (isFront && view.Focused == button)
+        if (isFront && view.IsFocusSeen(view.ControlOf(button)!))
         {
             // A gap between the two, so the ring shows around a button that's the accent already.
             painter.Fill(area.Inset(-3), Corners.All(corners.Top + 3), new Paint(look.Accent.Middle));
@@ -82,12 +100,43 @@ internal static class ViewPainter
         painter.Fill(area, corners, new Paint(face.Edge));
         painter.Fill(area.Inset(1), corners.Inset(1), view.IsDown(button) ? Pushed(face.Paint) : face.Paint);
 
+        SquareJoins(painter, button, area, face, view.IsDown(button));
+
+        if (button.Symbol is { } symbol)
+        {
+            const int Across = Symbols.Size;
+            painter.DrawMask(
+                Symbols.Get(symbol), area.X + ((area.Width - Across) / 2), area.Y + ((area.Height - Across) / 2), face.Text);
+            return;
+        }
+
         var size = DesktopLook.Size(button.Style?.FontSize);
         var room = area.Width - 8;
         var label = TextLines.Break(view.TextOf(button), room, size, TextOverflow.Shorten, painter.Typeface)[0];
         var x = area.X + ((area.Width - painter.Typeface.Measure(label, size) - 1) / 2);
         var y = area.Y + ((area.Height - painter.Typeface.LineHeight(size)) / 2);
         painter.DrawText(label, x, y, size, isBold: true, face.Text);
+    }
+
+    // Where it joins another, its corners are filled in, so the two share a straight edge.
+    private static void SquareJoins(IPainter painter, ButtonElement button, Rect area, Face face, bool isDown)
+    {
+        const int Corner = 5;
+        var clip = painter.Clip;
+        foreach (var end in (ReadOnlySpan<Rect>)
+            [
+                button.Joins.Left ? area with { Width = Corner } : default,
+                button.Joins.Right ? area with { X = area.Right - Corner, Width = Corner } : default,
+            ])
+        {
+            painter.Clip = clip.Intersect(end);
+            if (end.IsEmpty)
+                continue;
+            painter.Fill(area, Corners.Square, new Paint(face.Edge));
+            painter.Fill(area.Inset(1), Corners.Square, isDown ? Pushed(face.Paint) : face.Paint);
+        }
+
+        painter.Clip = clip;
     }
 
     private static Face FaceOf(DesktopLook look, InterfaceView view, ButtonElement button, bool isFront)

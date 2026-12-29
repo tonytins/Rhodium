@@ -37,6 +37,8 @@ interfaces the kernel fills in:
 | `INetworkTools` | Looking up names and pinging | `NetworkTools` |
 | `ITypeface` | How wide text is, and its letters as a mask | `CosmosTypeface` |
 
+The kernel also gives `AppWindows` a way to read a PNG, `PngLoader`.
+
 The kernel is compiled ahead of time, and not all of .NET links. `System.Xml` doesn't, for one, so `FlatXml` reads the part
 of XML the formats use. The projects under it build with .NET's ahead-of-time analyzers, which catch most
 problems, but only a kernel build catches them all.
@@ -128,7 +130,11 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | --- | --- |
 | `InterfaceReader`, in `Rhodium.Interface` | What a `.uix` document says, or what's wrong with it. [The spec](interface/README.md) has the format |
 | `InterfaceLayout` | Where each element goes |
-| `InterfaceView` | What's checked, turned off, held down, or has the keyboard, and which button was pressed |
+| `InterfaceView` | Which control the mouse and the keyboard are on, and what's reported to the app |
+| `Control`, one for each in a view | What a control holds, and what a key or the mouse does to it |
+| `ScrollBar`, `TextFlow` | How far something is scrolled, and where text wraps |
+| `EditedText`, `TextHistory` | What's typed, where the caret is, what's selected, and what can be undone |
+| `Clipboard` | What was copied last. There's one, and it lasts until a restart |
 | `KeyboardOwner` | Who gets a key |
 | `MenuBar` | Which menus are open, which line is lit, and which was chosen |
 | `StandardMenus` | What's in the menu bar for the window in front |
@@ -141,7 +147,8 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
 **A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open;
-the desktop's own keys; a menu's shortcut; then the window in front.
+the desktop's own keys; a menu's shortcut; then the window in front. In the window, the control with the keyboard comes first, then
+the buttons.
 
 | Key | Does |
 | --- | --- |
@@ -154,6 +161,11 @@ the desktop's own keys; a menu's shortcut; then the window in front.
   With nothing new, the processor sleeps until the next interrupt.
 - **Drawing is into memory,** a pixel at a time, then copied to the screen. The pointer goes on last, over a saved patch, so
   moving it draws nothing else.
+- **What happens in a window is an event,** a `ViewEvent` of plain values. The view keeps them until the session has finished with
+  the input, then the window's owner hears each one. What code changes isn't an event.
+- **A picture is read when a window first needs it,** never while drawing. Its size is checked before it's decoded, and one that
+  can't be read is reported on the serial port and left out.
+- **The wheel** scrolls whatever is under the pointer, in any window, and leaves the order of the windows alone.
 - **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.
@@ -164,7 +176,8 @@ the desktop's own keys; a menu's shortcut; then the window in front.
 - **An app that quits** goes between frames too, once none of its code is running.
 - Leaving writes how long frames took to the serial port.
 
-There's no dock or wallpaper yet, and windows can't be minimized.
+There's no dock or wallpaper yet, and windows can't be minimized. On ARM64, Cosmos doesn't recognize Home, End, Page Up, Page Down,
+or Delete, so they do nothing.
 
 ## airo
 

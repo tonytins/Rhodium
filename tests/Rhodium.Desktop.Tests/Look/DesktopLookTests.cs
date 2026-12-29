@@ -65,4 +65,23 @@ public sealed class DesktopLookTests
         Assert.Equal((Color.Black, Color.Black), (light.Background(style), dark.Background(style)));
         Assert.Null(light.Border(style));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ListsBoxesAndBarsCanBeMadeOut(bool isDark)
+    {
+        DesktopLook look = new(new Appearance { IsDark = isDark });
+        foreach (var behind in (Color[])[look.Pane, look.AlternateRow, look.Sidebar, look.Box])
+        {
+            Assert.True(Contrast.Between(look.Role(ColorRole.Text), behind) >= Contrast.ForText, $"Text on {behind}");
+            Assert.True(Contrast.Between(look.Role(ColorRole.SecondaryText), behind) >= Contrast.ForText, $"SecondaryText on {behind}");
+        }
+
+        // A field's hint is the quiet text, on the field.
+        Assert.True(Contrast.Between(look.Role(ColorRole.DisabledText), look.Role(ColorRole.InputBackground)) >= Contrast.ForText, "A hint in a field");
+        AssertReads(look.SelectionBehind, Contrast.ForText);
+        var thumb = Math.Max(Contrast.Between(look.Thumb.Edge, look.Track), Contrast.Between(look.Thumb.Right, look.Track));
+        Assert.True(thumb >= Contrast.ForShapes, $"The thumb is {thumb:0.00} to 1 on its track.");
+    }
 }

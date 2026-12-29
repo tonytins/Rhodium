@@ -6,31 +6,6 @@ namespace Rhodium.Interface.Documents;
 /// <summary>Reads one element's attributes, and remembers which were asked for, so the rest can be reported.</summary>
 internal sealed class AttributeReader(FlatXmlElement element, List<SkippedAttribute> skipped)
 {
-    private static readonly Dictionary<string, ColorRole> ColorRoles = new(StringComparer.Ordinal)
-    {
-        ["text"] = ColorRole.Text,
-        ["secondaryText"] = ColorRole.SecondaryText,
-        ["disabledText"] = ColorRole.DisabledText,
-        ["highlightedText"] = ColorRole.HighlightedText,
-        ["accent"] = ColorRole.Accent,
-        ["panel"] = ColorRole.Panel,
-        ["inputBackground"] = ColorRole.InputBackground,
-        ["border"] = ColorRole.Border,
-        ["selection"] = ColorRole.Selection,
-        ["good"] = ColorRole.Good,
-        ["warning"] = ColorRole.Warning,
-    };
-
-    private static readonly Dictionary<string, SizeRole> SizeRoles = new(StringComparer.Ordinal)
-    {
-        ["caption"] = SizeRole.Caption,
-        ["body"] = SizeRole.Body,
-        ["title"] = SizeRole.Title,
-        ["largeTitle"] = SizeRole.LargeTitle,
-    };
-
-    private const int LargestText = 200;
-
     private readonly HashSet<string> known = new(StringComparer.Ordinal);
 
     public int Line => element.Line;
@@ -74,6 +49,20 @@ internal sealed class AttributeReader(FlatXmlElement element, List<SkippedAttrib
     public int RequiredNumber(string name, int minimum) =>
         Number(name, minimum) ?? throw Problem($"<{element.Name}> needs a {name}.");
 
+    /// <summary>A number that can have a fraction, such as a slider's value.</summary>
+    public double? Fraction(string name)
+    {
+        if (Text(name) is not { } text)
+            return null;
+        if (!double.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var number) || double.IsNaN(number))
+            throw Problem($"{name}=\"{text}\" isn't a number, such as 0.5.");
+        if (Math.Abs(number) > InterfaceReader.LargestFraction)
+            throw Problem($"{name}=\"{text}\" is too big.");
+        return number;
+    }
+
+    public bool Flag(string name, bool otherwise = false) => Choice(name, otherwise, ("true", true), ("false", false));
+
     public T Choice<T>(string name, T otherwise, params ReadOnlySpan<(string Word, T Value)> choices)
     {
         if (Text(name) is not { } text)
@@ -94,22 +83,15 @@ internal sealed class AttributeReader(FlatXmlElement element, List<SkippedAttrib
     {
         if (Text(name) is not { } text)
             return null;
-        if (ColorRoles.TryGetValue(text, out var role))
-            return role;
-        if (Interface.Color.TryParse(text, out var color))
-            return color;
-        throw Problem($"{name}=\"{text}\" isn't a colour, such as secondaryText or #203020.");
+        return ColorValue.Parse(text) ?? throw Problem($"{name}=\"{text}\" isn't a colour, such as secondaryText or #203020.");
     }
 
     public SizeValue? Size(string name)
     {
         if (Text(name) is not { } text)
             return null;
-        if (SizeRoles.TryGetValue(text, out var role))
-            return role;
-        if (int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) && pixels is > 0 and <= LargestText)
-            return pixels;
-        throw Problem($"{name}=\"{text}\" isn't a size, such as title or a number from 1 to {LargestText}.");
+        return SizeValue.Parse(text)
+            ?? throw Problem($"{name}=\"{text}\" isn't a size, such as title or a number from 1 to {SizeValue.Largest}.");
     }
 
     /// <summary>Keys joined with <c>+</c>, such as <c>Ctrl+Shift+S</c>: Ctrl or Alt, Shift if it's wanted, then a letter or digit.</summary>

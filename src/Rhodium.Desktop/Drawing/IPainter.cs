@@ -17,6 +17,21 @@ public interface IPainter
     /// <summary>Draws a line of text from its top left corner.</summary>
     void DrawText(string text, int x, int y, int size, bool isBold, Color color);
 
+    /// <summary>Puts a colour through a shape, from the shape's top left corner.</summary>
+    void DrawMask(TextMask mask, int x, int y, Color color);
+
+    /// <summary>Draws a picture at a size, as large as fits an area without stretching it, in the middle.</summary>
+    void DrawPicture(Picture picture, Rect area);
+
+    /// <summary>
+    /// Remembers what's at an area's corners now, so that what's drawn next can go right to its edges.
+    /// <see cref="RoundCorners"/> then puts back what's outside them.
+    /// </summary>
+    void KeepCorners(Rect area, Corners corners);
+
+    /// <summary>Rounds the corners that were kept last.</summary>
+    void RoundCorners();
+
     /// <summary>Draws a soft shadow around where <paramref name="window"/> will be.</summary>
     void DrawShadow(Rect window, Shadow shadow);
 }

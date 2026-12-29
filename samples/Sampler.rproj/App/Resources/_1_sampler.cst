@@ -1,3 +1,36 @@
 // Sampler's words.
-shapes ^Shapes^
+textPage ^Text^
+valuesPage ^Values^
+drawingPage ^Drawing^
+windowsPage ^Windows^
+name ^Name^
+secret ^Secret^
+notes ^Notes^
+nameHint ^Type something^
+notesHint ^A few lines of anything^
+locked ^Locked^
+level ^Level^
+steps ^Steps of 5^
+progress ^Progress^
+drawHint ^Draw here.^
+dot ^Add a Dot^
+clear ^Clear^
 heading ^Nothing chosen yet^
+resize ^Resize this window.^
+escape ^Escape^
+ask ^Ask…^
+browse ^Browse Shapes^
+shapes ^Shapes^
+newWindow ^New Window^
+askSomething ^Ask Something…^
+loud ^Loud^
+never ^Never Available^
+circle ^Circle^
+corners ^With Corners^
+triangle ^Triangle^
+square ^Square^
+more ^More^
+hexagon ^Hexagon^
+none ^None^
+fail ^Fail Three Times^
+find ^Find^

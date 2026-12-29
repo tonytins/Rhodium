@@ -1,6 +1,6 @@
 # The 0.2 desktop
 
-**Status:** agreed; phases 1 to 3 are built. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** agreed; phases 1 to 4 are built. Phase 4 was split in two when it began, so there are six. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -96,7 +96,7 @@ Built differently from the plan:
 
 - **`keys`** is a new attribute on `<Button>`. Without it, Calculator could only be used from the keyboard by tabbing.
 - **The `appearance` command** came early, with the theme, the accent, and pinstripes. Dark and the accents couldn't be
-  looked at otherwise. Corners and transparency are still for phase 5.
+  looked at otherwise. Corners and transparency are still for phase 6.
 - **The backdrop** is a plain neutral until there's wallpaper.
 - **An app ends when its last window closes,** and the desktop goes back to the prompt when no window is left, since nothing
   on it could open another.
@@ -105,7 +105,7 @@ Built differently from the plan:
 
 Many windows, and the parts that each decide one thing.
 
-- **Windows:** order, moving, resizing, and closing, with the front one obvious. Minimizing comes in phase 5 with Dock,
+- **Windows:** order, moving, resizing, and closing, with the front one obvious. Minimizing comes in phase 6 with Dock,
   since nothing else can bring a window back.
 - **Keyboard:** one part decides who gets a key. It's written and tested before menus or fields exist to argue over one.
 - **Menus:** the menu bar, submenus, shortcuts, check marks, and the standard menus.
@@ -158,17 +158,45 @@ Built differently from the plan, or from VentureOS's:
 - **A case fails when any of the app's code does,** a time limit included. VentureOS's looked for errors in what was printed.
 - **Text is measured roughly,** since only Cosmos can read the font.
 
-### Phase 4: Files and Terminal
+### Phase 4: The controls
+
+It was one phase with Files and Terminal. The controls were enough on their own, and the apps are easier to judge once those
+have settled.
 
 - Fields and text areas, with selection, undo, and a clipboard shared by every app.
 - Lists, the icon grid, scroll bars, sidebars, and toolbars.
-- `<Slider>`, `<ProgressBar>`, `<Region>`, and `<Pane>`, which none of the four apps has. A sample app shows and tests them.
+- `<Slider>`, `<ProgressBar>`, `<Region>`, `<Pane>`, and `<Box>`. Sampler shows and tests them, with the rest.
+- What airo needs to use each of them.
+
+**Done when** every control in Sampler works by mouse and by keyboard in QEMU, in light and dark, and airo's tests for it pass.
+
+**Found out,** in QEMU as before:
+
+- Drawing Sampler, with the frames that show new text included, takes 18 ms on x64 on average, and 89 at most.
+- **A long text is slow once.** Giving an area 58,000 characters in 800 paragraphs takes 0.8 seconds on ARM64, since every line
+  has to be measured. Typing in it afterwards only wraps the paragraph that changed, and keeps up.
+- **ARM64 is missing keys.** Cosmos 3.0.99 doesn't know Home, End, Page Up, Page Down, or Delete from QEMU's
+  `virtio-keyboard-device`, so they do nothing there. Everything they do has another way.
+
+Built differently from the plan, or from Hudini:
+
+- **A toolbar is only a row.** Hudini has elements for a toolbar's items and for a title that can be typed in. Here, buttons and
+  a field go in it as they are, and a field takes the title's place.
+- **An item chooses its pane,** in the document, so moving between pages needs no code and can't leave none showing.
+- **Buttons can be `joined` and have a `symbol`,** which Back and Forward needed.
+- **One function hears everything a control does,** and the event says what kind it was.
+- **What an app draws is a list of shapes,** kept by the system. Drawing a window never waits for an app.
+- **The caret doesn't blink,** so a window with a field in it isn't drawn twice a second for nothing.
+- **Tab always goes to the next control,** so nobody gets stuck in an area. A tab can't be typed there.
+
+### Phase 5: Files and Terminal
+
 - Files as an ordinary app that's also the default desktop app, and Terminal with a shell of its own.
 
 **Done when** Files can reach any folder, open an app, rename and delete a file, and make a folder, and Terminal runs every
 command that doesn't need the console.
 
-### Phase 5: Dock and finish
+### Phase 6: Dock and finish
 
 - `<Panel>` and `<Shelf>`, with Dock on them, `<StatusItem>`, and minimizing. The menu bar and Dock survive any app.
 - `<Drawer>`, and notifications: toasts, the bell, and the history in a drawer. `<Scroll>` isn't due until 0.4, so the system
@@ -192,7 +220,7 @@ command that doesn't need the console.
 
 - **Phase 1 is the heaviest,** since it needs a little of everything. If it grows, shadows and custom accents can move to
   phase 2 without holding anything up.
-- **Five elements have no built-in app in 0.2:** `<Slider>`, `<ProgressBar>`, `<Region>`, `<Pane>`, and `<StatusItem>`. A
+- **Six elements have no built-in app in 0.2:** `<Slider>`, `<ProgressBar>`, `<Region>`, `<Pane>`, `<Box>`, and `<StatusItem>`. A
   sample won't show what's awkward about them as well as an app would, so they may change once Settings and System Monitor
   use them. Any that isn't ready moves to 0.4 rather than holding up the release.
 - **A sliding drawer** redraws a tall strip of glass in every frame. If phase 1's numbers say that's too much, it appears at
@@ -200,5 +228,9 @@ command that doesn't need the console.
 - **Drawing cost** is known for one window only. If a frame takes too long, the order to give things up is the blur of shadows, then glass.
 - **What's built into the kernel tops out near 16 MB.** VentureOS's four wallpapers take 4.6 MB, and its fonts half of one.
   There's room, but not for many more pictures.
+- **Files wants to switch between icons and a list.** A pane is chosen by an item, and a toolbar's buttons aren't one. Phase 5
+  has to settle how.
+- **An app's Lua can't read its `.cst` tables.** Only its documents can, so words that code puts in a window are still in the
+  code. Files and Terminal will have more of them than Calculator does.
 - **Lua's own `io` library gets past an app's scopes.** It doesn't matter while every app is built in. It has to be settled
   before anyone else's app runs.

@@ -30,7 +30,9 @@ public sealed class InterfaceDocument
         Window = window;
         Menus = menus;
         MissingStrings = missingStrings;
-        Roots = roots;
+        Roots = [.. roots.Where(root => root is not StackElement { Kind: StackKind.Toolbar or StackKind.Sidebar })];
+        Toolbar = roots.OfType<StackElement>().FirstOrDefault(root => root.Kind == StackKind.Toolbar);
+        Sidebar = roots.OfType<StackElement>().FirstOrDefault(root => root.Kind == StackKind.Sidebar);
         Elements = elements;
         Skipped = skipped;
     }
@@ -41,10 +43,16 @@ public sealed class InterfaceDocument
     /// <summary>The menus it adds to the menu bar, in the order they're written.</summary>
     public IReadOnlyList<InterfaceMenu> Menus { get; }
 
-    /// <summary>What's in the window directly, in the order it's written.</summary>
+    /// <summary>What's in its title bar, or <see langword="null"/> for the title alone.</summary>
+    public StackElement? Toolbar { get; }
+
+    /// <summary>What's down its left, or <see langword="null"/>.</summary>
+    public StackElement? Sidebar { get; }
+
+    /// <summary>What's in the window directly, in the order it's written. Its toolbar and sidebar aren't.</summary>
     public IReadOnlyList<InterfaceElement> Roots { get; }
 
-    /// <summary>Every element, what stacks hold included. An element's index is its place here.</summary>
+    /// <summary>Every element, what stacks and panes hold included. An element's index is its place here.</summary>
     public IReadOnlyList<InterfaceElement> Elements { get; }
 
     /// <summary>What the reader skipped. Worth showing whoever wrote the document.</summary>
