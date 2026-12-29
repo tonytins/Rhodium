@@ -8,6 +8,7 @@
     <File Path="../global.json" />
     <File Path="../run.sh" />
   </Folder>
+  <Project Path="Rhodium.Airo/Rhodium.Airo.csproj" />
   <Project Path="Rhodium.Common/Rhodium.Common.csproj" />
   <Project Path="Rhodium.Desktop/Rhodium.Desktop.csproj" />
   <Project Path="Rhodium.Interface/Rhodium.Interface.csproj" />
