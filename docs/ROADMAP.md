@@ -12,10 +12,11 @@ code name after a nebula. 0.1 is Orion.
 | Release | What it's for | Stage |
 | --- | --- | --- |
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
-| 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator. Roundhouse, airo, and vdb arrive on the new format | Next |
-| 0.3, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard, each with an app that uses it | Later |
-| 0.4, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
-| 0.5, Apps and finish | The remaining apps, the tutorials, and a full check of the look | Later |
+| 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Next |
+| 0.3, Tools | Roundhouse, to design interfaces and work on apps, and vdb, to send them to a running system | Later |
+| 0.4, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard, each with an app that uses it | Later |
+| 0.5, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
+| 0.6, Apps and finish | The remaining apps, the tutorials, and a full check of the look | Later |
 
 There's no desktop until 0.2, which is also the largest release. It gets a plan of its own before it starts.
 
@@ -38,7 +39,8 @@ Each phase leaves the project building, with its tests passing.
 
 ## Risks
 
-- **0.2 is large.** The format, the drawing, and three tools change together.
+- **0.2 is large.** The format, the drawing, and the session arrive together.
+- **No designer in 0.2.** Its interfaces are written by hand until Roundhouse arrives in 0.3.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
 - **Real hardware is untried.** Everything so far has run in QEMU.
 - **One person's evenings.** Nobody else reviews or tests it.

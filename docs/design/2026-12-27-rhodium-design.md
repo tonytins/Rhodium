@@ -1,6 +1,7 @@
 # Rhodium
 
-**Status:** agreed; 0.1's part is built, and [the architecture](../architecture.md) says how it works. **For:** 0.1 to 0.5. **Date:** 2026-12-27.
+**Status:** agreed; 0.1's part is built, and [the architecture](../architecture.md) says how it works. **For:** 0.1 to 0.6.
+**Date:** 2026-12-27, with the look of the desktop's parts, the pinstripes, and the order of releases settled 2026-12-29.
 
 Rhodium starts over from [VentureOS](https://github.com/tonytins/VentureOS): a clean repository, the code that worked, an
 interface format of its own, a new look, and a desktop put together from smaller parts. It stays in C# on Cosmos, and
@@ -114,23 +115,24 @@ The session puts these together and decides none of their rules:
   already refuses the document.
 - Documents keep the `.uix` extension.
 - The spec lives in `docs/interface/`, under CC0, and starts from Hudini's `docs/uiscript/UIX.md` at `a16839a`. A section
-  goes in only when the reader, the drawing, and Roundhouse support it.
+  goes in only when the reader and the drawing support it, and from 0.3, Roundhouse too.
 
 ### What goes in, and when
 
 | Release | Parts |
 | --- | --- |
 | 0.2 | `<Window>`, `<Panel>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; colour and size roles, and ready-made styles |
-| 0.3 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
-| 0.4 | `<Shell>` |
+| 0.4 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
+| 0.5 | `<Shell>` |
 
 Left out: `<Drawer>`, which has no use here yet, and Hudini's grid of controls, since `<Grid>` already means a grid of items
 to choose from.
 
-Each control in 0.3 arrives with a built-in app that uses it. One nothing needs waits.
+Each control in 0.4 arrives with a built-in app that uses it. One nothing needs waits.
 
 - **Ready-made styles** are `heading`, `value`, `dim`, `primary`, `good`, `warning`, and Rhodium's own `readout`, for a
-  display such as Calculator's.
+  display such as Calculator's. A document's own style with one of these names changes what it sets, and keeps the rest.
+  That's how Calculator's readout is green: its style gives a light and a dark colour, and the shape stays the system's.
 - **Default and cancel.** `<Form default="…" cancel="…">` names the buttons Enter and Escape press. `default="true"` on a
   button is for a window with no form. A document that uses both for different buttons is refused.
 - **Focus.** Tab moves within the front window and never wanders into the menu bar or dock. Arrow keys stay in the list,
@@ -171,24 +173,27 @@ In the docs, **the command shell** is the prompt, and **a shell screen** is one 
 1. **One thing leads.** A window has one heading, value, or button that's read first.
 2. **Compact.** Room goes to content, not to what's around it.
 3. **The accent marks state:** chosen, on, focused, or the button that answers. It never decorates.
-4. **Surfaces step:** wallpaper, striped chrome, flat panes and sidebars, then inset fields.
+4. **Surfaces step:** wallpaper, smooth bars, the window's striped body, flat panes and sidebars, then inset fields.
 5. **Bevels explain controls.** What can be pressed is raised, and what holds a value is inset. Everything else is flat.
-6. **Pinstripes belong to chrome,** never to a pane, sidebar, list, field, or menu.
+6. **Pinstripes belong to a window's body,** where controls sit on the window itself. Everything else is smooth or flat.
 7. **A checked button is graphite,** so it never looks like the button that answers.
-8. **The front window is obvious.** The ones behind lose their colour and most of their shadow.
+8. **The front window is obvious.** The ones behind lose their colour and most of their shadow,
+   and their default button looks like any other.
 9. **Roles carry the look.** An app asks for `secondaryText`, and the system decides what that is today. An exact colour
    stays exact.
 
 ### Surfaces and text
 
-These values, and those below, came from a mockup Tony Bark reviewed. They're a start.
+These values, and those below, came from mockups Tony Bark reviewed. They're a start.
 
 | Role | Light | Dark |
 | --- | --- | --- |
 | Text | `#1C1C1F` | `#F1F2F5` |
 | Secondary text | `#50525B` | `#B3B6C0` |
 | Quiet text | `#666873` | `#8B8F9C` |
-| Chrome | `#ECEDF0` | `#252830` |
+| Chrome: a window's body, its status line, and the bars of a window behind | `#ECEDF0` | `#252830` |
+| Title bar and toolbar, top to bottom | `#F4F5F7` to `#DEE1E6` | `#363A44` to `#282B33` |
+| Box, and its edge | `#E2E4E9`, `#B9BDC6` | `#1F2229`, `#14161B` |
 | Pane | `#FFFFFF` | `#1B1D22` |
 | Alternate row | `#F7F7F9` | `#20232A` |
 | Sidebar | `#E7E9ED` | `#20232A` |
@@ -196,11 +201,16 @@ These values, and those below, came from a mockup Tony Bark reviewed. They're a 
 | Window edge | `#797D87` | `#07090D` |
 | Field, and its edge | `#FFFFFF`, `#8A8E98` | `#121419`, `#4A4F5B` |
 | Slider track, and its edge | `#CBCFD7`, `#8A8E98` | `#111318`, `#424651` |
-| Readout, its text, and its edge | `#E7F3D6`, `#203020`, `#7F8A72` | `#1A3323`, `#D9F4D9`, `#0D1811` |
+| Readout, its text, and its edge | `#DFE2E7`, `#1C1C1F`, `#858993` | `#15171C`, `#F1F2F5`, `#4A4F5B` |
+| Calculator's own readout | `#E7F3D6`, `#203020`, `#7F8A72` | `#1A3323`, `#D9F4D9`, `#0D1811` |
+| Scroll bar's thumb, and its edge | `#FDFDFE` to `#E6E8ED`, `#6A6E79` | `#6A7080` to `#606674`, `#16181E` |
 | Selection behind, and its text | `#CFD2DA` to `#C2C6CF`, `#1C1C1F` | `#434854` to `#3A3E49`, `#F1F2F5` |
 
 Quiet text is for placeholders and what's turned off. It reads at 4.5 to 1 on chrome, panes, and sidebars, but only at 2.5
 to 1 on dark mode's alternate button, so it never goes there.
+
+The scroll bar's thumb has colours of its own because the standard button's are too faint on the track. Its edge in light,
+and its face in dark, reach 3 to 1.
 
 ### Buttons
 
@@ -238,15 +248,36 @@ mode. The mockup's blue is the example to match:
 | --- | --- |
 | Text | `caption` 11, `body` 13, `title` 17, `largeTitle` 22 |
 | Corners | 9 on windows, 4 on controls, 3 on a readout, and none when square corners are chosen |
-| Title bar | 26, and taller with toolbar items |
+| Title bar | 26, or 38 with toolbar items, each with its bottom line |
 | Buttons and fields | 27 high |
-| Rows | 22 in a list, 23 in a sidebar |
+| Rows | 22 in a list or a menu, 23 in a sidebar |
+| Status line | 22 |
+| Scroll bar | 13 wide, with a thumb at least 26 long |
+| Icon grid | Cells 78 by 82, with icons 48 across |
+| Alert | 340 wide |
+| Status panel | 268 wide |
 | Window buttons | 11 across, at the left |
 
 There's one weight of Open Sans, so bold text is drawn twice, a pixel apart, as in VentureOS.
 
 Calculator is the window to compare against: 208 by 278, with keys 44 by 34 and 4 apart, a readout at the top, operators in
 the alternate tone, and `=` as the default.
+
+### The desktop's parts
+
+- **Menus** join the menu bar, with square top corners, and the open title and the chosen item take the accent. Shortcuts
+  are at the right in secondary text, a check mark at the left, and a triangle marks a submenu. A menu is opaque, on the
+  pane colour.
+- **Scroll bars** are neutral, since a position isn't a state. The thumb is raised, with three grip lines, in an inset
+  track, and there are no arrow buttons. One shows only when there's more to see, and takes its own room.
+- **Toolbars** share one row with the window buttons. Related buttons are joined, and the chosen one is graphite. A path or
+  a title that can be edited is a field there, in place of a title.
+- **The icon grid** marks what's chosen twice: the name takes the accent, and the icon sits on a neutral plate, so no icon
+  has to work on every accent. Behind another window, both are neutral. A long name is shortened.
+- **Alerts and About** put their buttons at the bottom right, the default last. When the other button would lose something,
+  the default is the one that keeps it.
+- **Status panels** are the toast's glass at 86%, joined to the menu bar as a menu is. The notification history is one.
+  Without any, it says `No notifications`.
 
 ### Shadows
 
@@ -262,25 +293,33 @@ window and theme, then drawn as pictures. If QEMU still struggles, the blur shri
 
 ### Pinstripes and glass
 
-- **Pinstripes** are 1-pixel white lines every 3 pixels, at 68% in light and 3.6% in dark. They're on unless turned off in
-  Settings, by the `appearance` command, or in `appearance.xml`. The readout's lines go with them.
+- **Pinstripes** are 1-pixel white lines every 3 pixels, at 30% in light and 1.8% in dark, which is about 6 levels in 255 and
+  4. For comparison, Mac OS X's measure about 25 in 10.0, title bar included, and 3 in 10.4, under a smooth title bar.
+- **Where they go** is a window's body, and nowhere else: not a bar, box, pane, sidebar, list, status line, field, readout,
+  or menu. A window whose panes cover it, such as Files, has none.
+- They're on unless turned off in Settings, by the `appearance` command, or in `appearance.xml`.
 - **Glass** stays on the menu bar when it's set to translucent, the dock, toasts, the notification history, and status
   panels. It isn't used on windows or menus. Reduce Transparency makes all of it opaque.
 
 ## Releases
 
-[The roadmap](../ROADMAP.md) has them. In short: 0.1 boots to the command shell, 0.2 brings the desktop, 0.3 the rest of the
-controls, 0.4 shell screens, and 0.5 the remaining apps.
+[The roadmap](../ROADMAP.md) has them. In short: 0.1 boots to the command shell, 0.2 brings the desktop and airo, 0.3
+Roundhouse and vdb, 0.4 the rest of the controls, 0.5 shell screens, and 0.6 the remaining apps.
+
+Roundhouse and vdb were in 0.2 at first. They're more code than the desktop's first apps, and neither can start until there's
+a format to edit and a desktop to talk to. They come before the rest of the controls, so those arrive with a designer that
+knows them. Until then, `.uix` documents are written by hand.
 
 Stacks are in 0.2 because layout is the base of the drawing code. The format and the look arrive together, since the new
 drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 
 ## Risks
 
-- **0.2 is large.** The format, the drawing, the session, and three tools change at once. It needs a plan of its own, with
-  the smallest window that works as its first step.
-- **Untried controls.** The mockup covers windows, buttons, fields, lists, sliders, progress bars, and the readout. Tabs,
-  checkboxes, popups, forms, scroll bars, menus, and shell screens need one before they're drawn.
+- **0.2 is large.** The format, the drawing, and the session arrive at once. It needs a plan of its own, with the smallest
+  window that works as its first step.
+- **Untried controls.** The mockups cover windows, buttons, fields, lists, sliders, progress bars, the readout, menus, scroll
+  bars, toolbars, the icon grid, alerts, and status panels. Tooltips, tabs, checkboxes, popups, forms, and shell screens need
+  one before they're drawn.
 - **Custom accents.** Any colour can be chosen, so the accent rule has to be tested well past the nine.
 - **Small targets.** Rows and buttons are compact. A row takes a click across its whole width, and everything works from the
   keyboard.
@@ -291,5 +330,5 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 ## Still open
 
 - **What vdb is called.** It was named for VentureOS.
-- **How someone picks another desktop app,** and what in an app says it can be one. For 0.4.
-- **Where someone locks the screen from,** such as a menu item or a command. For 0.4.
+- **How someone picks another desktop app,** and what in an app says it can be one. For 0.5.
+- **Where someone locks the screen from,** such as a menu item or a command. For 0.5.

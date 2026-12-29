@@ -127,7 +127,8 @@ boot with it. A new dependency or a version bump is a change of its own, called 
 - **One thing leads.** A window has one heading, value, or button that's read first.
 - **The accent marks state**: what's chosen, focused, or answers. Never rely on colour alone to say something.
 - Text and controls stay readable on every accent, in light and dark. Tests hold them to it.
-- A control goes in when a built-in app uses it. The spec, the reader, the drawing, and Roundhouse change together.
+- A control goes in when a built-in app uses it. The spec, the reader, and the drawing change together, and Roundhouse with
+  them once it's here.
 - Every control works from the keyboard. Escape keeps things as they are, and Enter never deletes something or agrees to it
   unless the person chose that button.
 - New text a person reads goes in the `.cst` tables, not in C#, Lua, or a `.uix` document. The command shell's messages
