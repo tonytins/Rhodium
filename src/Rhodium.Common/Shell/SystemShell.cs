@@ -21,7 +21,7 @@ public sealed class SystemShell
     private readonly ISystemInfo system;
     private readonly Supervisor supervisor;
     private readonly IShellOutput log;
-    private readonly Func<string?> interrupted;
+    private readonly IShellConsole console;
     private readonly RuntimeCommands runtimeCommands;
     private readonly ShellContext context;
     private readonly CommandShell shell;
@@ -31,36 +31,31 @@ public sealed class SystemShell
 
     /// <param name="paths">Where the system's files are.</param>
     /// <param name="system">What Lua is told about the system. It must have <see cref="ISystemInfo.Processes"/>.</param>
-    /// <param name="output">Where commands write.</param>
+    /// <param name="console">Where commands write, and where the person types.</param>
     /// <param name="log">Where the system's own messages go: <c>init.lua</c>'s, and a command's that broke.</param>
     /// <param name="host">Stops the machine.</param>
-    /// <param name="readLine">Shows a prompt and reads a line, or gives <see langword="null"/> when there are no more.</param>
-    /// <param name="interrupted">Gives a reason when the person asks a running script to stop. It mustn't wait.</param>
     /// <exception cref="ArgumentException"><paramref name="system"/> has no processes.</exception>
     public SystemShell(
         SystemPaths paths,
         ISystemInfo system,
-        IShellOutput output,
+        IShellConsole console,
         IShellOutput log,
-        IShellHost host,
-        Func<string, string?> readLine,
-        Func<string?> interrupted)
+        IShellHost host)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(system);
+        ArgumentNullException.ThrowIfNull(console);
         ArgumentNullException.ThrowIfNull(log);
-        ArgumentNullException.ThrowIfNull(readLine);
-        ArgumentNullException.ThrowIfNull(interrupted);
 
         this.paths = paths;
         this.system = system;
         this.log = log;
-        this.interrupted = interrupted;
+        this.console = console;
         supervisor = system.Processes ?? throw new ArgumentException("The shell needs processes to run apps.", nameof(system));
 
         CommandRegistry commands = new();
-        ScriptCommands scripts = new(paths.Commands, system, interrupted, paths.Library);
-        runtimeCommands = new RuntimeCommands(commands.IsBuiltIn, scripts, interrupted);
+        ScriptCommands scripts = new(paths.Commands, system, console.Interruption, paths.Library);
+        runtimeCommands = new RuntimeCommands(commands.IsBuiltIn, scripts, console.Interruption);
         AppManager apps = new(
             paths.Apps,
             runtimeCommands,
@@ -77,10 +72,10 @@ public sealed class SystemShell
             },
             StartupStop);
 
-        commands.Register(new HelpCommand());
+        commands.Register(new HelpCommand(console));
         commands.Register(new ClearCommand());
         commands.Register(new CdCommand(paths.User));
-        commands.Register(new LuaCommand(system, runtimeCommands, paths.Library, readLine, interrupted, RunLine));
+        commands.Register(new LuaCommand(system, runtimeCommands, paths.Library, console, RunLine));
         commands.Register(new AppsCommand(apps, paths));
         commands.Register(new OpenCommand(apps));
         commands.Register(new CloseCommand(apps));
@@ -92,7 +87,7 @@ public sealed class SystemShell
         commands.AddSource(runtimeCommands);
         commands.AddSource(scripts);
 
-        context = new ShellContext(output, host, commands) { CurrentDirectory = paths.User };
+        context = new ShellContext(console, host, commands) { CurrentDirectory = paths.User };
         shell = new CommandShell(context);
     }
 
@@ -161,5 +156,5 @@ public sealed class SystemShell
     private void RunLine(string line) => shell.Execute(line);
 
     // Nobody may be at the keyboard, so time ends a stuck script too.
-    private Func<string?> StartupStop() => ScriptStop.Any(interrupted, ScriptStop.After(StartupLimit));
+    private Func<string?> StartupStop() => ScriptStop.Any(console.Interruption, ScriptStop.After(StartupLimit));
 }

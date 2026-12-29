@@ -19,7 +19,7 @@ namespace Rhodium.Scripting;
 public sealed class LuaOwner : IDisposable
 {
     private readonly ShellOutputWriter writer;
-    private readonly Action resetStop;
+    private readonly StopLatch latch;
     private readonly List<Undo> undos = [];
     private Func<string?>? currentStop;
 
@@ -64,8 +64,8 @@ public sealed class LuaOwner : IDisposable
         MayReplaceScripts = mayReplaceScripts;
         Output = output;
         writer = new ShellOutputWriter(output);
-        Interpreter = LuaRunner.Create(
-            writer, workingDirectory, system, () => currentStop?.Invoke(), scopes, libraryDirectory, out resetStop);
+        latch = new StopLatch(() => currentStop?.Invoke());
+        Interpreter = LuaRunner.Create(writer, workingDirectory, system, latch, scopes, libraryDirectory);
 
         if (commands is not null)
             ShellLibrary.Open(Interpreter.State, this, commands, scopes, runShell, openShell);
@@ -112,7 +112,7 @@ public sealed class LuaOwner : IDisposable
         ArgumentNullException.ThrowIfNull(run);
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
-        return WithStop(stop, () => LuaRunner.Report(Output, writer, () => run(Interpreter)));
+        return WithStop(stop, () => LuaRunner.Report(Output, writer, latch, () => run(Interpreter)));
     }
 
     /// <summary>
@@ -192,7 +192,7 @@ public sealed class LuaOwner : IDisposable
         Interpreter.Error = callWriter;
         try
         {
-            return WithStop(stop, () => LuaRunner.Report(output, callWriter, () => CallReference(reference, pushArguments)));
+            return WithStop(stop, () => LuaRunner.Report(output, callWriter, latch, () => CallReference(reference, pushArguments)));
         }
         finally
         {
@@ -223,7 +223,7 @@ public sealed class LuaOwner : IDisposable
         finally
         {
             currentStop = paused is null ? null : ScriptStop.After(AfterShellAllowance);
-            resetStop();
+            latch.Reset();
         }
     }
 
@@ -241,7 +241,7 @@ public sealed class LuaOwner : IDisposable
     {
         var previousStop = currentStop;
         currentStop = stop;
-        resetStop();
+        latch.Reset();
         depth++;
         try
         {

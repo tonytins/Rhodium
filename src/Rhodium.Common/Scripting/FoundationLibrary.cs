@@ -323,7 +323,7 @@ public static class FoundationLibrary
         if (Wait(lua, ResolveSeconds) is not { } timeout)
             return Refuse(lua, $"a wait is a whole number of seconds from 1 to {LongestWait}");
         if (tools is null)
-            return Refuse(lua, "there's no network device");
+            return Refuse(lua, "there's no network adapter");
 
         var result = tools.Resolve(name, timeout);
         if (result.Address is not { } address)
@@ -345,7 +345,7 @@ public static class FoundationLibrary
         if (Wait(lua, PingSeconds) is not { } timeout)
             return Refuse(lua, $"a wait is a whole number of seconds from 1 to {LongestWait}");
         if (tools is null)
-            return Refuse(lua, "there's no network device");
+            return Refuse(lua, "there's no network adapter");
 
         var result = tools.Ping(address, timeout);
         if (result.Time is not { } time)

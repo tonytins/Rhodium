@@ -276,7 +276,7 @@ public sealed class AppManagerTests : IDisposable
         var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10), token));
         Assert.True(finished == run, "The app's main script didn't stop.");
         Assert.False(await run);
-        Assert.Equal("Lua error: Stopped after 10 seconds.", output.Lines[0]);
+        Assert.Equal("Stopped after 10 seconds.", output.Lines[0]);
     }
 
     [Fact]

@@ -68,8 +68,8 @@ public static class LuaRunner
     /// Makes an interpreter, lets <paramref name="run"/> use it, then disposes it.
     /// </summary>
     /// <remarks>
-    /// <c>print</c>, <c>io.write</c>, and <c>io.stderr</c> go to <paramref name="output"/>. A Lua error, including a
-    /// stop, is reported with its traceback, and <c>os.exit</c> with a non-zero status is reported as that status;
+    /// <c>print</c>, <c>io.write</c>, and <c>io.stderr</c> go to <paramref name="output"/>. A stop is
+    /// reported as its reason, a Lua error with its traceback, and <c>os.exit</c> with a non-zero status is reported as that status;
     /// none of them is thrown. Other exceptions, which would mean a bug in the interpreter or the caller, are left to
     /// the shell loop.
     /// </remarks>
@@ -105,8 +105,9 @@ public static class LuaRunner
         ArgumentNullException.ThrowIfNull(run);
 
         using ShellOutputWriter writer = new(output);
-        using var lua = Create(writer, workingDirectory, system, stop, scopes, libraryDirectory, out _);
-        return Report(output, writer, () => run(lua));
+        var latch = stop is null ? null : new StopLatch(stop);
+        using var lua = Create(writer, workingDirectory, system, latch, scopes, libraryDirectory);
+        return Report(output, writer, latch, () => run(lua));
     }
 
     /// <summary>
@@ -114,8 +115,9 @@ public static class LuaRunner
     /// <paramref name="output"/> instead of throwing.
     /// </summary>
     /// <param name="writer">The interpreter's writer, finished before an error so the error starts its own line.</param>
+    /// <param name="latch">What may have stopped the code, whose reason is then all that's reported.</param>
     /// <returns><see langword="true"/> if it finished without an error, a stop, or a non-zero exit.</returns>
-    internal static bool Report(IShellOutput output, ShellOutputWriter writer, Action action)
+    internal static bool Report(IShellOutput output, ShellOutputWriter writer, StopLatch? latch, Action action)
     {
         try
         {
@@ -126,6 +128,14 @@ public static class LuaRunner
         {
             // Finish any partial line the code wrote, so the error starts on a line of its own.
             writer.FinishLine();
+
+            // A stop is something the person or the system chose, not a fault in the code, so where it was doesn't matter.
+            if (latch?.Reason is { } reason)
+            {
+                output.WriteLine(reason);
+                return false;
+            }
+
             output.WriteLine($"Lua error: {exception.Message}");
             if (!string.IsNullOrEmpty(exception.LuaStackTrace))
                 output.WriteLine(exception.LuaStackTrace);
@@ -145,18 +155,14 @@ public static class LuaRunner
     /// <summary>
     /// Makes an interpreter with its output on <paramref name="writer"/>, the <c>foundation</c> table, and the stop hook.
     /// </summary>
-    /// <param name="resetStop">
-    /// Clears a stop that has happened, so the next code can run, as the REPL does between lines. Does nothing
-    /// without <paramref name="stop"/>.
-    /// </param>
+    /// <param name="latch">What stops the code, or <see langword="null"/> to let it run until it finishes.</param>
     internal static LuaInterpreter Create(
         TextWriter writer,
         string workingDirectory,
         ISystemInfo? system,
-        Func<string?>? stop,
+        StopLatch? latch,
         ScriptScopes scopes,
-        string? libraryDirectory,
-        out Action resetStop)
+        string? libraryDirectory)
     {
         LuaInterpreter lua = new() { WorkingDirectory = workingDirectory, Output = writer, Error = writer };
         if (system is not null)
@@ -168,7 +174,8 @@ public static class LuaRunner
         if (libraryDirectory is not null)
             SetLibraryDirectory(lua.State, libraryDirectory);
 
-        resetStop = stop is null ? () => { } : InstallStopHook(lua, stop);
+        if (latch is not null)
+            InstallStopHook(lua, latch);
 
         // Inside another system, scripts reach files only through foundation.files, which keeps them within the root.
         if (system?.Root is not null)
@@ -240,15 +247,11 @@ public static class LuaRunner
         state.Pop(1);
     }
 
-    /// <returns>An action that clears the latched stop.</returns>
-    private static Action InstallStopHook(LuaInterpreter lua, Func<string?> stop)
+    private static void InstallStopHook(LuaInterpreter lua, StopLatch latch)
     {
-        // Once a check says stop, keep saying it: a key press is read only once, and the script may catch the
-        // first error with pcall.
-        string? stopped = null;
         lua.State.PushCSharpFunction(state =>
         {
-            if ((stopped ??= stop()) is { } reason)
+            if (latch.Check() is { } reason)
                 state.PushString(LuaText.Encode(reason));
             else
                 state.PushNil();
@@ -257,6 +260,5 @@ public static class LuaRunner
         });
         lua.State.SetGlobal(StopHandoff);
         lua.DoString(StopHookChunk, "=stop-hook");
-        return () => stopped = null;
     }
 }

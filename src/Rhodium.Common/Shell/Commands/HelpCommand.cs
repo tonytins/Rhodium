@@ -3,8 +3,12 @@ using Rhodium.Scripting;
 namespace Rhodium.Shell.Commands;
 
 /// <summary>Lists the commands, or says how to use one.</summary>
-internal sealed class HelpCommand : IShellCommand
+/// <remarks>The console doesn't scroll back, so there a long list waits at each full screen.</remarks>
+internal sealed class HelpCommand(IShellConsole console) : IShellCommand
 {
+    /// <summary>What a full screen of commands ends with.</summary>
+    internal const string MorePrompt = "Enter for more, or q to stop: ";
+
     public string Name => "help";
     public string Summary => "List the commands, or show how to use one.";
     public string Usage => "help [command]";
@@ -21,15 +25,31 @@ internal sealed class HelpCommand : IShellCommand
             context.Output.WriteLine($"\"{arguments[0]}\" isn't a command.");
     }
 
-    private static void List(ShellContext context)
+    private void List(ShellContext context)
     {
         var commands = context.Commands.Commands;
         var width = 0;
         foreach (var command in commands)
             width = Math.Max(width, command.Name.Length);
 
+        var size = console.Size;
+        var used = 0;
         foreach (var command in commands)
-            context.Output.WriteLine($"{command.Name.PadRight(width)}  {command.Summary}");
+        {
+            var line = $"{command.Name.PadRight(width)}  {command.Summary}";
+
+            // An app's shell isn't on the console, and shows its text its own way. The last row is for the prompt.
+            var rows = 1 + (line.Length / Math.Max(1, size.Columns));
+            if (context.HasConsole && used > 0 && used + rows > size.Rows - 1)
+            {
+                if (console.ReadLine(MorePrompt) is not { } answer || answer.Trim() is "q" or "Q")
+                    return;
+                used = 0;
+            }
+
+            context.Output.WriteLine(line);
+            used += rows;
+        }
     }
 
     private static void Describe(IShellCommand command, IShellOutput output)

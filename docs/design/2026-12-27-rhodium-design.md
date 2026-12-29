@@ -1,6 +1,6 @@
 # Rhodium
 
-**Status:** agreed, not built. **For:** 0.1 to 0.5. **Date:** 2026-12-27.
+**Status:** agreed; 0.1's part is built, and [the architecture](../architecture.md) says how it works. **For:** 0.1 to 0.5. **Date:** 2026-12-27.
 
 Rhodium starts over from [VentureOS](https://github.com/tonytins/VentureOS): a clean repository, the code that worked, an
 interface format of its own, a new look, and a desktop put together from smaller parts. It stays in C# on Cosmos, and

@@ -12,7 +12,7 @@ public sealed class ScriptStopTests
     {
         Assert.False(Run("while true do end", StopAfterChecks(3)));
 
-        Assert.Equal("Lua error: Interrupted.", output.Lines[0]);
+        Assert.Equal(["Interrupted."], output.Lines);
     }
 
     [Fact]
@@ -20,7 +20,7 @@ public sealed class ScriptStopTests
     {
         Assert.False(Run("while true do pcall(function() while true do end end) end", StopAfterChecks(3)));
 
-        Assert.Equal("Lua error: Interrupted.", output.Lines[0]);
+        Assert.Equal("Interrupted.", output.Lines[0]);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class ScriptStopTests
 
         Assert.False(Run(Code, StopAfterChecks(3)));
 
-        Assert.Equal("Lua error: Interrupted.", output.Lines[0]);
+        Assert.Equal("Interrupted.", output.Lines[0]);
     }
 
     [Theory]
@@ -45,7 +45,7 @@ public sealed class ScriptStopTests
     {
         Assert.False(Run(code, StopOnceAtCheck(3)));
 
-        Assert.Equal("Lua error: Interrupted.", output.Lines[0]);
+        Assert.Equal("Interrupted.", output.Lines[0]);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class ScriptStopTests
     {
         Assert.False(Run("coroutine.wrap(function() while true do end end)()", StopAfterChecks(3)));
 
-        Assert.Equal("Lua error: Interrupted.", output.Lines[0]);
+        Assert.Equal("Interrupted.", output.Lines[0]);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class ScriptStopTests
 
         Assert.StartsWith("false\t", output.Lines[0]);
         Assert.Contains(LuaRunner.SetHookReserved, output.Lines[0]);
-        Assert.Equal("Lua error: Interrupted.", output.Lines[1]);
+        Assert.Equal("Interrupted.", output.Lines[1]);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class ScriptStopTests
     public void AfterNamesWholeSeconds()
     {
         Assert.False(Run("while true do end", ScriptStop.Any(StopAfterChecks(2), () => null)));
-        Assert.Equal("Lua error: Interrupted.", output.Lines[0]);
+        Assert.Equal("Interrupted.", output.Lines[0]);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => ScriptStop.After(TimeSpan.Zero));
     }
@@ -153,7 +153,7 @@ public sealed class ScriptStopTests
     {
         Assert.False(Run("while true do end", ScriptStop.After(TimeSpan.FromMilliseconds(100))));
 
-        Assert.Equal("Lua error: Stopped after 0.1 seconds.", output.Lines[0]);
+        Assert.Equal("Stopped after 0.1 seconds.", output.Lines[0]);
     }
 
     /// <summary>

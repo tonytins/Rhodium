@@ -5,7 +5,7 @@ works, and wins where the two differ.
 
 | Design | For | Status |
 | --- | --- | --- |
-| [Rhodium](2026-12-27-rhodium-design.md) | The system as a whole: what comes from VentureOS, the interface format, the look, and the desktop | Agreed, not built |
+| [Rhodium](2026-12-27-rhodium-design.md) | The system as a whole: what comes from VentureOS, the interface format, the look, and the desktop | Agreed; 0.1's part is built |
 
 ## Writing one
 

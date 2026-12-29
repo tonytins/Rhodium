@@ -10,15 +10,13 @@ namespace Rhodium.Shell.Commands;
 /// <param name="system">What the <c>foundation</c> table reports.</param>
 /// <param name="commands">Where the prompt registers commands.</param>
 /// <param name="library">Where <c>require</c> finds the system's modules.</param>
-/// <param name="readLine">Shows a prompt and reads a line.</param>
-/// <param name="interrupted">What stops running code; see <see cref="LuaRunner.Run"/>.</param>
+/// <param name="console">Where the prompt reads lines, and what stops running code.</param>
 /// <param name="runShell">Runs a line as if typed at the shell, for the prompt's <c>!</c>.</param>
 internal sealed class LuaCommand(
     ISystemInfo system,
     RuntimeCommands commands,
     string library,
-    Func<string, string?> readLine,
-    Func<string?> interrupted,
+    IShellConsole console,
     Action<string> runShell) : ITextCommand
 {
     // The equals sign has Lua name the code "lua" in its errors, rather than quote it.
@@ -39,7 +37,7 @@ internal sealed class LuaCommand(
                 context.CurrentDirectory,
                 lua => lua.DoString(arguments[0], ChunkName),
                 system,
-                interrupted,
+                console.Interruption,
                 libraryDirectory: library);
             return;
         }
@@ -53,10 +51,10 @@ internal sealed class LuaCommand(
 
         LuaRepl.Run(
             context.Output,
-            readLine,
+            console.ReadLine,
             context.CurrentDirectory,
             system,
-            interrupted,
+            console.Interruption,
             library,
             commands,
             runShell,

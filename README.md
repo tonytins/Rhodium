@@ -4,7 +4,7 @@ A hobby operating system written in C# on [Cosmos](https://github.com/CosmosOS/C
 of early Aqua and apps written in Lua.
 
 > **There's a command shell, and no desktop yet.** Rhodium is in its first release's early days: it boots to a prompt that
-> runs commands and Lua. Type `help` for a list. It runs from memory, so nothing you save there survives a restart.
+> runs commands and Lua, with a network. Type `help` for a list. It runs from memory, so nothing you save there survives a restart.
 
 ## What it will be
 
@@ -15,7 +15,8 @@ of early Aqua and apps written in Lua.
 - **Its own tools:** Roundhouse, an IDE with an interface designer; airo, which builds and tests apps; and vdb, which
   sends them to a running system.
 
-[The design](docs/design/2026-12-27-rhodium-design.md) says how, and [the roadmap](docs/ROADMAP.md) says in what order.
+[The architecture](docs/architecture.md) is how it works today. [The design](docs/design/2026-12-27-rhodium-design.md)
+says how the rest will, and [the roadmap](docs/ROADMAP.md) says in what order.
 
 ## Building it
 

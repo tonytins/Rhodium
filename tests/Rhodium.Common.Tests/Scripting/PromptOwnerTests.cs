@@ -73,7 +73,7 @@ public sealed class PromptOwnerTests : IDisposable
             "foundation.shell('quick') while true do end",
             "print('back')");
 
-        Assert.Equal([LuaRepl.Greeting, "command \"quick\"", "Lua error: Interrupted.", "back"], output.Lines);
+        Assert.Equal([LuaRepl.Greeting, "command \"quick\"", "Interrupted.", "back"], output.Lines);
     }
 
     [Fact]

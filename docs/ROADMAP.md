@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-29 · **Stage:** building 0.1
+> **Last updated:** 2026-12-29 · **Stage:** 0.1 is built, not released
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -11,7 +11,7 @@ code name after a nebula. 0.1 is Orion.
 
 | Release | What it's for | Stage |
 | --- | --- | --- |
-| 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | In development |
+| 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator. Roundhouse, airo, and vdb arrive on the new format | Next |
 | 0.3, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard, each with an app that uses it | Later |
 | 0.4, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
@@ -27,7 +27,7 @@ Each phase leaves the project building, with its tests passing.
 - [x] Phase 2: The kernel-free core. The command shell, Lua, bundles, processes, string tables, and the XML reader, with
   their tests.
 - [x] Phase 3: The kernel. Boot steps, storage, and the system's files, ending at a prompt that runs commands.
-- [ ] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down. It ends
+- [x] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down. It ends
   by handing the work over to sessions in this repository.
 
 0.1 is done when a boot in QEMU reaches the prompt, a Lua command runs from it, and a failing command returns to it.

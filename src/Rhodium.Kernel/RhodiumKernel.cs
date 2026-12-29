@@ -1,3 +1,4 @@
+using Rhodium.Kernel.Network;
 using Rhodium.Kernel.Storage;
 using Rhodium.Scripting;
 using Rhodium.Shell;
@@ -15,6 +16,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         ThisAssembly.Git.IsDirty);
 
     private readonly SystemPaths paths = new("/mnt");
+    private readonly SystemConsole console = new();
     private SystemShell? shell;
 
     /// <summary>Starts the system. Cosmos catches nothing that leaves here, so every failure ends in a report.</summary>
@@ -32,12 +34,12 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
             new("shell", IsCritical: true, () =>
             {
                 system = new KernelSystemInfo(paths);
-                shell = new SystemShell(
-                    paths, system, new ConsoleOutput(), new LogOutput(), this, ReadLine, KeyboardStop.Check);
+                shell = new SystemShell(paths, system, console, new LogOutput(), this);
                 return null;
             }),
             new("clock", IsCritical: false, () =>
                 system?.WallClock.UtcNow is null ? "The hardware clock isn't set." : null),
+            new("network", IsCritical: false, SystemNetwork.Connect),
         ];
         if (BootSequence.Run(steps, KernelLog.WriteLine) is { } failure)
             KernelPanic.Halt(failure);
@@ -55,7 +57,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         if (shell is null)
             return;
 
-        if (ReadLine(shell.Prompt) is not { } line)
+        if (console.ReadLine(shell.Prompt) is not { } line)
         {
             // Cosmos ends the input only when there's no console at all, and asking again would never stop.
             KernelLog.WriteLine("There's no console to read from. System halted.");
@@ -88,11 +90,5 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
     {
         SystemDirectory.Install(paths.System, SystemFiles.All);
         return null;
-    }
-
-    private static string? ReadLine(string prompt)
-    {
-        Console.Write(prompt);
-        return Console.ReadLine();
     }
 }

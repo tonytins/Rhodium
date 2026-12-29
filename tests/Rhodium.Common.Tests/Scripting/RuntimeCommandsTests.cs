@@ -289,7 +289,7 @@ public sealed class RuntimeCommandsTests : IDisposable
         commandStop = null;
         owner.Run(lua => lua.DoString("print('owner still runs')"));
 
-        Assert.Equal(["Lua error: Interrupted."], shellOutput.Lines);
+        Assert.Equal(["Interrupted."], shellOutput.Lines);
         Assert.Equal(["owner still runs"], ownerOutput.Lines);
     }
 

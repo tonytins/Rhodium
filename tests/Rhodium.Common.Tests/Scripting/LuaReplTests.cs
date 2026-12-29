@@ -93,7 +93,7 @@ public sealed class LuaReplTests
         Run(() => ++calls == 3 ? "Interrupted." : null, "while true do end", "print('back')", "x = 0",
             "for i = 1, 100000 do x = x + 1 end", "x");
 
-        Assert.Equal([LuaRepl.Greeting, "Lua error: Interrupted.", "back", "100000"], output.Lines);
+        Assert.Equal([LuaRepl.Greeting, "Interrupted.", "back", "100000"], output.Lines);
     }
 
     [Fact]

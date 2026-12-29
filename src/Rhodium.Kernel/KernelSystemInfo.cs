@@ -1,4 +1,5 @@
 using Cosmos.Kernel.System.FileSystem;
+using Rhodium.Kernel.Network;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell;
@@ -9,6 +10,8 @@ namespace Rhodium.Kernel;
 /// <summary>What Cosmos reports about the machine, for Lua. Each property reads the value as it is now.</summary>
 internal sealed class KernelSystemInfo(SystemPaths paths) : ISystemInfo
 {
+    private readonly NetworkTools tools = new();
+
     public SystemVersion Version => RhodiumKernel.Version;
 
     public string CosmosVersion => Sys.Kernel.VersionString;
@@ -24,11 +27,9 @@ internal sealed class KernelSystemInfo(SystemPaths paths) : ISystemInfo
     /// <summary>None: the disk is all there is.</summary>
     public FileRoot? Root => null;
 
-    /// <summary>None: there's no networking yet.</summary>
-    public NetworkInfo? Network => null;
+    public NetworkInfo? Network => SystemNetwork.Describe();
 
-    /// <inheritdoc cref="Network"/>
-    public INetworkTools? NetworkTools => null;
+    public INetworkTools? NetworkTools => Network is null ? null : tools;
 
     public TimeSpan? Uptime => Stopwatch.Frequency > 0 ? Stopwatch.GetElapsedTime(0) : null;
 

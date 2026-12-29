@@ -8,12 +8,14 @@ Limine. It targets x64 and ARM64 and runs in QEMU. It starts over from
 [VentureOS](https://github.com/tonytins/VentureOS), taking the parts that worked. Where the two disagree, Rhodium's own
 decisions win.
 
-It's early: it boots to a command shell that runs Lua, and there's no networking or desktop yet. This file holds the rules
-every change follows, including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of the docs.
+It's early: it boots to a command shell that runs Lua, and there's no desktop yet. This file holds the rules every
+change follows, including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of
+the docs.
 
 | Working on | Read |
 | --- | --- |
 | What Rhodium is, and why | [The design](docs/design/2026-12-27-rhodium-design.md) |
+| How it works now | [docs/architecture.md](docs/architecture.md) |
 | What comes next | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | Bringing code from VentureOS | [Bringing code over](#bringing-code-over) and [the design's list](docs/design/2026-12-27-rhodium-design.md#what-comes-from-ventureos) |
 | The kernel | [C# and Cosmos](#c-and-cosmos) and [Never crash](#never-crash-outranks-feature-work) |
@@ -21,9 +23,10 @@ every change follows, including rules for parts that aren't here yet. Read the g
 | Anything a person reads | [Voice](#voice) |
 
 - `src/Rhodium.Kernel` is the kernel, on Cosmos. `RhodiumKernel` is its entry point: the boot steps, then the shell.
-  `Storage/` is the RAM disk the system runs from, which starts empty at every boot. `KernelSystemInfo` and `KeyboardStop`
-  tell the shell about the machine, `KernelLog` writes to the serial port and the console, and `KernelPanic` stops a boot
-  that can't go on. `SystemFiles.targets` builds `rootfs/system/` into it, and `Bootloader/limine.conf` boots it.
+  `Storage/` is the RAM disk the system runs from, which starts empty at every boot, and `Network/` the adapter.
+  `SystemConsole` and `KernelSystemInfo` give the shell the machine, `KernelLog` writes to the serial port and the
+  console, and `KernelPanic` stops a boot that can't go on. `SystemFiles.targets` builds `rootfs/system/` into it, and
+  `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
   the whole shell together, and `Commands/` holds the commands built into it. `Scripting/` runs Lua and gives it the
@@ -273,11 +276,13 @@ base version, last changed. There are no feature bands until 1.0.
 Describe only what works today. Plans belong in the roadmap and the designs.
 
 - [docs/ROADMAP.md](docs/ROADMAP.md): tick what landed. Leave scope to Tony Bark.
+- [docs/architecture.md](docs/architecture.md): a boot step, a boundary, where something is kept, or how parts depend on each
+  other.
 - `docs/design/`: a design's status when it's built or changed.
 - [README.md](README.md) when what a visitor would see or do changes.
 - This file when the layout or the rules change.
 
-A changelog, an architecture, a review checklist, and the interface format's spec join this list with the code they
+A changelog, a review checklist, and the interface format's spec join this list with the code they
 describe.
 
 State breaking changes, new dependencies, and anything you couldn't check in the commit message. If you notice a risk

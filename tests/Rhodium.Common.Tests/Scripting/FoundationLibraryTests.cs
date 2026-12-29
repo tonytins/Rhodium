@@ -111,7 +111,7 @@ public sealed class FoundationLibraryTests
     {
         Run(new FakeSystemInfo { NetworkTools = null }, """print(foundation.resolve("example.com")) print(foundation.ping("10.0.2.2"))""");
 
-        Assert.Equal(["nil\tthere's no network device", "nil\tthere's no network device"], output.Lines);
+        Assert.Equal(["nil\tthere's no network adapter", "nil\tthere's no network adapter"], output.Lines);
     }
 
     [Fact]

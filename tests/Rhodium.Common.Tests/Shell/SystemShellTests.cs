@@ -12,15 +12,14 @@ public sealed class SystemShellTests : IDisposable
     private readonly RecordingOutput output = new();
     private readonly RecordingOutput log = new();
     private readonly RecordingHost host = new();
-    private readonly Queue<string> typed = new();
-    private readonly List<string> prompts = [];
+    private readonly TestConsole console;
     private readonly Supervisor supervisor = new(() => Stopwatch.GetElapsedTime(0));
     private readonly SystemShell shell;
-    private string? interruption;
 
     public SystemShellTests()
     {
         Directory.CreateDirectory(paths.User);
+        console = new TestConsole(output);
         shell = Create();
     }
 
@@ -29,7 +28,7 @@ public sealed class SystemShellTests : IDisposable
     [Fact]
     public void NeedsProcesses() =>
         Assert.Throws<ArgumentException>(() =>
-            new SystemShell(paths, new FakeSystemInfo(), output, log, host, _ => null, () => null));
+            new SystemShell(paths, new FakeSystemInfo(), console, log, host));
 
     [Fact]
     public void StartsInTheUsersFolder() => Assert.Equal($"{paths.User}> ", shell.Prompt);
@@ -77,7 +76,7 @@ public sealed class SystemShellTests : IDisposable
         Assert.Equal(["\"echo\" isn't a command."], output.Lines);
 
         // The screen itself fails, so the command can't even report.
-        var broken = new SystemShell(paths, System(), new BrokenOutput(), log, host, _ => null, () => null);
+        var broken = new SystemShell(paths, System(), new TestConsole(new BrokenOutput()), log, host);
         broken.Execute("help");
         broken.Execute("halt");
 
@@ -101,6 +100,49 @@ public sealed class SystemShellTests : IDisposable
                 "\"nothing\" isn't a command.",
             ],
             output.Lines);
+    }
+
+    [Theory]
+    [InlineData("", 10, 1)] // Every built-in command.
+    [InlineData("q", 4, 1)]
+    [InlineData(null, 4, 1)]
+    public void HelpWaitsAtAFullScreen(string? answer, int listed, int waits)
+    {
+        console.Size = new ScreenSize(80, listed == 10 ? 9 : 5);
+        if (answer is not null)
+            console.Typed.Enqueue(answer);
+
+        shell.Execute("help");
+
+        Assert.Equal(listed, output.Lines.Count);
+        Assert.Equal(waits, console.Prompts.Count);
+    }
+
+    [Fact]
+    public void HelpCountsTheRowsALongLineWraps()
+    {
+        // The first two, apps and cd, are 44 and 36 characters, so they take three rows and two.
+        console.Size = new ScreenSize(20, 6);
+
+        shell.Execute("help");
+
+        Assert.Equal(2, output.Lines.Count);
+    }
+
+    [Fact]
+    public void HelpDoesntWaitInAnAppsShell()
+    {
+        console.Size = new ScreenSize(80, 3);
+        App(paths.Apps, "Term", """
+            local shell = foundation.openShell()
+            foundation.command { name = "ask", run = function() print((shell:run("help"))) end }
+            """);
+        shell.Execute("open term");
+
+        shell.Execute("ask");
+
+        Assert.Contains("shutdown  Turn the machine off.", string.Join('\n', output.Lines));
+        Assert.Empty(console.Prompts);
     }
 
     [Fact]
@@ -135,12 +177,12 @@ public sealed class SystemShellTests : IDisposable
     public void TheLuaPromptReadsLinesAndRunsShellCommands()
     {
         foreach (var line in new[] { "x = 20", "x + 1", "!cd /", "exit" })
-            typed.Enqueue(line);
+            console.Typed.Enqueue(line);
 
         shell.Execute("lua");
 
         Assert.Equal("21", output.Lines[^1]);
-        Assert.Equal(["lua> ", "lua> ", "lua> ", "lua> "], prompts);
+        Assert.Equal(["lua> ", "lua> ", "lua> ", "lua> "], console.Prompts);
         Assert.Equal("/> ", shell.Prompt);
     }
 
@@ -148,11 +190,11 @@ public sealed class SystemShellTests : IDisposable
     public void AnInterruptionStopsACommand()
     {
         Command("forever", "while true do end");
-        interruption = "Interrupted.";
+        console.Interrupted = "Interrupted.";
 
         shell.Execute("forever");
 
-        Assert.Contains("Interrupted.", output.Lines[0]);
+        Assert.Equal(["Interrupted."], output.Lines);
     }
 
     [Fact]
@@ -243,7 +285,7 @@ public sealed class SystemShellTests : IDisposable
         var impatient = Create(TimeSpan.FromMilliseconds(50));
 
         Assert.Equal($"{paths.InitScript} didn't finish.", impatient.RunInitScript());
-        Assert.Contains("Stopped after 0.05 seconds.", log.Lines[0]);
+        Assert.Equal(["Stopped after 0.05 seconds."], log.Lines);
     }
 
     [Fact]
@@ -257,18 +299,12 @@ public sealed class SystemShellTests : IDisposable
     }
 
     private SystemShell Create(TimeSpan? startupLimit = null) =>
-        new(paths, System(), output, log, host, ReadLine, () => interruption)
+        new(paths, System(), console, log, host)
         {
             StartupLimit = startupLimit ?? TimeSpan.FromSeconds(10),
         };
 
     private FakeSystemInfo System() => new() { Processes = supervisor, SystemDirectory = paths.System };
-
-    private string? ReadLine(string prompt)
-    {
-        prompts.Add(prompt);
-        return typed.TryDequeue(out var line) ? line : null;
-    }
 
     private void Command(string name, string code, string? needs = null)
     {
@@ -291,6 +327,30 @@ public sealed class SystemShellTests : IDisposable
             $"""<App version="1"><Info identifier="test.{name}" name="{name}" needs="shell"/></App>""");
         File.WriteAllText($"{path}/Contents/Lua/main.lua", code);
         return path;
+    }
+
+    /// <summary>A console with lines waiting to be typed, and nothing after them.</summary>
+    private sealed class TestConsole(IShellOutput output) : IShellConsole
+    {
+        public Queue<string> Typed { get; } = new();
+
+        public List<string> Prompts { get; } = [];
+
+        public string? Interrupted { get; set; }
+
+        public ScreenSize Size { get; set; } = new(80, 100);
+
+        public void WriteLine(string text) => output.WriteLine(text);
+
+        public void Clear() => output.Clear();
+
+        public string? ReadLine(string prompt)
+        {
+            Prompts.Add(prompt);
+            return Typed.TryDequeue(out var line) ? line : null;
+        }
+
+        public string? Interruption() => Interrupted;
     }
 
     private sealed class BrokenOutput : IShellOutput
