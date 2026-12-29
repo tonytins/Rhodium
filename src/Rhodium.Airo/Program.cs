@@ -1,3 +1,3 @@
-using System.CommandLine;
+using Rhodium.Airo;
 
-return new RootCommand("Builds and tests apps for Rhodium.").Parse(args).Invoke();
+return AiroCommand.Run(args, Console.Out, Console.Error);

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Rhodium.Processes;
+using Rhodium.Scripting;
 using Rhodium.Shell;
 using Rhodium.Tests.Scripting;
 
@@ -43,6 +44,25 @@ public sealed class SystemShellTests : IDisposable
 
         shell.Execute("lua print(1 + 1)");
         Assert.Equal("2", output.Lines[^1]);
+    }
+
+    [Fact]
+    public void NamesFoldersAsScriptsDoWhenItRunsInsideAnotherSystem()
+    {
+        SystemPaths inside = new($"{paths.Root}/mnt");
+        Directory.CreateDirectory($"{inside.User}/notes");
+        FakeSystemInfo system = new() { Processes = supervisor, Root = new FileRoot(paths.Root) };
+        SystemShell rooted = new(inside, system, console, log, host);
+        Assert.Equal("/mnt/user> ", rooted.Prompt);
+
+        rooted.Execute("cd notes");
+        Assert.Equal("/mnt/user/notes> ", rooted.Prompt);
+
+        rooted.Execute("cd");
+        Assert.Equal("/mnt/user> ", rooted.Prompt);
+
+        rooted.Execute("cd nowhere");
+        Assert.Equal(["cd: there's no folder at /mnt/user/nowhere."], output.Lines);
     }
 
     [Fact]

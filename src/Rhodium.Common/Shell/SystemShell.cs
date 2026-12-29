@@ -27,6 +27,9 @@ public sealed class SystemShell
     private readonly ShellContext context;
     private readonly CommandShell shell;
 
+    // The user's folder as commands and scripts name it, which isn't paths.User when the system runs inside another.
+    private readonly string home;
+
     // Kept for as long as the system runs, so the commands it registered go on working.
     private LuaOwner? initOwner;
 
@@ -55,6 +58,7 @@ public sealed class SystemShell
         this.log = log;
         this.console = console;
         supervisor = system.Processes ?? throw new ArgumentException("The shell needs processes to run apps.", nameof(system));
+        home = FileRoot.Script(system.Root, paths.User);
 
         ScriptCommands scripts = new(paths.Commands, system, console.Interruption, paths.Library);
         runtimeCommands = new RuntimeCommands(commands.IsBuiltIn, scripts, console.Interruption);
@@ -77,7 +81,7 @@ public sealed class SystemShell
 
         commands.Register(new HelpCommand(console));
         commands.Register(new ClearCommand());
-        commands.Register(new CdCommand(paths.User));
+        commands.Register(new CdCommand(home, system.Root));
         commands.Register(new LuaCommand(system, runtimeCommands, paths.Library, console, RunLine));
         commands.Register(new AppsCommand(Apps, paths));
         commands.Register(new OpenCommand(Apps));
@@ -90,7 +94,7 @@ public sealed class SystemShell
         commands.AddSource(runtimeCommands);
         commands.AddSource(scripts);
 
-        context = new ShellContext(console, host, commands) { CurrentDirectory = paths.User };
+        context = new ShellContext(console, host, commands) { CurrentDirectory = home };
         shell = new CommandShell(context);
     }
 
@@ -145,7 +149,7 @@ public sealed class SystemShell
             "shutdown",
             mayReplaceScripts: false,
             log,
-            paths.User,
+            home,
             system,
             header.Needs,
             paths.Library,

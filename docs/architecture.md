@@ -15,7 +15,9 @@ flowchart TD
     Files["rootfs/system<br/>Lua commands, modules, init.lua, fonts, words"]
     Apps["apps<br/>built-in apps"]
     Cosmos["Cosmos<br/>drivers, memory, files, network stack"]
+    Airo["Rhodium.Airo and its Kit<br/>builds and tests apps, on an ordinary computer"]
     Kernel --> Desktop --> Common --> Interface
+    Airo --> Desktop
     Kernel --> Cosmos
     Files -- "built into" --> Kernel
     Apps -- "built into" --> Kernel
@@ -164,6 +166,19 @@ the desktop's own keys; a menu's shortcut; then the window in front.
 
 There's no dock or wallpaper yet, and windows can't be minimized.
 
+## airo
+
+[airo](airo/README.md) runs an app's tests on the same shell, app manager, and desktop session the kernel uses.
+`SimulatedSystem` puts them together in the kernel's place, and hands the session clicks and keys instead of a mouse and
+keyboard. Nothing is drawn.
+
+- **Each case has a disk of its own:** a temporary folder with a copy of `rootfs/system/`, deleted afterwards. A `FileRoot`
+  makes it `/` to Lua, and takes away Lua's own ways to the computer's files. The kernel has no `FileRoot`.
+- **`Rhodium.Airo.Kit`** does the work, and **`Rhodium.Airo`** is the command line over it, so Roundhouse can use the Kit
+  as well.
+
+When `RhodiumKernel.OpenShell` changes what it puts together, `SimulatedSystem` has to follow.
+
 ## Network
 
 Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rather than remembering what DHCP said.
@@ -180,5 +195,5 @@ the commit, and whether the build had changes that weren't committed. The boot, 
 
 ## Checking a change
 
-`Rhodium.Common`, `Rhodium.Interface`, and `Rhodium.Desktop` have tests, which also run the commands in `rootfs/system/`. The kernel has none:
-it's checked by booting it in QEMU, on x64 and ARM64. [AGENTS.md](../AGENTS.md#build-and-test) has the commands.
+`Rhodium.Common`, `Rhodium.Interface`, `Rhodium.Desktop`, and airo have tests, which also run the commands in
+`rootfs/system/`. A built-in app has its own, which airo runs. The kernel has none: it's checked by booting it in QEMU, on x64 and ARM64. [AGENTS.md](../AGENTS.md#build-and-test) has the commands.

@@ -1,6 +1,6 @@
 # The 0.2 desktop
 
-**Status:** agreed; phases 1 and 2 are built. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** agreed; phases 1 to 3 are built. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -146,6 +146,17 @@ Built differently from the plan:
 - It adds one dependency, `System.CommandLine`, which is Microsoft's.
 
 **Done when** `airo test` passes for Calculator, and fails when its arithmetic is broken on purpose.
+
+**Found out:** Calculator's 31 cases take about a second, each on a system of its own.
+
+Built differently from the plan, or from VentureOS's:
+
+- **A project has no file of its own.** VentureOS's `Project.xml` held only a name, and the folder has one already. The
+  bundle is named after it, as the kernel's build does. Roundhouse can bring the file back when it has something to keep.
+- **Clicks and keys go through the real session,** so a button that's covered, off the window, or behind an alert can't be
+  pressed. An app's own menu items are chosen directly: they're checked for being disabled, but the menu isn't opened.
+- **A case fails when any of the app's code does,** a time limit included. VentureOS's looked for errors in what was printed.
+- **Text is measured roughly,** since only Cosmos can read the font.
 
 ### Phase 4: Files and Terminal
 

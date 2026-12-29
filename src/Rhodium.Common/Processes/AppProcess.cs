@@ -107,6 +107,9 @@ public sealed class AppProcess
     /// </summary>
     public string? CrashReason { get; internal set; }
 
+    /// <summary>How many times its code has failed lately, whether or not that was enough to crash it.</summary>
+    public int Failures => Faults.Count;
+
     /// <summary>When its code last failed, within the supervisor's window.</summary>
     internal List<TimeSpan> Faults { get; } = [];
 

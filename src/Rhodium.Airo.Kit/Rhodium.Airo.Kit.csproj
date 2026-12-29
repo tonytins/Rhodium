@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Building an app's project, and running its tests on a system with no screen. It's apart from airo's command line so
+    Roundhouse can use it too. It runs on the computer apps are made on, so the kernel never refers to it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Rhodium.Airo</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The system's own files, copied for each test. They're put beside whichever program uses this. -->
+    <None Include="../../rootfs/system/**/*" LinkBase="rootfs/system" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rhodium.Common/Rhodium.Common.csproj" />
+    <ProjectReference Include="../Rhodium.Desktop/Rhodium.Desktop.csproj" />
+    <ProjectReference Include="../Rhodium.Interface/Rhodium.Interface.csproj" />
+  </ItemGroup>
+
+</Project>

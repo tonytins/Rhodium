@@ -18,6 +18,7 @@ the docs.
 | How it works now | [docs/architecture.md](docs/architecture.md) |
 | What comes next | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | The interface format | [docs/interface/README.md](docs/interface/README.md), the spec |
+| An app, or its tests | [docs/airo/testing.md](docs/airo/testing.md) |
 | Bringing code from VentureOS | [Bringing code over](#bringing-code-over) and [the design's list](docs/design/2026-12-27-rhodium-design.md#what-comes-from-ventureos) |
 | The kernel | [C# and Cosmos](#c-and-cosmos) and [Never crash](#never-crash-outranks-feature-work) |
 | The desktop, a window, or a control | [The desktop](#the-desktop) and [Interface](#interface) |
@@ -42,14 +43,18 @@ the docs.
   `Rhodium.Common` never refers to it.
 - `src/Rhodium.Interface` is the formats interfaces are written in: `Documents/`, which reads `.uix`, `Xml/`, which reads the
   part of XML they use, and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
+- `src/Rhodium.Airo.Kit` builds an app's project and runs its tests. `Projects/` turns a `.rproj` into an `.app`,
+  `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
+  everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
-  need airo to run.
+  `airo test` runs.
 - `samples/<Name>.rproj/` is laid out the same, for an app that shows what no built-in app uses. It's built in only when
   `RHODIUM_SAMPLES=1` is set.
 - `tests/Rhodium.Common.Tests` covers `Rhodium.Common`, the XML and string tables, and `rootfs/system/`, and
-  `tests/Rhodium.Desktop.Tests` the desktop and the documents.
+  `tests/Rhodium.Desktop.Tests` the desktop and the documents. `tests/Rhodium.Airo.Tests` covers airo, with a sample project it
+  writes itself, and runs the example in the guide to testing.
 - `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
 - `.agents/skills/` holds the guides to .NET and Cosmos.
@@ -72,6 +77,8 @@ List each one here in the change that adds it, with what it's for and what it ma
 ```sh
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
+dotnet test --project tests/Rhodium.Airo.Tests
+dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and each other app
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
 ./run.sh                                           # builds and boots x64; --headless for serial only
@@ -304,6 +311,7 @@ Describe only what works today. Plans belong in the roadmap and the designs.
   other.
 - `docs/design/`: a design's status when it's built or changed.
 - [README.md](README.md) when what a visitor would see or do changes.
+- [docs/airo/](docs/airo/README.md): what airo's commands do, and what an app's tests can call.
 - This file when the layout or the rules change.
 
 - [docs/interface/README.md](docs/interface/README.md): the format, and what Lua can do with a window, along with the reader and
