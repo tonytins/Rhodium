@@ -7,7 +7,7 @@ What's done, what's next, and what's open. The reasons are in [the design](desig
 ## Releases
 
 Releases ship when they work, not on a date. Until 1.0, only the latest is supported. Each has a plain name here and a
-code name after a nebula. 0.1 is Orion.
+code name after a nebula. 0.1 is Orion, and 0.2 is Carina.
 
 | Release | What it's for | Stage |
 | --- | --- | --- |
@@ -18,7 +18,8 @@ code name after a nebula. 0.1 is Orion.
 | 0.5, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
 | 0.6, Apps and finish | The remaining apps, the tutorials, and a full check of the look | Later |
 
-There's no desktop until 0.2, which is also the largest release. It gets a plan of its own before it starts.
+There's no desktop until 0.2, which is also the largest release. [Its plan](design/2026-12-29-desktop-design.md) has the
+phases.
 
 ## Now: 0.1, Groundwork
 

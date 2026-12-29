@@ -1,0 +1,149 @@
+# The 0.2 desktop
+
+**Status:** agreed, not started. **For:** 0.2, Carina. **Date:** 2026-12-29.
+
+How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
+known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
+here.
+
+## Why this needs a plan
+
+0.2 is the largest release. Nearly every part of it leans on another: a control needs the drawing, the drawing needs the
+look, and none of it can be judged until a window is on a screen. Building one layer at a time would leave nothing to look
+at until the end.
+
+So each phase ends with something that runs in QEMU, and the first is the smallest window worth having.
+
+## Goals
+
+- Files, Dock, Terminal, and Calculator, running on a desktop with a menu bar, in light and dark.
+- The parts of the format the design gives 0.2, each with its spec.
+- Built-in apps tested by airo, from the first one on.
+- A way back to the command shell, always.
+
+## Non-goals
+
+- **Roundhouse and vdb.** They're 0.3.
+- **Settings.** The look is changed with an `appearance` command. Nothing on the disk outlasts a restart yet, so there's
+  nothing to save it to.
+- **Notes, TextEdit, and System Monitor.** They're 0.6.
+- **Copying and previewing files,** which come later, and **tooltips.** What's only an icon is named in its menu instead.
+- **Starting in the desktop.** The system still boots to the prompt, and `desktop` opens it, until the desktop has earned it.
+
+## What was considered
+
+| Question | Chosen | Not chosen |
+| --- | --- | --- |
+| Order | One window through every layer, then wider | The whole reader, then all the drawing, then the session: nothing to see until late. Moving VentureOS's desktop over whole and restyling it: the parts that did too much would come too |
+| First app | Calculator, which needs only text, buttons, and stacks, and is the look's benchmark | Files, which needs lists, fields, a sidebar, scroll bars, and menus |
+| Where the code goes | A project of its own, `Rhodium.Desktop` | In `Rhodium.Common`, where nothing would stop the shell from reaching into the desktop |
+| When airo arrives | Before Files and Terminal, so they're tested as they're written | Last, with four apps to test after the fact |
+
+## Where the code goes
+
+| Project | Gets | May refer to |
+| --- | --- | --- |
+| `Rhodium.Interface` | The reader: a document's text to its elements, or what's wrong and where | .NET and CSTNet, as now |
+| `Rhodium.Desktop`, new | Layout, drawing, the look, windows, menus, the session, and the Lua tables for them | `Rhodium.Common` and `Rhodium.Interface` |
+| `Rhodium.Kernel` | Canvas, mouse, keyboard, picture decoding, and the frame loop | All three |
+| `Rhodium.Airo.Kit` and `Rhodium.Airo`, new | Building and testing an app, on an ordinary computer | All but the kernel |
+
+- **The shell doesn't know there's a desktop.** `Rhodium.Common` never refers to `Rhodium.Desktop`. The app manager takes a
+  way to add to an app's `foundation` table, and the desktop hands it one. VentureOS's app manager held the desktop's windows
+  itself.
+- **Apps get two tables.** `foundation.ui` opens windows and is every app's. `foundation.desktop` opens and lists apps, for
+  Dock, and needs the `system` scope.
+- **An app has one copy.** It lives in `apps/<Name>.rproj/`, with its tests beside it, and the kernel's build puts its `App/`
+  folder in `/mnt/system/apps/`. VentureOS kept a second copy in `rootfs/`, and the two could differ.
+
+## Phases
+
+Each leaves the project building for x64 and ARM64 with its tests passing, and is checked by booting it.
+
+### Phase 1: One window
+
+`Rhodium.Desktop`, and Calculator from end to end.
+
+- The reader, for `<Interface>`, `<Window>`, `<Text>`, `<FormattedText>`, `<Button>`, `<VStack>`, `<HStack>`, and `<Style>`.
+- The palette, the accent rule for any colour, sizes, buttons, the readout, pinstripes, and shadows.
+- The painter, fonts, the pointer, and a frame loop, opened by `desktop` and left with Ctrl+Shift+Q.
+- `foundation.ui`, as far as Calculator uses it, and the spec for the elements above.
+
+**Done when** Calculator does sums by mouse and by keyboard in QEMU, a broken document is refused at the prompt with a line
+number, and leaving returns to a working prompt.
+
+**Measured here:** how long a frame takes at 1024 by 768, with and without shadows and pinstripes, and when only the pointer
+moved. VentureOS drew the whole screen for every movement of the mouse. Here, the pointer is to be drawn over a saved patch,
+so moving it costs next to nothing.
+
+### Phase 2: The session
+
+Many windows, and the parts that each decide one thing.
+
+- **Windows:** order, moving, resizing, and closing, with the front one obvious. Minimizing comes in phase 5 with Dock,
+  since nothing else can bring a window back.
+- **Keyboard:** one part decides who gets a key. It's written and tested before menus or fields exist to argue over one.
+- **Menus:** the menu bar, submenus, shortcuts, check marks, and the standard menus.
+- **Apps:** which is in front, quitting, and one that crashes, which closes without taking the desktop with it.
+- About, alerts, and words from the `.cst` tables, `<String>` included.
+
+Until Files and Dock are here, apps are opened from the prompt, before `desktop`.
+
+**Done when** Calculator and a sample app can be used side by side from the keyboard alone, one press of Escape does one
+thing, and an app made to crash leaves the other running.
+
+### Phase 3: airo
+
+`airo build` and `airo test`, from VentureOS's, run against `Rhodium.Desktop` with no screen.
+
+- Calculator's tests come first, through its window as a person would use it.
+- It adds one dependency, `System.CommandLine`, which is Microsoft's.
+
+**Done when** `airo test` passes for Calculator, and fails when its arithmetic is broken on purpose.
+
+### Phase 4: Files and Terminal
+
+- Fields and text areas, with selection, undo, and a clipboard shared by every app.
+- Lists, the icon grid, scroll bars, sidebars, and toolbars.
+- `<Slider>`, `<ProgressBar>`, `<Region>`, and `<Pane>`, which none of the four apps has. A sample app shows and tests them.
+- Files as an ordinary app that's also the default desktop app, and Terminal with a shell of its own.
+
+**Done when** Files can reach any folder, open an app, rename and delete a file, and make a folder, and Terminal runs every
+command that doesn't need the console.
+
+### Phase 5: Dock and finish
+
+- `<Panel>` and `<Shelf>`, with Dock on them, `<StatusItem>`, and minimizing. The menu bar and Dock survive any app.
+- `<Drawer>`, and notifications: toasts, the bell, and the history in a drawer. `<Scroll>` isn't due until 0.4, so the system
+  scrolls the history itself.
+- Wallpaper, glass, and the `appearance` command: light, dark, accent, pinstripes, corners, and transparency.
+- Every accent and custom colours checked for contrast, ARM64 booted, and the architecture, README, and AGENTS.md brought up
+  to date.
+
+**Done when** 0.2 is: a desktop someone can open, use, and leave, with nothing in it that can't be got out of.
+
+## How it's checked
+
+- **Tests** cover what can be decided without a screen: the reader, layout, who has the keyboard, windows' order, and
+  contrast on every accent. Drawing is tested by what it asks the painter for, not by comparing pictures.
+- **QEMU** covers the rest, driven off-screen, with pictures compared by eye to the mockups.
+- **By hand, on purpose:** odd orders, empty folders, long names, quitting halfway, and a hundred windows.
+- VentureOS's 640 or so tests of its desktop are a list of what it had to get right. Those for behaviour that's kept come
+  over with it, and those that pin its old look or format don't.
+
+## Risks
+
+- **Phase 1 is the heaviest,** since it needs a little of everything. If it grows, shadows and custom accents can move to
+  phase 2 without holding anything up.
+- **Five elements have no built-in app in 0.2:** `<Slider>`, `<ProgressBar>`, `<Region>`, `<Pane>`, and `<StatusItem>`. A
+  sample won't show what's awkward about them as well as an app would, so they may change once Settings and System Monitor
+  use them. Any that isn't ready moves to 0.4 rather than holding up the release.
+- **A sliding drawer** redraws a tall strip of glass in every frame. If phase 1's numbers say that's too much, it appears at
+  once instead.
+- **Drawing cost** isn't known. If a frame takes too long, the order to give things up is the blur of shadows, then glass.
+- **ARM64's mouse is unproven.** Nothing found says VentureOS's desktop was tried there. Phase 1 finds out, and if it doesn't
+  work, the desktop there is keyboard only, and says so.
+- **What's built into the kernel tops out near 16 MB.** VentureOS's four wallpapers take 4.6 MB, and its fonts half of one.
+  There's room, but not for many more pictures.
+- **Lua's own `io` library gets past an app's scopes.** It doesn't matter while every app is built in. It has to be settled
+  before anyone else's app runs.

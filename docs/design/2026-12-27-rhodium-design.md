@@ -1,7 +1,8 @@
 # Rhodium
 
 **Status:** agreed; 0.1's part is built, and [the architecture](../architecture.md) says how it works. **For:** 0.1 to 0.6.
-**Date:** 2026-12-27, with the look of the desktop's parts, the pinstripes, and the order of releases settled 2026-12-29.
+**Date:** 2026-12-27, with the look of the desktop's parts, the pinstripes, the drawer, and the order of releases settled
+2026-12-29.
 
 Rhodium starts over from [VentureOS](https://github.com/tonytins/VentureOS): a clean repository, the code that worked, an
 interface format of its own, a new look, and a desktop put together from smaller parts. It stays in C# on Cosmos, and
@@ -86,7 +87,7 @@ something over names where it came from.
 - The project is **Rhodium**. Namespaces start with `Rhodium`, and its apps' identifiers with `dev.tonytins.rhodium`.
 - Lua code reaches the system through a table called `foundation`, after Swift's Foundation. It isn't named for Rhodium, so a
   rename never breaks an app. Shared modules follow it, such as `foundation.args`.
-- Roundhouse and airo keep their names. Releases are named after nebulae, starting with Orion for 0.1.
+- Roundhouse and airo keep their names. Releases are named after nebulae: Orion for 0.1, and Carina for 0.2.
 
 ## The desktop's structure
 
@@ -121,11 +122,11 @@ The session puts these together and decides none of their rules:
 
 | Release | Parts |
 | --- | --- |
-| 0.2 | `<Window>`, `<Panel>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; colour and size roles, and ready-made styles |
+| 0.2 | `<Window>`, `<Panel>`, `<Drawer>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; colour and size roles, and ready-made styles |
 | 0.4 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
 | 0.5 | `<Shell>` |
 
-Left out: Hudini's grid of controls, since `<Grid>` already means a grid of items to choose from. `<Drawer>` is still open.
+Left out: Hudini's grid of controls, since `<Grid>` already means a grid of items to choose from.
 
 The table is an order, not a gate. A control doesn't need an app that uses it to go in, and one that isn't ready doesn't hold
 up its release.
@@ -137,6 +138,36 @@ up its release.
   button is for a window with no form. A document that uses both for different buttons is refused.
 - **Focus.** Tab moves within the front window and never wanders into the menu bar or dock. Arrow keys stay in the list,
   popup, or slider that has them.
+
+### `<Drawer>`
+
+A tall panel that slides in from the left or right edge of the screen. It takes the place of `<Window>`, and started from
+Hudini's. The notification history is the first one.
+
+```xml
+<Interface version="1">
+  <Drawer width="300" height="500" edge="right"/>
+  …
+</Interface>
+```
+
+- **What it holds.** It keeps its width, and is laid out as tall as the room from the menu bar to the bottom of the screen.
+  It has no title field, sidebar, panes, or menus. A default or cancel button refuses the document, since Enter would press
+  something nobody had read.
+- **Where it goes.** Over windows, or an open one would hide it. The dock, alerts, the menu bar, and the lock screen stay
+  above it. It doesn't move windows.
+- **Opening.** A button, a menu item, or an icon in the menu bar opens it, and the same one closes it. There's no handle. Any
+  app can have one, but only opens it in answer to something the person did, so it can't land on their work.
+- **One at a time.** Opening another closes the first.
+- **Closing.** Escape or a click outside also closes it, and the click still does what it would have. The system closes it,
+  so an app can't refuse.
+- **Keyboard.** It has the keyboard while it's open, and Tab stays inside it. Closing it gives the keyboard back to where it
+  was, unless a click put it somewhere else.
+- **Sliding** takes 0.2 seconds, or none with motion off. Its controls answer once it has arrived, so a button never slides
+  under the pointer and gets pressed.
+
+Swiping one in needs a touchscreen or a trackpad that reports gestures, and Cosmos 3.0.99 has neither. It can be added
+without changing the format.
 
 ### `<Shell>`
 
@@ -256,6 +287,7 @@ mode. The mockup's blue is the example to match:
 | Icon grid | Cells 78 by 82, with icons 48 across |
 | Alert | 340 wide |
 | Status panel | 268 wide |
+| Notifications | A drawer 300 wide, with cards 280 wide and 8 apart |
 | Window buttons | 11 across, at the left |
 
 There's one weight of Open Sans, so bold text is drawn twice, a pixel apart, as in VentureOS.
@@ -276,8 +308,14 @@ the alternate tone, and `=` as the default.
   has to work on every accent. Behind another window, both are neutral. A long name is shortened.
 - **Alerts and About** put their buttons at the bottom right, the default last. When the other button would lose something,
   the default is the one that keeps it.
-- **Status panels** are the toast's glass at 86%, joined to the menu bar as a menu is. The notification history is one.
-  Without any, it says `No notifications`.
+- **Status panels** are glass at 86%, joined to the menu bar as a menu is.
+- **Drawers** are the same glass, with a line and a shadow on the side facing the screen, and standard controls.
+- **The bell**, at the right end of the menu bar, opens the notification history. It's an outline, filled in when something
+  new has arrived, and takes the accent while the drawer is open. The clock beside it is only a clock.
+- **Notifications** are cards, the same as a toast and in the history: the app's icon and name, the time, and up to three
+  lines. A card is solid, white in light with a `#B9BDC6` edge, and `#2A2E37` in dark with a `#0F1115` one.
+- **The history** has a card for each app, newest first. More from the same app show as edges under it, and a click spreads
+  them out. Without any, it says `No notifications`. What arrives while it's open goes straight in, with no toast.
 
 ### Shadows
 
@@ -298,8 +336,8 @@ window and theme, then drawn as pictures. If QEMU still struggles, the blur shri
 - **Where they go** is a window's body, and nowhere else: not a bar, box, pane, sidebar, list, status line, field, readout,
   or menu. A window whose panes cover it, such as Files, has none.
 - They're on unless turned off in Settings, by the `appearance` command, or in `appearance.xml`.
-- **Glass** stays on the menu bar when it's set to translucent, the dock, toasts, the notification history, and status
-  panels. It isn't used on windows or menus. Reduce Transparency makes all of it opaque.
+- **Glass** stays on the menu bar when it's set to translucent, the dock, drawers, and status panels. It isn't used on
+  windows, menus, or toasts. Reduce Transparency makes all of it opaque.
 
 ## Releases
 
@@ -315,11 +353,11 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 
 ## Risks
 
-- **0.2 is large.** The format, the drawing, and the session arrive at once. It needs a plan of its own, with the smallest
-  window that works as its first step.
-- **Untried controls.** The mockups cover windows, buttons, fields, lists, sliders, progress bars, the readout, menus, scroll
-  bars, toolbars, the icon grid, alerts, and status panels. Tooltips, tabs, checkboxes, popups, forms, and shell screens need
-  one before they're drawn.
+- **0.2 is large.** The format, the drawing, and the session arrive at once. [Its plan](2026-12-29-desktop-design.md) starts
+  with the smallest window that works as its first step.
+- **Untried controls.** The mockups cover windows, buttons, fields, lists, sliders, progress bars, the readout, menus,
+  scroll bars, toolbars, the icon grid, alerts, status panels, and the notification drawer. An app's own drawer, tooltips,
+  tabs, checkboxes, popups, forms, and shell screens need one before they're drawn.
 - **Custom accents.** Any colour can be chosen, so the accent rule has to be tested well past the nine.
 - **Small targets.** Rows and buttons are compact. A row takes a click across its whole width, and everything works from the
   keyboard.
