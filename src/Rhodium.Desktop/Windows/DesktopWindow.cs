@@ -19,7 +19,13 @@ public sealed class DesktopWindow
 
     public InterfaceView View { get; }
 
-    /// <summary>Told the name of each button that's pressed.</summary>
+    /// <summary>The app it belongs to, or <see langword="null"/> when it's the system's.</summary>
+    public DesktopApp? App { get; init; }
+
+    /// <summary>Whether it's an alert, which its app's other windows wait behind until it's answered.</summary>
+    public bool IsAlert { get; init; }
+
+    /// <summary>Told the name of each button that's pressed, and each menu item that's chosen.</summary>
     public Action<string>? Pressed { get; init; }
 
     /// <summary>Told once it has closed, however that happened.</summary>
@@ -30,6 +36,8 @@ public sealed class DesktopWindow
 
     /// <summary>Where it is, title bar included, without the line around it or its shadow.</summary>
     public Rect Area { get; private set; }
+
+    public Rect TitleBar => Area with { Height = DesktopLook.TitleBarHeight };
 
     /// <summary>Where its interface goes.</summary>
     public Rect Content => new(
@@ -45,9 +53,22 @@ public sealed class DesktopWindow
     /// <summary>What a click has to land on to close it, which is easier to hit than the button is.</summary>
     public Rect CloseTarget => new(Area.X, Area.Y, 28, DesktopLook.TitleBarHeight);
 
+    /// <summary>What resizes it, in its bottom right corner. It's empty when the window keeps its size.</summary>
+    public Rect Grip => View.Document.Window.IsResizable
+        ? new(Area.Right - DesktopLook.GripSize, Area.Bottom - DesktopLook.GripSize, DesktopLook.GripSize, DesktopLook.GripSize)
+        : default;
+
     internal void Place(int x, int y)
     {
-        Area = new Rect(x, y, View.Document.Width, View.Document.Height + DesktopLook.TitleBarHeight);
+        Area = new Rect(x, y, View.Width, View.Height + DesktopLook.TitleBarHeight);
         IsPlaced = true;
+    }
+
+    /// <summary>Makes its content a size, as near as the document allows.</summary>
+    internal void Resize(int width, int height)
+    {
+        var limits = View.Document.Window;
+        View.Resize(Math.Max(limits.MinWidth, width), Math.Max(limits.MinHeight, height));
+        Place(Area.X, Area.Y);
     }
 }

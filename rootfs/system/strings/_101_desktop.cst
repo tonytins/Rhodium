@@ -1,0 +1,26 @@
+// The desktop's own words. It asks for each by its key, so keep the keys and change the text. A key that's missing shows as
+// 101:key, and is reported on the serial port. %s is filled in, such as the app's name in "Quit %s".
+
+// The standard menus' titles.
+file ^File^
+edit ^Edit^
+view ^View^
+help ^Help^
+
+// Their own items.
+closeWindow ^Close Window^
+
+// The system's menu, and the window about it.
+aboutSystem ^About Rhodium^
+systemDescription ^A hobby operating system written in C#.^
+returnToShell ^Return to Shell^
+
+// An app's menu, and the window about it.
+aboutApp ^About %s^
+quitApp ^Quit %s^
+version ^Version %s^
+
+// Alerts.
+ok ^OK^
+appCrashed ^%s crashed^
+appCrashedWhy ^Its code kept failing, so it was closed.^

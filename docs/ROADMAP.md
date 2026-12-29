@@ -25,7 +25,7 @@ code name after a nebula. 0.1 is Orion, and 0.2 is Carina.
 Each phase leaves the project building, with its tests passing.
 
 - [x] Phase 1: One window. The interface format's first elements, the look, and Calculator, opened by `desktop`.
-- [ ] Phase 2: The session. Many windows, the keyboard, menus, and apps that come and go.
+- [x] Phase 2: The session. Many windows, the keyboard, menus, and apps that come and go.
 - [ ] Phase 3: airo. Building and testing apps on an ordinary computer.
 - [ ] Phase 4: Files and Terminal, and the controls they need.
 - [ ] Phase 5: Dock, notifications, wallpaper, and the finish.

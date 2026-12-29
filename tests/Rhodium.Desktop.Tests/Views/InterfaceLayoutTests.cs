@@ -72,6 +72,28 @@ public sealed class InterfaceLayoutTests
     }
 
     [Fact]
+    public void WhatsHeldToAnEdgeFollowsItAsTheWindowIsResized()
+    {
+        var view = View("""
+            <Text name="wide" x="10" y="0" right="20"/>
+            <Button name="corner" right="10" bottom="10" width="50"/>
+            <FormattedText name="fills" x="0" y="40" right="0" bottom="60"/>
+            <HStack right="10" bottom="50" width="100"><Button name="a"/></HStack>
+            """);
+        Assert.Equal((370, 340, 200), (Area(view, "wide").Width, Area(view, "corner").X, Area(view, "fills").Height));
+
+        view.Resize(500, 200);
+
+        Assert.Equal(new Rect(10, 0, 470, 17), Area(view, "wide"));
+        Assert.Equal(new Rect(440, 163, 50, 27), Area(view, "corner"));
+        Assert.Equal(new Rect(0, 40, 500, 100), Area(view, "fills"));
+        Assert.Equal(new Rect(390, 123, 100, 27), Area(view, "a"));
+
+        view.Resize(5, 5);
+        Assert.Equal((0, 0), (Area(view, "wide").Width, Area(view, "fills").Height));
+    }
+
+    [Fact]
     public void ARowWithNoRoomLeftGivesNothingRatherThanLess()
     {
         var view = View("""<HStack x="0" y="0" width="20"><Button name="a" width="50"/><Button name="b"/></HStack>""");

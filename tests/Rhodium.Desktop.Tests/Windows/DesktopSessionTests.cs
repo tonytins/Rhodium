@@ -14,7 +14,7 @@ public sealed class DesktopSessionTests
     private readonly List<string> events = [];
     private readonly DesktopSession session;
 
-    public DesktopSessionTests() => session = new DesktopSession(1000, 800, windows, Look);
+    public DesktopSessionTests() => session = new DesktopSession(1000, 800, windows, Look, TestDialogs.For(windows));
 
     private DesktopWindow Open(string title, int width = 200, int height = 100, Action? pressed = null)
     {
@@ -54,8 +54,8 @@ public sealed class DesktopSessionTests
 
         Update();
 
-        Assert.Equal(new Rect(400, 337, 200, 126), first.Area);
-        Assert.Equal((426, 363), (second.Area.X, second.Area.Y));
+        Assert.Equal(new Rect(400, 348, 200, 126), first.Area);
+        Assert.Equal((426, 374), (second.Area.X, second.Area.Y));
         Assert.Equal(second, windows.Front);
     }
 
@@ -69,7 +69,7 @@ public sealed class DesktopSessionTests
         var again = Open("Again");
         Update();
 
-        Assert.Equal((400, 337), (again.Area.X, again.Area.Y));
+        Assert.Equal((400, 348), (again.Area.X, again.Area.Y));
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class DesktopSessionTests
 
         Update();
 
-        Assert.Equal((0, 0), (window.Area.X, window.Area.Y));
+        Assert.Equal((0, DesktopLook.MenuBarHeight), (window.Area.X, window.Area.Y));
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class DesktopSessionTests
 
         Update();
 
-        Assert.All(windows.Windows, window => Assert.Equal(window.Area, window.Area.Intersect(new Rect(0, 0, 1000, 800))));
+        Assert.All(windows.Windows, window => Assert.Equal(window.Area, window.Area.Intersect(new Rect(0, DesktopLook.MenuBarHeight, 1000, 800 - DesktopLook.MenuBarHeight))));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public sealed class DesktopSessionTests
     }
 
     [Fact]
-    public void ControlWClosesTheFrontWindowAndTheLastOneEndsTheDesktop()
+    public void ControlWClosesTheFrontWindowAndTheDesktopStays()
     {
         Open("First");
         Open("Second");
@@ -145,7 +145,9 @@ public sealed class DesktopSessionTests
         Assert.False(session.IsFinished);
 
         Update(keys: Letter('w'));
-        Assert.True(session.IsFinished);
+        Update(keys: Letter('w'));
+        Assert.Empty(windows.Windows);
+        Assert.False(session.IsFinished);
     }
 
     [Fact]
@@ -224,7 +226,7 @@ public sealed class DesktopSessionTests
 
         session.Draw(painter);
 
-        var (text, x, _, _, _) = painter.Texts[0];
+        var (text, x, _, _, _) = painter.Texts.First(drawn => drawn.Text.StartsWith("A title", StringComparison.Ordinal));
         Assert.EndsWith("…", text, StringComparison.Ordinal);
         Assert.True(x >= window.CloseTarget.Right);
         Assert.True(x + painter.Typeface.Measure(text, 13) <= window.Area.Right);
@@ -240,6 +242,238 @@ public sealed class DesktopSessionTests
         session.Draw(painter);
 
         Assert.Equal(new Rect(0, 0, 1000, 800), painter.Clip);
-        Assert.Equal(window.Content, painter.Texts[^1].Clip);
+        Assert.Equal([window.Content], painter.Fills.Zip(painter.FillClips).Where(fill => fill.First.Paint == Look.AccentFace.Paint).Select(fill => fill.Second));
+    }
+
+    private DesktopWindow OpenAlert(DesktopWindow over)
+    {
+        var alert = new DesktopWindow("Alert", View("""<Button name="no" x="0" y="0" width="50" keys="Escape" default="true"/>"""))
+        {
+            App = over.App,
+            IsAlert = true,
+            Pressed = name => events.Add($"Alert: {name}"),
+        };
+        windows.Open(alert);
+        return alert;
+    }
+
+    private DesktopWindow OpenFor(DesktopApp app, string contents, string attributes = "")
+    {
+        DesktopWindow window = new(app.Name, View(contents, attributes)) { App = app, Pressed = name => events.Add($"{app.Name}: {name}") };
+        windows.Open(window);
+        return window;
+    }
+
+    private static InterfaceView View(string contents, string attributes = "") => new(InterfaceReader.Parse(
+        $"<Interface><Window width=\"200\" height=\"100\" {attributes}/>{contents}</Interface>"), new FakeTypeface());
+
+    private DesktopApp App(string name) => new(name) { Quit = () => events.Add($"{name} quit") };
+
+    private static KeyPress Key(DesktopKey key, bool control = false, bool shift = false, bool alt = false) =>
+        new(key, '\0', control, shift, alt);
+
+    [Fact]
+    public void OneEscapeDoesOneThing()
+    {
+        OpenFor(App("A"), """
+            <Button name="stop" x="0" y="0" width="50" keys="Escape"/>
+            <Menu title="Shapes"><Menu title="More"><MenuItem name="square" title="Square"/></Menu></Menu>
+            """);
+        Update(keys: [Key(DesktopKey.F10), Key(DesktopKey.Left), Key(DesktopKey.Right), Key(DesktopKey.Left), Key(DesktopKey.Right)]);
+
+        // To the last menu, and into its submenu.
+        Update(keys: [Key(DesktopKey.Left), Key(DesktopKey.Right)]);
+        Assert.Equal(2, session.Menus.Open.Count);
+
+        Update(keys: Key(DesktopKey.Escape));
+        Assert.Single(session.Menus.Open);
+        Update(keys: Key(DesktopKey.Escape));
+        Assert.False(session.Menus.IsOpen);
+        Assert.Empty(events);
+        Update(keys: Key(DesktopKey.Escape));
+        Assert.Equal(["A: stop"], events);
+    }
+
+    [Fact]
+    public void AMenusShortcutChoosesItAndTheWindowDoesntHearIt()
+    {
+        var window = OpenFor(App("A"), """
+            <Button name="n" x="0" y="0" width="50" keys="n"/>
+            <Menu role="file"><MenuItem name="new" title="New" shortcut="Ctrl+N"/></Menu>
+            """);
+
+        Update(keys: Letter('n'));
+        Assert.Equal(["A: new"], events);
+
+        window.View.SetMenuDisabled("new", true);
+        Update(keys: Letter('n'));
+        Assert.Equal(["A: new"], events);
+    }
+
+    [Fact]
+    public void ControlQAsksTheAppInFrontToQuit()
+    {
+        OpenFor(App("A"), "");
+        OpenFor(App("B"), "");
+
+        Update(keys: [Letter('q'), Key(DesktopKey.Tab, alt: true), Letter('q')]);
+
+        Assert.Equal(["B quit", "A quit"], events);
+    }
+
+    [Fact]
+    public void AltTabComesToEveryWindowAndShiftGoesBack()
+    {
+        var all = new[] { Open("A"), Open("B"), Open("C") };
+        List<DesktopWindow?> seen = [];
+        for (var press = 0; press < 3; press++)
+        {
+            Update(keys: Key(DesktopKey.Tab, alt: true));
+            seen.Add(windows.Front);
+        }
+
+        Assert.Equal([all[1], all[0], all[2]], seen);
+        Update(keys: [Key(DesktopKey.Tab, alt: true), Key(DesktopKey.Tab, shift: true, alt: true)]);
+        Assert.Equal(all, windows.Windows);
+    }
+
+    [Fact]
+    public void AnAlertHoldsUpItsOwnAppAndNoOther()
+    {
+        var other = OpenFor(App("Other"), """<Button name="go" x="0" y="0" width="200" height="100" default="true"/>""");
+        var window = OpenFor(App("A"), """<Button name="go" x="0" y="0" width="200" height="100"/>""");
+        var alert = OpenAlert(window);
+        Update();
+
+        // Clicking what's waiting, even its close button, only brings the alert back.
+        windows.Raise(other);
+        windows.Move(window, 0, 100, 1000, 800);
+        Click(window.Content.X + 2, window.Content.Y + 2);
+        Assert.Equal([other, window, alert], windows.Windows);
+        Click(window.CloseButton.X + 3, window.CloseButton.Y + 3);
+        Assert.Empty(events);
+
+        Update(keys: [Key(DesktopKey.Tab, alt: true), Key(DesktopKey.Enter)]);
+        Assert.Equal(["Other: go"], events);
+        Update(keys: [Key(DesktopKey.Tab, alt: true), Key(DesktopKey.Escape)]);
+        Assert.Equal(["Other: go", "Alert: no"], events);
+        Assert.Equal([other, window, alert], windows.Windows);
+    }
+
+    [Fact]
+    public void AWindowThatOpensDuringAnAlertGoesBehindIt()
+    {
+        var app = App("A");
+        var alert = OpenAlert(OpenFor(app, ""));
+
+        var late = OpenFor(app, "");
+
+        Assert.Equal(alert, windows.Front);
+        Assert.True(windows.IsWaiting(late));
+    }
+
+    [Fact]
+    public void DraggingATitleBarMovesTheWindowAndNeverLosesIt()
+    {
+        var window = Open("A");
+        Update();
+        var (x, y) = (window.Area.X + 100, window.Area.Y + 10);
+
+        Update(x, y, isDown: true);
+        Update(x - 50, y + 20, isDown: true);
+        Assert.Equal((350, 368), (window.Area.X, window.Area.Y));
+
+        Update(x, 0, isDown: true);
+        Assert.Equal(DesktopLook.MenuBarHeight, window.Area.Y);
+        Update(999, 799, isDown: true);
+        Assert.True(window.TitleBar.Intersect(new Rect(0, 0, 1000, 800)) is { Width: >= WindowManager.LeastShown, Height: DesktopLook.TitleBarHeight });
+
+        Update(999, 799);
+        Update(500, 500);
+        Assert.NotEqual(500, window.Area.X + 100);
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public void TheCornerResizesDownToTheLeast()
+    {
+        var window = OpenFor(App("A"), "", "resizable=\"true\" minWidth=\"150\"");
+        Update();
+        var (x, y) = (window.Area.Right - 3, window.Area.Bottom - 3);
+
+        Update(x, y, isDown: true);
+        Update(x + 40, y + 30, isDown: true);
+        Assert.Equal((240, 130), (window.View.Width, window.View.Height));
+
+        Update(0, 0, isDown: true);
+        Assert.Equal((150, 100), (window.View.Width, window.View.Height));
+        Assert.Equal(150, window.Area.Width);
+    }
+
+    [Fact]
+    public void TheKeyboardMovesAndResizesToo()
+    {
+        var window = OpenFor(App("A"), "", "resizable=\"true\"");
+        var still = OpenFor(App("B"), "");
+        Update();
+        var before = window.Area;
+
+        Update(keys: Key(DesktopKey.Right, control: true, shift: true, alt: true));
+        Assert.Equal(200, still.View.Width);
+
+        windows.Raise(window);
+        Update(keys: [Key(DesktopKey.Left, control: true, alt: true), Key(DesktopKey.Down, control: true, shift: true, alt: true)]);
+        Assert.Equal(before with { X = before.X - 24, Height = before.Height + 24 }, window.Area);
+    }
+
+    [Fact]
+    public void AClickOutsideAMenuOnlyClosesIt()
+    {
+        var window = Open("A");
+        Update(keys: Key(DesktopKey.F10));
+
+        Click(window.Content.X + 2, window.Content.Y + 2);
+        Assert.False(session.Menus.IsOpen);
+        Assert.Empty(events);
+
+        Click(window.Content.X + 2, window.Content.Y + 2);
+        Assert.Equal(["A: go"], events);
+    }
+
+    [Fact]
+    public void AMenuChosenWithTheMouseReachesTheWindow()
+    {
+        OpenFor(App("A"), """<Menu title="Shapes"><MenuItem name="square" title="Square"/></Menu>""");
+        Update();
+        var title = session.Menus.Titles[^1];
+
+        Update(title.X + 2, 5, isDown: true);
+        var row = session.Menus.Open[0].RowAt(0);
+        Update(row.X + 5, row.Y + 5, isDown: true);
+        Update(row.X + 5, row.Y + 5);
+
+        Assert.Equal(["A: square"], events);
+    }
+
+    [Fact]
+    public void WithNothingOpenThereIsStillAWayOut()
+    {
+        Update(keys: [Key(DesktopKey.F10), Key(DesktopKey.Down), Key(DesktopKey.Enter)]);
+
+        Assert.True(session.IsFinished);
+    }
+
+    [Fact]
+    public void TheMenuBarIsDrawnOverTheWindows()
+    {
+        Open("A");
+        Update(keys: Key(DesktopKey.F10));
+        RecordingPainter painter = new();
+
+        session.Draw(painter);
+
+        Assert.True(painter.Fills.FindLastIndex(fill => fill.Paint == Look.WindowBody) <
+            painter.Fills.FindIndex(fill => fill.Area == new Rect(0, 0, 1000, DesktopLook.MenuBarHeight)));
+        Assert.Contains(painter.Texts, drawn => drawn.Text == "Ctrl+Shift+Q");
     }
 }

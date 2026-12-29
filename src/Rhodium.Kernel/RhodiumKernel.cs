@@ -1,5 +1,7 @@
+using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Windows;
+using Rhodium.Interface.Strings;
 using Rhodium.Kernel.Desktop;
 using Rhodium.Kernel.Network;
 using Rhodium.Kernel.Storage;
@@ -95,11 +97,13 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         CosmosTypeface typeface = new(paths.InterfaceFont);
         HeldOutput held = new();
         WindowManager windows = new();
-        AppWindows appWindows = new(windows, typeface, held, KernelLog.WriteSerialLine);
+        DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
+        Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
+        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings);
         AppearanceCommand appearance = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         opened.Register(appearance);
-        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, typeface, held, () => appearance.Current));
+        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, dialogs, typeface, held, () => appearance.Current));
         return opened;
     }
 

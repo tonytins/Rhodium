@@ -30,15 +30,17 @@ public sealed class AppWindowsTests : IDisposable
     private readonly WindowManager windows = new();
     private readonly Supervisor supervisor = new(() => TimeSpan.Zero);
     private readonly AppWindows appWindows;
+    private readonly Dialogs dialogs;
     private readonly AppManager apps;
     private readonly DesktopSession session;
 
     public AppWindowsTests()
     {
         Directory.CreateDirectory(root);
-        appWindows = new AppWindows(windows, new FakeTypeface(), held, log.Add);
+        dialogs = TestDialogs.For(windows);
+        appWindows = new AppWindows(windows, dialogs, held, log.Add);
         apps = new AppManager(root, new RuntimeCommands(_ => false), supervisor, addToApp: appWindows.AddTo);
-        session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()));
+        session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs);
     }
 
     public void Dispose()
@@ -116,10 +118,21 @@ public sealed class AppWindowsTests : IDisposable
     [InlineData("""foundation.ui.open("../Info.xml")""", "needs a file in Contents/Resources")]
     [InlineData("""foundation.ui.open("main.uix", "Title")""", "options are a table")]
     [InlineData("""foundation.ui.open("main.uix"):setText("cuont", "1")""", "there's nothing called \"cuont\" in main.uix")]
-    [InlineData("""foundation.ui.open("main.uix"):on("count", print)""", "\"count\" in main.uix isn't a button")]
+    [InlineData("""foundation.ui.open("main.uix"):on("count", print)""", "\"count\" in main.uix isn't a button or a menu item")]
     [InlineData("""foundation.ui.open("main.uix"):on("add")""", "needs a function for \"add\"")]
     [InlineData("""foundation.ui.open("main.uix"):setChecked("add", 1)""", "needs true or false")]
     [InlineData("""foundation.ui.open("main.uix").text("count")""", "with a colon")]
+    [InlineData("""foundation.ui.alert("Hello")""", "needs a table")]
+    [InlineData("""foundation.ui.alert({})""", "needs a title")]
+    [InlineData("""foundation.ui.alert({ title = {} })""", "title has to be text")]
+    [InlineData("""foundation.ui.alert({ title = "A", buttons = "B" })""", "buttons are a table")]
+    [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", 3 } })""", "buttons have to be text")]
+    [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", "C", "D", "E" }, cancel = 1 })""", "can have 3 buttons")]
+    [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", "C" } })""", "needs cancel")]
+    [InlineData("""foundation.ui.alert({ title = "A", buttons = { "B", "C" }, cancel = 3 })""", "needs cancel")]
+    [InlineData("""foundation.ui.alert({ title = "A" }, "B")""", "second argument is the function")]
+    [InlineData("""while true do foundation.ui.open("main.uix") end""", "100 windows are open")]
+    [InlineData("""while true do foundation.ui.alert({ title = "A" }) end""", "100 windows are open")]
     [InlineData("""local w = foundation.ui.open("main.uix") w:close() w:close() w:text("count")""", "the window is closed")]
     public void AMistakeSaysWhatItIsAndLeavesNothingOpen(string script, string expected)
     {
@@ -184,11 +197,119 @@ public sealed class AppWindowsTests : IDisposable
 
         Press(DesktopKey.Enter);
 
-        Assert.Empty(windows.Windows);
+        Assert.True(Assert.Single(windows.Windows) is { IsAlert: true, App: null });
         Assert.Empty(apps.Running);
         var written = Written();
         Assert.Contains("broken", written, StringComparison.Ordinal);
         Assert.EndsWith("Counter crashed: its code failed 3 times within a minute.", written, StringComparison.Ordinal);
+    }
+
+    private const string Ask = """
+        local window = foundation.ui.open("main.uix")
+        window:on("add", function()
+          foundation.ui.alert({ title = "Sure?", buttons = { "Delete", "Cancel", "Keep" }, cancel = 2 }, function(button)
+            window:setText("count", button)
+          end)
+        end)
+        """;
+
+    [Theory]
+    [InlineData(DesktopKey.Enter, "3")]
+    [InlineData(DesktopKey.Escape, "2")]
+    public void AnAlertAnswersWithItsButton(DesktopKey key, string expected)
+    {
+        Open(Ask);
+        Press(DesktopKey.Enter);
+        Assert.True(windows.Front!.IsAlert);
+
+        Press(key);
+
+        Assert.Equal(expected, Count());
+        Assert.Single(apps.Running);
+    }
+
+    [Fact]
+    public void ClosingAnAlertCancelsIt()
+    {
+        Open(Ask);
+        Press(DesktopKey.Enter);
+
+        windows.Close(windows.Front!);
+
+        Assert.Equal("2", Count());
+    }
+
+    [Fact]
+    public void AnAppThatQuitsDuringAnAlertIsntAnswered()
+    {
+        Open("""
+            foundation.ui.open("main.uix")
+            foundation.ui.alert({ title = "Sure?" }, function() print("answered") end)
+            """);
+        dialogs.ShowAbout(windows.Front!.App!);
+        Assert.Equal(3, windows.Windows.Count);
+
+        session.Update(new DesktopInput(0, 0, false, [new KeyPress(DesktopKey.Character, 'q', Control: true)], TimeSpan.Zero));
+        Assert.Single(apps.Running);
+        appWindows.Tick(supervisor);
+
+        Assert.Empty(apps.Running);
+        Assert.Empty(windows.Windows);
+        Assert.Equal("", Written());
+    }
+
+    [Fact]
+    public void AnAppWithOnlyAnAboutWindowLeftHasFinished()
+    {
+        Open("""foundation.ui.open("main.uix")""");
+        var window = windows.Front!;
+        dialogs.ShowAbout(window.App!);
+        dialogs.ShowAbout(window.App!);
+        Assert.Equal(2, windows.Windows.Count);
+
+        windows.Close(window);
+        appWindows.Tick(supervisor);
+
+        Assert.Empty(apps.Running);
+        Assert.Empty(windows.Windows);
+    }
+
+    [Fact]
+    public void MenuItemsAnswerAndAreCheckedAndTurnedOff()
+    {
+        Open("""
+            local window = foundation.ui.open("main.uix")
+            window:on("loud", function(event) window:setText("count", event.name) end)
+            window:setChecked("loud", true)
+            window:setDisabled("more", true)
+            """, Counter.Replace("</Interface>", """
+            <Menu role="view"><MenuItem name="loud" title="Loud" shortcut="Ctrl+L"/>
+            <Menu name="more" title="More"><MenuItem name="in" title="In" shortcut="Ctrl+I"/></Menu></Menu></Interface>
+            """, StringComparison.Ordinal));
+
+        session.Update(new DesktopInput(0, 0, false, [new KeyPress(DesktopKey.Character, 'l', Control: true)], TimeSpan.Zero));
+
+        Assert.Equal("loud", Count());
+        Assert.True(session.Menus.Find(new KeyPress(DesktopKey.Character, 'l', Control: true))!.IsChecked);
+
+        // What's in a menu that's turned off is turned off too.
+        Assert.True(session.Menus.Find(new KeyPress(DesktopKey.Character, 'i', Control: true))!.IsDisabled);
+    }
+
+    [Fact]
+    public void WordsComeFromTheAppsTables()
+    {
+        var resources = Path.Combine(root, "Counter.app", "Contents", "Resources");
+        Directory.CreateDirectory(resources);
+        File.WriteAllText(Path.Combine(resources, "_1_counter.cst"), "start ^None yet^\n");
+
+        Open("""foundation.ui.open("main.uix")""", """
+            <Interface><Window width="99" height="99"/><String name="start" table="1" key="start"/><String name="b" table="1" key="gone"/>
+            <Text name="count" x="0" y="0" width="99" string="start"/></Interface>
+            """);
+
+        Assert.Equal("None yet", Count());
+        Assert.Equal(["Counter: main.uix, there's no text for 1:gone."], log);
     }
 
     [Fact]

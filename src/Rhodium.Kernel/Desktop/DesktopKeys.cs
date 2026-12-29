@@ -31,6 +31,11 @@ internal static class DesktopKeys
             Key.Enter => DesktopKey.Enter,
             Key.Escape => DesktopKey.Escape,
             Key.Tab => DesktopKey.Tab,
+            Key.LeftArrow => DesktopKey.Left,
+            Key.RightArrow => DesktopKey.Right,
+            Key.UpArrow => DesktopKey.Up,
+            Key.DownArrow => DesktopKey.Down,
+            Key.F10 => DesktopKey.F10,
             _ => null,
         };
         if (special is { } known)
@@ -47,6 +52,8 @@ internal static class DesktopKeys
         Key.H => 'h', Key.I => 'i', Key.J => 'j', Key.K => 'k', Key.L => 'l', Key.M => 'm', Key.N => 'n',
         Key.O => 'o', Key.P => 'p', Key.Q => 'q', Key.R => 'r', Key.S => 's', Key.T => 't', Key.U => 'u',
         Key.V => 'v', Key.W => 'w', Key.X => 'x', Key.Y => 'y', Key.Z => 'z',
+        Key.D0 => '0', Key.D1 => '1', Key.D2 => '2', Key.D3 => '3', Key.D4 => '4',
+        Key.D5 => '5', Key.D6 => '6', Key.D7 => '7', Key.D8 => '8', Key.D9 => '9',
         _ => '\0',
     };
 }

@@ -1,6 +1,6 @@
 # Rhodium's architecture
 
-How the system works today: it boots to a command shell that runs Lua, and `desktop` opens a first, small desktop. Where this page and the
+How the system works today: it boots to a command shell that runs Lua, and `desktop` opens a desktop with windows and menus. Where this page and the
 code differ, the code is right and this page needs fixing. What's planned is in [the roadmap](ROADMAP.md) and
 [the designs](design/README.md).
 
@@ -9,10 +9,10 @@ code differ, the code is right and this page needs fixing. What's planned is in 
 ```mermaid
 flowchart TD
     Kernel["Rhodium.Kernel<br/>boot, disk, keyboard, network, screen, mouse"]
-    Desktop["Rhodium.Desktop<br/>look, layout, drawing, windows"]
+    Desktop["Rhodium.Desktop<br/>look, layout, drawing, windows, menus"]
     Common["Rhodium.Common<br/>shell, Lua, apps, processes"]
     Interface["Rhodium.Interface<br/>documents, XML, string tables"]
-    Files["rootfs/system<br/>Lua commands, modules, init.lua, fonts"]
+    Files["rootfs/system<br/>Lua commands, modules, init.lua, fonts, words"]
     Apps["apps<br/>built-in apps"]
     Cosmos["Cosmos<br/>drivers, memory, files, network stack"]
     Kernel --> Desktop --> Common --> Interface
@@ -127,10 +127,26 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `InterfaceReader`, in `Rhodium.Interface` | What a `.uix` document says, or what's wrong with it. [The spec](interface/README.md) has the format |
 | `InterfaceLayout` | Where each element goes |
 | `InterfaceView` | What's checked, turned off, held down, or has the keyboard, and which button was pressed |
-| `WindowManager` | Which windows are open, their order, and where they are |
-| `DesktopSession` | Which of those the mouse or a key is for |
+| `KeyboardOwner` | Who gets a key |
+| `MenuBar` | Which menus are open, which line is lit, and which was chosen |
+| `StandardMenus` | What's in the menu bar for the window in front |
+| `WindowManager` | Which windows are open, their order, where they are, and which wait on an alert |
+| `WindowMouse` | What the mouse does to a window: raise, press, close, move, or resize |
+| `Dialogs` | What an alert or an About window says, and how big it is |
+| `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
 | `DesktopLook` | Every colour and size, from the theme and accent someone chose |
 | `AppWindows` | Which windows are whose, and when an app is finished |
+| `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
+
+**A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open;
+the desktop's own keys; a menu's shortcut; then the window in front.
+
+| Key | Does |
+| --- | --- |
+| F10 | Opens the menu bar |
+| Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back |
+| Ctrl+Alt+arrow | Moves the window in front. With Shift, resizes it |
+| Ctrl+W, Ctrl+Q | Closes the window, or quits its app |
 
 - **A frame** takes what the mouse and keyboard did, updates, then draws if anything looks different. Drawing changes nothing.
   With nothing new, the processor sleeps until the next interrupt.
@@ -139,11 +155,14 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 - **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.
-- **Windows outlast a visit.** Ctrl+Shift+Q goes back to the prompt with apps still open. When no window is left, it goes back
-  by itself.
+- **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Shell in the system's menu, goes back to the prompt with apps still
+  open. Apps are opened from the prompt, before `desktop`.
+- **An alert** holds up its own app's windows and no others. The system's hold up nothing.
+- **An app that crashes** is closed between frames, and an alert says so. Its errors are at the prompt.
+- **An app that quits** goes between frames too, once none of its code is running.
 - Leaving writes how long frames took to the serial port.
 
-Windows don't move yet, and there's no menu bar, dock, or wallpaper.
+There's no dock or wallpaper yet, and windows can't be minimized.
 
 ## Network
 

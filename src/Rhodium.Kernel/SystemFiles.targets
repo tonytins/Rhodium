@@ -14,6 +14,9 @@
       <SystemPath>%(RecursiveDir)%(Filename)%(Extension)</SystemPath>
     </SystemFile>
     <AppFile Include="$(MSBuildThisFileDirectory)../../apps/**/*" Exclude="$(MSBuildThisFileDirectory)../../apps/*/Tests/**/*" />
+    <!-- The samples try out what no built-in app uses, so they're only built in when asked for: RHODIUM_SAMPLES=1. -->
+    <AppFile Include="$(MSBuildThisFileDirectory)../../samples/**/*" Exclude="$(MSBuildThisFileDirectory)../../samples/*/Tests/**/*"
+             Condition="'$(RHODIUM_SAMPLES)' == '1'" />
     <SystemFile Include="@(AppFile)">
       <SystemPath>apps/$([System.String]::Copy('%(RecursiveDir)').Replace('\', '/').Replace('.rproj/App/', '.app/Contents/'))%(Filename)%(Extension)</SystemPath>
     </SystemFile>

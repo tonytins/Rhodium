@@ -1,6 +1,6 @@
 # The 0.2 desktop
 
-**Status:** agreed; phase 1 is built. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** agreed; phases 1 and 2 are built. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -116,6 +116,27 @@ Until Files and Dock are here, apps are opened from the prompt, before `desktop`
 
 **Done when** Calculator and a sample app can be used side by side from the keyboard alone, one press of Escape does one
 thing, and an app made to crash leaves the other running.
+
+**Found out,** in QEMU as before, drawing everything:
+
+| Windows open | x64 | ARM64 |
+| --- | --- | --- |
+| 2 or 3 | 14 ms | 13 ms |
+| 16, overlapping | 65 ms | 32 ms |
+
+These include the first frames to show new text, so they're a little high. A few windows are fine. Sixteen drag slowly on x64,
+and windows that others hide completely are still drawn, which is the first thing to try.
+
+Built differently from the plan:
+
+- **Controls keep to an edge** with `right` and `bottom`, so a resized window has something to do with its room. Hudini writes
+  this as offsets.
+- **F10 opens the menu bar,** in place of Hudini's `hotkey` letters. A letter goes to the item that starts with it.
+- **Ctrl+Alt+arrow** moves a window, and with Shift resizes it, so neither needs a mouse.
+- **An alert's `cancel` has to be given** when there's a choice, rather than guessed.
+- **The desktop stays** when its last window closes, since the menu bar has a way back.
+- **`samples/`** holds Sampler, the sample app. It's built into the kernel only with `RHODIUM_SAMPLES=1`.
+- **Alerts have no icon** until pictures are in.
 
 ### Phase 3: airo
 

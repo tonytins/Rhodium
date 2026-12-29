@@ -1,0 +1,9 @@
+// The words every app's buttons and alerts share, so apps say them alike. In a .uix: <String name="save" table="100"
+// key="save"/>. Tables 100 and up are the system's, and an app numbers its own below 100.
+ok ^OK^
+cancel ^Cancel^
+save ^Save^
+dontSave ^Don't Save^
+open ^Open^
+close ^Close^
+delete ^Delete^

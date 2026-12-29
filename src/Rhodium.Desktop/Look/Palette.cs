@@ -13,6 +13,7 @@ internal sealed record Palette
     public required Color SecondaryText { get; init; }
     public required Color QuietText { get; init; }
     public required Color Chrome { get; init; }
+    public required Color Pane { get; init; }
     public required Paint TitleBar { get; init; }
     public required Color Line { get; init; }
     public required Color WindowEdge { get; init; }
@@ -45,6 +46,7 @@ internal sealed record Palette
         SecondaryText = Hex(0x50525B),
         QuietText = Hex(0x666873),
         Chrome = Hex(0xECEDF0),
+        Pane = Hex(0xFFFFFF),
         TitleBar = new(Hex(0xF4F5F7), Hex(0xDEE1E6)) { FirstRow = White(184), LastRow = Hex(0xC8CBD2) },
         Line = Hex(0xC8CBD2),
         WindowEdge = Hex(0x797D87),
@@ -74,6 +76,7 @@ internal sealed record Palette
         SecondaryText = Hex(0xB3B6C0),
         QuietText = Hex(0x8B8F9C),
         Chrome = Hex(0x252830),
+        Pane = Hex(0x1B1D22),
         TitleBar = new(Hex(0x363A44), Hex(0x282B33)) { FirstRow = White(26), LastRow = Hex(0x3D414C) },
         Line = Hex(0x3D414C),
         WindowEdge = Hex(0x07090D),

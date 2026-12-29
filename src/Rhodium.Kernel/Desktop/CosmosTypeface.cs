@@ -4,7 +4,7 @@ using Rhodium.Desktop.Drawing;
 
 namespace Rhodium.Kernel.Desktop;
 
-/// <summary>The desktop's font, drawn by Cosmos. It's read the first time the desktop opens, not at boot.</summary>
+/// <summary>The desktop's font, drawn by Cosmos. It's read the first time it's needed, not at boot.</summary>
 internal sealed class CosmosTypeface(string path) : ITypeface
 {
     // Room beside the text for a letter that leans past where it starts or ends.
@@ -54,7 +54,8 @@ internal sealed class CosmosTypeface(string path) : ITypeface
         return new TextMask(coverage, width, height, Overhang);
     }
 
-    private TrueTypeFont Font => font ?? throw new InvalidOperationException("The font hasn't been read.");
+    // An app opened from the prompt can need it before the desktop has shown.
+    private TrueTypeFont Font => Load() is { } problem ? throw new InvalidOperationException(problem) : font!;
 
     private int Height(int size) => Math.Max(1, (int)Math.Round(size * heightPerEm));
 }

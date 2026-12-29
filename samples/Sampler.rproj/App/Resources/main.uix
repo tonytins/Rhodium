@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Menus, words from a table, alerts, and controls that keep to a window's edges as it's resized. -->
+<Interface version="1">
+  <Window width="300" height="170" resizable="true" minWidth="240" minHeight="150"/>
+  <String name="heading" table="1" key="heading"/>
+  <String name="shapes" table="1" key="shapes"/>
+
+  <Menu role="file">
+    <MenuItem name="new" title="New Window" shortcut="Ctrl+N"/>
+    <MenuItem name="ask" title="Ask Something…" shortcut="Ctrl+D"/>
+  </Menu>
+  <Menu role="view">
+    <MenuItem name="loud" title="Loud" shortcut="Ctrl+Shift+L"/>
+    <MenuItem name="off" title="Never Available"/>
+  </Menu>
+  <Menu string="shapes">
+    <MenuItem name="circle" title="Circle"/>
+    <Menu title="With Corners">
+      <MenuItem name="triangle" title="Triangle"/>
+      <MenuItem name="square" title="Square" shortcut="Alt+4"/>
+      <Menu title="More">
+        <MenuItem name="hexagon" title="Hexagon"/>
+      </Menu>
+    </Menu>
+    <MenuSeparator/>
+    <MenuItem name="none" title="None"/>
+  </Menu>
+  <Menu role="help">
+    <MenuItem name="crash" title="Fail Three Times"/>
+  </Menu>
+
+  <Text name="chosen" x="16" y="14" right="16" string="heading" style="heading" overflow="shorten"/>
+  <FormattedText name="last" x="16" y="46" right="16" bottom="56" text="Resize this window." overflow="wrap"/>
+  <HStack right="16" bottom="16" width="180">
+    <Button name="escape" text="Escape" keys="Escape"/>
+    <Button name="ask2" text="Ask…" default="true"/>
+  </HStack>
+</Interface>

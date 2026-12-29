@@ -4,7 +4,7 @@ A hobby operating system written in C# on [Cosmos](https://github.com/CosmosOS/C
 of early Aqua and apps written in Lua.
 
 > **It's early.** Rhodium boots to a prompt that runs commands and Lua, with a network. Type `help` for a list. The desktop
-> has only begun: `desktop calculator` opens its one app, and Ctrl+Shift+Q comes back. Everything runs from memory, so nothing
+> has windows and menus but only one app: `desktop calculator` opens it, and Ctrl+Shift+Q comes back. Everything runs from memory, so nothing
 > you save survives a restart.
 
 ## What it will be

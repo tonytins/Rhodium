@@ -19,6 +19,7 @@ internal sealed class DesktopCommand(
     AppManager apps,
     WindowManager windows,
     AppWindows appWindows,
+    Dialogs dialogs,
     CosmosTypeface typeface,
     HeldOutput held,
     Func<Appearance> appearance) : IShellCommand
@@ -49,12 +50,6 @@ internal sealed class DesktopCommand(
         {
             if (!OpenOrRaise(argument, context))
                 return;
-        }
-
-        if (windows.Windows.Count == 0)
-        {
-            output.WriteLine("desktop: no windows are open.");
-            return;
         }
 
         string? failure = null;
@@ -96,7 +91,7 @@ internal sealed class DesktopCommand(
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("The screen has no pixels to draw on.");
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
-        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()));
+        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs);
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
 

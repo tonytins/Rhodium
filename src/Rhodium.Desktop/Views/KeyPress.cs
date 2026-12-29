@@ -10,9 +10,14 @@ public enum DesktopKey
     Enter,
     Escape,
     Tab,
+    Left,
+    Right,
+    Up,
+    Down,
+    F10,
 }
 
 /// <summary>A key that was pressed, with what was held down with it.</summary>
-/// <param name="Character">What it types. With Ctrl or Alt held, the letter on the key, in lower case.</param>
+/// <param name="Character">What it types. With Ctrl or Alt held, the letter or digit on the key, in lower case.</param>
 public readonly record struct KeyPress(
     DesktopKey Key, char Character = '\0', bool Control = false, bool Shift = false, bool Alt = false);

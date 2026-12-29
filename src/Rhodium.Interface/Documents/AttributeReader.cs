@@ -112,6 +112,20 @@ internal sealed class AttributeReader(FlatXmlElement element, List<SkippedAttrib
         throw Problem($"{name}=\"{text}\" isn't a size, such as title or a number from 1 to {LargestText}.");
     }
 
+    /// <summary>Keys joined with <c>+</c>, such as <c>Ctrl+Shift+S</c>: Ctrl or Alt, Shift if it's wanted, then a letter or digit.</summary>
+    public Shortcut? Shortcut(string name)
+    {
+        if (Text(name) is not { } text)
+            return null;
+
+        var words = text.Split('+');
+        HashSet<string> held = new(words[..^1], StringComparer.Ordinal);
+        var isKnown = held.Count == words.Length - 1 && held.IsSubsetOf(["Ctrl", "Alt", "Shift"]);
+        if (!isKnown || !(held.Contains("Ctrl") || held.Contains("Alt")) || words[^1] is not [var key] || !char.IsAsciiLetterOrDigit(key))
+            throw Problem($"{name}=\"{text}\" isn't a shortcut, such as Ctrl+N or Ctrl+Shift+S.");
+        return new Shortcut(char.ToLowerInvariant(key), held.Contains("Ctrl"), held.Contains("Shift"), held.Contains("Alt"));
+    }
+
     /// <summary>Keys with spaces between them: characters, or the names of keys that type nothing.</summary>
     public IReadOnlyList<ButtonKey> Keys(string name)
     {

@@ -15,25 +15,31 @@ public sealed record SkippedAttribute(string Element, string Attribute, int Line
     public override string ToString() => $"line {Line}: <{Element}> has no {Attribute}, so it was skipped.";
 }
 
+/// <summary>The window an interface is for. Its size is what's inside it, without the title bar.</summary>
+/// <param name="MinWidth">The narrowest it can be made.</param>
+/// <param name="MinHeight">The shortest it can be made.</param>
+public sealed record DocumentWindow(int Width, int Height, bool IsResizable, int MinWidth, int MinHeight);
+
 /// <summary>An interface as its document describes it: complete, checked, and never changed after it's read.</summary>
 public sealed class InterfaceDocument
 {
     internal InterfaceDocument(
-        int width, int height, IReadOnlyList<InterfaceElement> roots, IReadOnlyList<InterfaceElement> elements,
-        IReadOnlyList<SkippedAttribute> skipped)
+        DocumentWindow window, IReadOnlyList<InterfaceElement> roots, IReadOnlyList<InterfaceElement> elements,
+        IReadOnlyList<InterfaceMenu> menus, IReadOnlyList<SkippedAttribute> skipped, IReadOnlyList<string> missingStrings)
     {
-        Width = width;
-        Height = height;
+        Window = window;
+        Menus = menus;
+        MissingStrings = missingStrings;
         Roots = roots;
         Elements = elements;
         Skipped = skipped;
     }
 
-    /// <summary>The window's width, without its frame.</summary>
-    public int Width { get; }
+    /// <summary>The window it's for.</summary>
+    public DocumentWindow Window { get; }
 
-    /// <summary>The window's height, without its frame or title bar.</summary>
-    public int Height { get; }
+    /// <summary>The menus it adds to the menu bar, in the order they're written.</summary>
+    public IReadOnlyList<InterfaceMenu> Menus { get; }
 
     /// <summary>What's in the window directly, in the order it's written.</summary>
     public IReadOnlyList<InterfaceElement> Roots { get; }
@@ -43,6 +49,34 @@ public sealed class InterfaceDocument
 
     /// <summary>What the reader skipped. Worth showing whoever wrote the document.</summary>
     public IReadOnlyList<SkippedAttribute> Skipped { get; }
+
+    /// <summary>The strings it names that no table has, as <c>table:key</c>, which is also what's shown in their place.</summary>
+    public IReadOnlyList<string> MissingStrings { get; }
+
+    /// <summary>Finds a menu item, or a submenu, by its name, however deep it is.</summary>
+    public MenuEntry? FindMenuEntry(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return Find(Menus);
+
+        MenuEntry? Find(IReadOnlyList<MenuEntry> entries)
+        {
+            foreach (var entry in entries)
+            {
+                var found = entry switch
+                {
+                    MenuItem item when item.Name == name => entry,
+                    InterfaceMenu menu when menu.Name == name => entry,
+                    InterfaceMenu menu => Find(menu.Entries),
+                    _ => null,
+                };
+                if (found is not null)
+                    return found;
+            }
+
+            return null;
+        }
+    }
 
     /// <summary>Finds an element by its name.</summary>
     public InterfaceElement? Find(string name)

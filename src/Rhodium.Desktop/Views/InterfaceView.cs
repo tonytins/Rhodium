@@ -17,6 +17,8 @@ public sealed class InterfaceView
     private readonly bool[] isChecked;
     private readonly bool[] isDisabled;
     private readonly ButtonElement[] buttons;
+    private readonly HashSet<string> checkedMenus = new(StringComparer.Ordinal);
+    private readonly HashSet<string> disabledMenus = new(StringComparer.Ordinal);
     private Rect[]? areas;
     private ButtonElement? held;
     private bool isPointerOnHeld;
@@ -33,9 +35,17 @@ public sealed class InterfaceView
         isChecked = new bool[texts.Length];
         isDisabled = new bool[texts.Length];
         buttons = [.. document.Elements.OfType<ButtonElement>()];
+        Width = document.Window.Width;
+        Height = document.Window.Height;
     }
 
     public InterfaceDocument Document { get; }
+
+    /// <summary>How wide it is now, since its window can be resized.</summary>
+    public int Width { get; private set; }
+
+    /// <summary>How tall it is now.</summary>
+    public int Height { get; private set; }
 
     /// <summary>The button the keyboard is on, if Tab has put it on one.</summary>
     public ButtonElement? Focused { get; private set; }
@@ -47,7 +57,7 @@ public sealed class InterfaceView
     public Rect AreaOf(InterfaceElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        areas ??= InterfaceLayout.Arrange(Document, TextOf, typeface);
+        areas ??= InterfaceLayout.Arrange(Document, Width, Height, TextOf, typeface);
         return areas[element.Index];
     }
 
@@ -103,6 +113,31 @@ public sealed class InterfaceView
         if (held == button)
             held = null;
     }
+
+    /// <summary>Changes how much room it has.</summary>
+    public void Resize(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(width);
+        ArgumentOutOfRangeException.ThrowIfNegative(height);
+        if ((width, height) == (Width, Height))
+            return;
+
+        (Width, Height) = (width, height);
+        areas = null;
+        NeedsDrawing = true;
+    }
+
+    /// <summary>Whether a menu item has a check mark, by its name.</summary>
+    public bool IsMenuChecked(string name) => checkedMenus.Contains(name);
+
+    public void SetMenuChecked(string name, bool value) =>
+        NeedsDrawing |= value ? checkedMenus.Add(name) : checkedMenus.Remove(name);
+
+    /// <summary>Whether a menu item, or a submenu, is turned off, by its name.</summary>
+    public bool IsMenuDisabled(string name) => disabledMenus.Contains(name);
+
+    public void SetMenuDisabled(string name, bool value) =>
+        NeedsDrawing |= value ? disabledMenus.Add(name) : disabledMenus.Remove(name);
 
     /// <summary>Whether a button looks pushed in.</summary>
     public bool IsDown(ButtonElement button) => (held == button && isPointerOnHeld) || flashed == button;

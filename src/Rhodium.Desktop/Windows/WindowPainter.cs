@@ -24,6 +24,22 @@ internal static class WindowPainter
         painter.Clip = clip.Intersect(window.Content);
         ViewPainter.Draw(painter, look, window.View, window.Content, isFront);
         painter.Clip = clip;
+        if (!window.Grip.IsEmpty)
+            DrawGrip(painter, look, window.Grip);
+    }
+
+    // Three lines across the corner, to take hold of.
+    private static void DrawGrip(IPainter painter, DesktopLook look, Rect grip)
+    {
+        for (var line = 0; line < 3; line++)
+        {
+            var length = 3 + (line * 4);
+            for (var dot = 0; dot < length; dot++)
+            {
+                Rect at = new(grip.Right - 3 - dot, grip.Bottom - 2 - length + dot, 1, 1);
+                painter.Fill(at, Corners.Square, new Paint(look.Role(ColorRole.DisabledText)));
+            }
+        }
     }
 
     private static void DrawTitleBar(

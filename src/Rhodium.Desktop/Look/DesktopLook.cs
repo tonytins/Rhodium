@@ -12,6 +12,17 @@ public sealed class DesktopLook
 
     public const int ButtonHeight = 27;
 
+    /// <summary>How tall the menu bar is, its bottom line included.</summary>
+    public const int MenuBarHeight = 23;
+
+    public const int MenuRowHeight = 22;
+
+    /// <summary>How far across the system's mark in the menu bar is.</summary>
+    public const int SystemMarkSize = 17;
+
+    /// <summary>How far across the corner that resizes a window is.</summary>
+    public const int GripSize = 16;
+
     /// <summary>How far across a window's own buttons are.</summary>
     public const int WindowButtonSize = 11;
 
@@ -56,6 +67,14 @@ public sealed class DesktopLook
     /// <summary>A window's body, where controls sit on the window itself.</summary>
     public Paint WindowBody =>
         new(palette.Chrome) { Stripe = Appearance.HasPinstripes ? palette.Pinstripe : default };
+
+    public Paint MenuBar => palette.TitleBar;
+
+    /// <summary>What's behind a menu's items.</summary>
+    public Color Pane => palette.Pane;
+
+    /// <summary>The line that separates one thing from the next.</summary>
+    public Color Line => palette.Line;
 
     public Color WindowEdge => palette.WindowEdge;
 

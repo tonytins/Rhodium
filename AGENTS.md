@@ -8,7 +8,7 @@ Limine. It targets x64 and ARM64 and runs in QEMU. It starts over from
 [VentureOS](https://github.com/tonytins/VentureOS), taking the parts that worked. Where the two disagree, Rhodium's own
 decisions win.
 
-It's early: it boots to a command shell that runs Lua, and `desktop` opens the first part of a desktop. This file holds the rules every
+It's early: it boots to a command shell that runs Lua, and `desktop` opens a desktop with windows and menus. This file holds the rules every
 change follows, including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of
 the docs.
 
@@ -36,15 +36,18 @@ the docs.
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
-  painter, `Views/` an interface's layout, state, and controls, `Windows/` the windows, and `Apps/` what Lua can do with them.
+  painter, `Views/` an interface's layout, state, and controls, `Windows/` the windows and alerts, `Menus/` the menu bar, `Keyboard/` who
+  gets a key, and `Apps/` what Lua can do with them.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
   `Rhodium.Common` never refers to it.
 - `src/Rhodium.Interface` is the formats interfaces are written in: `Documents/`, which reads `.uix`, `Xml/`, which reads the
   part of XML they use, and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
-  `commands/`, the modules they share in `lib/`, and `init.lua`, which runs once before the prompt.
+  `commands/`, the modules they share in `lib/`, the shared words in `strings/`, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   need airo to run.
+- `samples/<Name>.rproj/` is laid out the same, for an app that shows what no built-in app uses. It's built in only when
+  `RHODIUM_SAMPLES=1` is set.
 - `tests/Rhodium.Common.Tests` covers `Rhodium.Common`, the XML and string tables, and `rootfs/system/`, and
   `tests/Rhodium.Desktop.Tests` the desktop and the documents.
 - `src/Rhodium.slnx` lists every .NET project.
@@ -74,6 +77,7 @@ cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time
 ./run.sh                                           # builds and boots x64; --headless for serial only
 ```
 
+- `RHODIUM_SAMPLES=1 ./run.sh` builds the samples in too: `desktop sampler`.
 - Lines the kernel writes to the serial port start with `[Rhodium]`, which tells them from Cosmos' own.
 - GitInfo warns that it can't find a remote called `origin` until the repository has one.
 - On a Mac, Cosmos 3.0.99's own ARM64 QEMU isn't signed, and macOS stops it as it starts. Homebrew's boots the image, with

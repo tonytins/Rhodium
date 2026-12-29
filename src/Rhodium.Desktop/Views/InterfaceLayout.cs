@@ -29,12 +29,29 @@ internal sealed class InterfaceLayout
 
     /// <summary>Where each element goes, by its index, from the top left of the window's content.</summary>
     /// <param name="textOf">What an element says now, since code can change it.</param>
-    public static Rect[] Arrange(InterfaceDocument document, Func<LabelledElement, string> textOf, ITypeface typeface)
+    public static Rect[] Arrange(
+        InterfaceDocument document, int width, int height, Func<LabelledElement, string> textOf, ITypeface typeface)
     {
         InterfaceLayout layout = new(document, textOf, typeface);
         foreach (var element in document.Roots)
-            layout.Place(element, element.X, element.Y, element.Width ?? 0);
+            layout.PlaceRoot(element, width, height);
         return layout.areas;
+    }
+
+    // Two of an element's left, right, and width give the third, and the same goes for its top, bottom, and height. The reader
+    // has made sure there are two.
+    private void PlaceRoot(InterfaceElement element, int windowWidth, int windowHeight)
+    {
+        var width = element.Width ?? Math.Max(0, windowWidth - (element.X ?? 0) - (element.Right ?? 0));
+        var x = element.X ?? windowWidth - (element.Right ?? 0) - width;
+        if (element is { Y: { } top, Bottom: { } bottom })
+        {
+            // Only a stack holds anything, and one can't be stretched this way, so there's nothing more to place.
+            areas[element.Index] = new Rect(x, top, width, Math.Max(0, windowHeight - top - bottom));
+            return;
+        }
+
+        Place(element, x, element.Y ?? windowHeight - (element.Bottom ?? 0) - HeightOf(element, width), width);
     }
 
     private void Place(InterfaceElement element, int x, int y, int width)

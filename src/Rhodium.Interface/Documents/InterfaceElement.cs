@@ -76,10 +76,17 @@ public abstract record InterfaceElement
     /// <summary>Its place among the document's elements, counting from 0, in the order they're written.</summary>
     public required int Index { get; init; }
 
-    /// <summary>Where it is in the window. A stack places what it holds, so these are 0 inside one.</summary>
-    public int X { get; init; }
+    /// <summary>How far its left edge is from the window's, or <see langword="null"/> when its right edge or a stack places it.</summary>
+    public int? X { get; init; }
 
-    public int Y { get; init; }
+    /// <summary>How far its top edge is from the window's, or <see langword="null"/> when its bottom edge or a stack places it.</summary>
+    public int? Y { get; init; }
+
+    /// <summary>How far its right edge is from the window's, which it keeps as the window is resized.</summary>
+    public int? Right { get; init; }
+
+    /// <summary>How far its bottom edge is from the window's, which it keeps as the window is resized.</summary>
+    public int? Bottom { get; init; }
 
     /// <summary>How wide it is, or <see langword="null"/> to take what its stack gives.</summary>
     public int? Width { get; init; }
