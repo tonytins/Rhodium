@@ -495,6 +495,88 @@ public sealed class AppWindowsTests : IDisposable
         Assert.Equal(3, ((RegionControl)view.ControlOf(view.Document.Find("region")!)!).Shapes.Count);
     }
 
+    private const string Screen = """
+        <Interface>
+          <Window width="200" height="100"/>
+          <TextArea name="screen" output="true" x="0" y="0" width="200" height="100"/>
+          <Text name="count" x="0" y="0" width="50" text="0"/>
+          <Text name="words" x="0" y="0" width="50"/>
+        </Interface>
+        """;
+
+    [Fact]
+    public void AnAppShowsOutputAndHearsWhatsTypedAfterIt()
+    {
+        Assert.True(Open("""
+            local window = foundation.ui.open("main.uix")
+            window:append("screen", "gone\n")
+            window:clear("screen")
+            window:append("screen", "one ", "good")
+            window:append("screen", { { text = "two", role = "folder" }, { text = "\n> " } })
+            window:on("screen", function(event)
+              if event.kind == "changed" then return end
+              print(event.kind, event.key, event.text)
+              window:setText("screen", "")
+              window:setTitle("Two")
+            end)
+            window:focus("screen")
+            """, Screen));
+
+        Press(DesktopKey.Character, 'a');
+        Press(DesktopKey.Up);
+        Press(DesktopKey.Enter);
+
+        Assert.Equal("key\tUp\ta\nsubmitted\tnil\t", Written());
+        var view = windows.Front!.View;
+        Assert.Equal("one two\n> ", view.OutputOf((TextAreaElement)view.Document.Find("screen")!));
+        Assert.Equal("Two", windows.Front.Title);
+    }
+
+    [Fact]
+    public void AnAppCanKeepItsWindowOpenWhenSomeoneClosesItButNotWhenItsQuit()
+    {
+        Assert.True(Open("""
+            local window, asked = foundation.ui.open("main.uix"), 0
+            window:onClose(function()
+              asked = asked + 1
+              window:setText("count", asked)
+              if asked == 3 then error("no") end
+              return asked > 1 and nil
+            end)
+            """));
+
+        windows.AskToClose(windows.Front!);
+        Assert.Equal("1", Count());
+
+        apps.CloseApp("Counter", output);
+        Assert.Empty(windows.Windows);
+    }
+
+    [Theory]
+    [InlineData("return true", 0)]
+    [InlineData("error('no')", 0)]
+    [InlineData("return", 0)]
+    [InlineData("return false", 1)]
+    public void OnlyFalseKeepsAWindowOpen(string code, int left)
+    {
+        Assert.True(Open($"foundation.ui.open('main.uix'):onClose(function() {code} end)"));
+
+        windows.AskToClose(windows.Front!);
+
+        Assert.Equal(left, windows.Windows.Count);
+    }
+
+    [Theory]
+    [InlineData("""append("words", "a")""", "isn't an area with output=\"true\"")]
+    [InlineData("""append("screen", "a", "loud")""", "doesn't know the role \"loud\"")]
+    [InlineData("""append("screen", { "a" })""", "needs part 1 to be a table with text in it")]
+    [InlineData("""onClose(1)""", "needs a function")]
+    public void AMistakeWithOutputSaysWhatItIs(string call, string expected)
+    {
+        Assert.False(Open($"foundation.ui.open(\"main.uix\"):{call}", Screen));
+        Assert.Contains(output.All, line => line.Contains(expected, StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("""setItems("list", 3)""", "needs a table of items")]
     [InlineData("""setItems("list", { "One", 2 })""", "needs item 2 to be text, or a table with text in it")]

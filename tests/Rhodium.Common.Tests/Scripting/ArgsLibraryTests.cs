@@ -243,7 +243,7 @@ public sealed class ArgsLibraryTests
     private void Run(string code)
     {
         var finished = LuaRunner.Run(
-            output, Path.GetTempPath(), lua => lua.DoString(code), libraryDirectory: LibraryDirectory);
+            output, Path.GetTempPath(), lua => lua.DoString(code), new FakeSystemInfo(), libraryDirectory: LibraryDirectory);
 
         Assert.True(finished, string.Join('\n', output.Lines));
     }

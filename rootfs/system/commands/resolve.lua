@@ -14,5 +14,5 @@ local address, problem = foundation.resolve(options.name)
 if address then
   print(options.name .. ": " .. address)
 else
-  print("resolve: " .. problem)
+  foundation.write("resolve: " .. problem .. "\n", "warning")
 end

@@ -124,7 +124,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     public string TextOf(LabelledElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return controls[element.Index] is TextControl control ? control.Text : texts[element.Index];
+        return controls[element.Index] is TextControl control ? control.Typed : texts[element.Index];
     }
 
     /// <summary>Changes what an element says. Like everything code changes, it reports nothing.</summary>
@@ -144,6 +144,36 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         texts[element.Index] = text;
         Rearrange(); // Its height may have changed, and with it, where everything below goes.
     }
+
+    /// <summary>Adds to an area's output, before what's typed in it.</summary>
+    /// <exception cref="ArgumentException">It doesn't show output.</exception>
+    public void Append(TextAreaElement element, IReadOnlyList<(string Text, ColorRole? Role)> parts)
+    {
+        ArgumentNullException.ThrowIfNull(parts);
+        var control = FindOutput(element);
+        Areas();
+        control.Append(parts);
+    }
+
+    /// <summary>Removes an area's output, and leaves what's typed in it.</summary>
+    /// <exception cref="ArgumentException">It doesn't show output.</exception>
+    public void ClearOutput(TextAreaElement element)
+    {
+        var control = FindOutput(element);
+        Areas();
+        control.ClearOutput();
+    }
+
+    /// <summary>What an area has shown, without what's typed after it.</summary>
+    public string OutputOf(TextAreaElement element)
+    {
+        var control = FindOutput(element);
+        return control.Text[..^control.Typed.Length];
+    }
+
+    private TextControl FindOutput(TextAreaElement element) => Find<TextControl>(element) is { ShowsOutput: true } control
+        ? control
+        : throw new ArgumentException($"The area on line {element.Line} doesn't show output.", nameof(element));
 
     public bool IsChecked(ButtonElement button) => Find<ButtonControl>(button).IsChecked;
 
@@ -385,7 +415,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         if (key.Alt)
             return;
 
-        if (key is { Key: DesktopKey.Tab, Control: false })
+        if (key is { Key: DesktopKey.Tab, Control: false } && (key.Shift || focused is not TextControl { TakesTab: true }))
         {
             Tab(key.Shift ? -1 : 1);
             return;
@@ -414,6 +444,10 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
             LeaveFocus();
         button.PressFromKey(now);
     }
+
+    /// <summary>Whether what has the keyboard takes a key before the menus do.</summary>
+    internal bool Wants(KeyPress key) =>
+        key is { Key: DesktopKey.Character, Character: 'c', Control: true, Shift: false, Alt: false } && focused is TextControl { TakesCopy: true };
 
     /// <summary>Whether the Edit menu can do something now.</summary>
     internal bool Can(EditCommand command, Clipboard clipboard) => focused is TextControl text && text.Can(command, clipboard);

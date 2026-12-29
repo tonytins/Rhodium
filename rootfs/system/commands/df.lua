@@ -19,7 +19,7 @@ end
 local folder = options.folder or "."
 local space, problem = foundation.files.space(folder)
 if not space then
-  print("df: " .. problem)
+  foundation.write("df: " .. problem .. "\n", "warning")
   return
 end
 print(string.format("%s: %s free of %s", foundation.files.resolve(folder), size(space.free), size(space.total)))

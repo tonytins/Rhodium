@@ -67,7 +67,7 @@ internal readonly struct ControlPainter(
     // Its edge joins the ring, so together they're one line three pixels thick.
     private void DrawEdge(Control control, Rect area, Corners corners, Color edge, Paint inside)
     {
-        var isOn = HasKeyboard(control);
+        var isOn = HasRing(control);
         if (isOn)
             painter.Fill(area.Inset(-Ring), Corners.All(corners.Top + Ring), new Paint(look.Accent.Middle));
         painter.Fill(area, corners, new Paint(isOn ? look.Accent.Middle : edge));
@@ -99,12 +99,12 @@ internal readonly struct ControlPainter(
         DrawEdge(field, area, look.ControlCorners, look.Border(field.Entry.Style) ?? Role(ColorRole.Border), Sunk(field));
 
         var inside = OnScreen(field.Inside);
-        var height = painter.Typeface.LineHeight(field.Size);
+        var height = field.Typeface.LineHeight(field.Size);
         var y = inside.Y + ((inside.Height - height) / 2);
         var clip = Narrow(inside);
         DrawLine(field, field.Shown, 0, inside.X - field.Slide, y, height, wrapsSelection: false);
         if (field.Text.Length == 0)
-            painter.DrawText(field.Entry.Placeholder, inside.X, y, field.Size, isBold: false, Role(ColorRole.DisabledText));
+            painter.DrawText(field.Entry.Placeholder, inside.X, y, field.Size, isBold: false, Role(ColorRole.DisabledText), field.Typeface);
         painter.Clip = clip;
     }
 
@@ -118,7 +118,7 @@ internal readonly struct ControlPainter(
             painter.Fill(area, Corners.Square, new Paint(Sunk(control).Middle));
 
         var inside = OnScreen(control.Inside);
-        var height = painter.Typeface.LineHeight(control.Size);
+        var height = control.Typeface.LineHeight(control.Size);
         var clip = Narrow(area.Inset(hasFrame ? 1 : 0) with { Width = inside.Right - area.X });
         var first = control.Bar.Offset / height;
         for (var line = first; line < control.Flow.Lines.Count; line++)
@@ -131,22 +131,51 @@ internal readonly struct ControlPainter(
         }
 
         if (control.Text.Length == 0)
-            painter.DrawText(control.Entry.Placeholder, inside.X, inside.Y, control.Size, isBold: false, Role(ColorRole.DisabledText));
+            painter.DrawText(control.Entry.Placeholder, inside.X, inside.Y, control.Size, isBold: false, Role(ColorRole.DisabledText), control.Typeface);
+        if (IsBlockCaret(control) && control.BlockCaret is { } caret)
+            DrawBlockCaret(control, caret, inside.X, inside.Y - control.Bar.Offset, height);
         painter.Clip = clip;
 
         DrawScrollBar(control.Bar);
-        if (!hasFrame && HasKeyboard(control))
+        if (!hasFrame && HasRing(control))
             DrawInnerRing(area);
+    }
+
+    // Beside output, a block shows where typing goes, in every window, so it doesn't need a ring as well.
+    private static bool IsBlockCaret(Control control) => control is TextControl { ShowsOutput: true, Entry.IsReadOnly: false };
+
+    private bool HasRing(Control control) => HasKeyboard(control) && !IsBlockCaret(control);
+
+    // It's filled where the keyboard is, and an outline everywhere else.
+    private void DrawBlockCaret(TextControl control, int caret, int x, int top, int height)
+    {
+        var line = control.Flow.LineOf(caret);
+        var (start, length) = control.Flow.Lines[line];
+        var y = top + (line * height);
+        Rect block = new(x + control.Flow.XOf(caret), y, control.Typeface.Measure(" ", control.Size), height);
+        var color = TextColor(control);
+        painter.Fill(block, Corners.Square, new Paint(color));
+        var isFilled = HasKeyboard(control);
+        if (!isFilled)
+            painter.Fill(block.Inset(1), Corners.Square, new Paint(Sunk(control).Middle));
+
+        var clip = Narrow(isFilled ? block : block.Inset(1));
+        var under = isFilled ? Sunk(control).Middle : color;
+        painter.DrawText(control.Text.Substring(start, length), x, y, control.Size, isBold: false, under, control.Typeface);
+        painter.Clip = clip;
     }
 
     /// <param name="start">Where the line starts in the text.</param>
     /// <param name="wrapsSelection">Whether the selection carries on below, so the line break is in it.</param>
     private void DrawLine(TextControl control, string line, int start, int x, int y, int height, bool wrapsSelection)
     {
+        var typeface = control.Typeface;
         var color = TextColor(control);
-        painter.DrawText(line, x, y, control.Size, isBold: false, color);
+        if (!control.ShowsOutput)
+            painter.DrawText(line, x, y, control.Size, isBold: false, color, typeface);
+        else
+            DrawColored(control, line, start, x, y, height);
 
-        var typeface = painter.Typeface;
         var (from, to) = (Math.Clamp(control.Selection.Start - start, 0, line.Length), Math.Clamp(control.Selection.End - start, 0, line.Length));
         var hasBreak = wrapsSelection && control.Selection.Start <= start + line.Length;
         if (from < to || hasBreak)
@@ -159,17 +188,45 @@ internal readonly struct ControlPainter(
             Rect chosen = new(left, y, right - left, height);
             painter.Fill(chosen, Corners.Square, new Paint(selection.Paint.Middle));
             var clip = Narrow(chosen);
-            painter.DrawText(line, x, y, control.Size, isBold: false, selection.Text);
+            painter.DrawText(line, x, y, control.Size, isBold: false, selection.Text, typeface);
             painter.Clip = clip;
             return;
         }
 
         var isCaretHere = control.IsField || control.Flow.Lines[control.Flow.LineOf(control.Caret)].Start == start;
-        if (HasKeyboard(control) && !control.Entry.IsReadOnly && isCaretHere && control.Selection.Start == control.Selection.End)
+        if (HasKeyboard(control) && !control.Entry.IsReadOnly && !IsBlockCaret(control) && isCaretHere && control.Selection.Start == control.Selection.End)
         {
             Rect caret = new(x + typeface.Measure(line[..(control.Caret - start)], control.Size), y + 1, 1, height - 2);
             painter.Fill(caret, Corners.Square, new Paint(color));
         }
+    }
+
+    // Each colour is the whole line again, seen only where it's that colour, so one picture of the line does for all of them.
+    private void DrawColored(TextControl control, string line, int start, int x, int y, int height)
+    {
+        var plain = TextColor(control);
+        var at = 0;
+        foreach (var (from, to, role) in control.Colors.Within(start, line.Length))
+        {
+            DrawRun(control, line, (from - start, to - start), (x, y, height), role is { } known && !control.IsDisabled ? Role(known) : plain);
+            at = to - start;
+        }
+
+        DrawRun(control, line, (at, line.Length), (x, y, height), plain);
+    }
+
+    private void DrawRun(TextControl control, string line, (int From, int To) run, (int X, int Y, int Height) place, Color color)
+    {
+        if (run.From >= run.To)
+            return;
+
+        // The first and the last reach past the letters' own widths, for one that leans out.
+        var clip = painter.Clip;
+        var left = run.From == 0 ? clip.X : place.X + control.Typeface.Measure(line[..run.From], control.Size);
+        var right = run.To == line.Length ? clip.Right : place.X + control.Typeface.Measure(line[..run.To], control.Size);
+        Narrow(new Rect(left, place.Y, right - left, place.Height));
+        painter.DrawText(line, place.X, place.Y, control.Size, isBold: false, color, control.Typeface);
+        painter.Clip = clip;
     }
 
     private void DrawItems(ItemsControl items)

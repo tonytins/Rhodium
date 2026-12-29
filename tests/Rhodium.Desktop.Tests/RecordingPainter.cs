@@ -25,7 +25,7 @@ internal sealed class RecordingPainter : IPainter
         FillClips.Add(Clip);
     }
 
-    public void DrawText(string text, int x, int y, int size, bool isBold, Color color) => Texts.Add((text, x, y, color, Clip));
+    public void DrawText(string text, int x, int y, int size, bool isBold, Color color, ITypeface? typeface = null) => Texts.Add((text, x, y, color, Clip));
 
     public List<TextMask> Masks { get; } = [];
 

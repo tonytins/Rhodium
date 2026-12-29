@@ -18,9 +18,9 @@ internal sealed class CdCommand(string home, FileRoot? root) : IShellCommand
         var folder = arguments.Count == 0 ? home : ShellPaths.Resolve(context.CurrentDirectory, arguments[0]);
         var host = FileRoot.Host(root, folder);
         if (File.Exists(host))
-            context.Output.WriteLine($"cd: {folder} is a file.");
+            context.Output.WriteWarning($"cd: {folder} is a file.");
         else if (!Directory.Exists(host))
-            context.Output.WriteLine($"cd: there's no folder at {folder}.");
+            context.Output.WriteWarning($"cd: there's no folder at {folder}.");
         else
             context.CurrentDirectory = folder;
     }

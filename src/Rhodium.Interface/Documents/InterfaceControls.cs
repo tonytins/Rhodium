@@ -30,10 +30,20 @@ public sealed record TextAreaElement : TextEntryElement
 {
     public const int DefaultMaximumLength = 65536;
 
+    public const int DefaultMaximumLines = 2000;
+
     /// <summary>Whether it stays at the end as code adds to it.</summary>
     public bool Follows { get; init; }
 
     public bool HasFrame { get; init; } = true;
+
+    /// <summary>
+    /// Whether what code adds to it is output: it can be read and copied, and only what's typed after it can be changed.
+    /// </summary>
+    public bool ShowsOutput { get; init; }
+
+    /// <summary>How many lines of output it keeps. Past that, the oldest go.</summary>
+    public int MaximumLines { get; init; } = DefaultMaximumLines;
 }
 
 /// <summary><c>&lt;Item&gt;</c>, a row in a list or a cell in a grid.</summary>

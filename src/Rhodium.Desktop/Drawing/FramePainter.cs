@@ -29,7 +29,7 @@ public sealed class FramePainter : IPainter
         this.width = width;
         this.height = height;
         Typeface = typeface;
-        text = new TextCache(typeface);
+        text = new TextCache();
         clip = new Rect(0, 0, width, height);
     }
 
@@ -80,13 +80,13 @@ public sealed class FramePainter : IPainter
         }
     }
 
-    public void DrawText(string text, int x, int y, int size, bool isBold, Color color)
+    public void DrawText(string text, int x, int y, int size, bool isBold, Color color, ITypeface? typeface = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         if (text.Length == 0 || y >= clip.Bottom || x >= clip.Right)
             return;
 
-        var mask = this.text.Get(text, size);
+        var mask = this.text.Get(text, size, typeface ?? Typeface);
         DrawMask(mask, x, y, color);
 
         // There's one weight of the font, so bold is the same text again, a pixel over.

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A shell. What's printed and what's typed share one area, which has room for 80 letters across and 24 lines. -->
+<Interface version="1">
+  <Window width="672" height="418" resizable="true" minWidth="240" minHeight="100"/>
+
+  <Style name="screen" font="monospace" fontSize="13" theme="dark"/>
+
+  <String name="newWindow" table="1" key="newWindow"/>
+  <String name="shell" table="1" key="shell"/>
+  <String name="stop" table="1" key="stop"/>
+  <String name="clear" table="1" key="clear"/>
+
+  <Menu role="file">
+    <MenuItem name="newWindow" string="newWindow" shortcut="Ctrl+N"/>
+  </Menu>
+  <Menu string="shell">
+    <MenuItem name="stop" string="stop"/>
+    <MenuItem name="clear" string="clear" shortcut="Ctrl+K"/>
+  </Menu>
+
+  <TextArea name="screen" x="0" right="0" y="0" bottom="0" output="true" frame="false" style="screen"/>
+</Interface>

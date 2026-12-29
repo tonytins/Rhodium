@@ -101,11 +101,13 @@ Names are the ones in the `.uix`.
 | `app:choose(name, item)` | Clicks an item in a list or a grid, by its name or what it says, scrolling to it first |
 | `app:open(name, item)` | Double-clicks one |
 | `app:slide(name, value)` | Drags a slider as near to a value as it goes. Give it a `step`, or test its ends, to know exactly where that is |
+| `app:wait()` | Waits for the commands that windows are running, for up to 10 seconds |
 | `app:click(name, x, y)` | Clicks a point in a region, from its top left corner |
 
 | Call | What it gives |
 | --- | --- |
-| `app:text(name)` | What it says |
+| `app:text(name)` | What it says. For an area with output, it's what's typed |
+| `app:output(name)` | What an area with output shows, before what's typed |
 | `app:checked(name)` | Whether a button or menu item is checked |
 | `app:disabled(name)` | Whether a control or menu item is disabled, or is in a menu that is |
 | `app:items(name)` | What each item in a list or a grid says, as a table |

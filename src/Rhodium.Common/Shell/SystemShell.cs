@@ -2,6 +2,7 @@ using Rhodium.Bundles;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell.Commands;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Shell;
 
@@ -62,6 +63,7 @@ public sealed class SystemShell
 
         ScriptCommands scripts = new(paths.Commands, system, console.Interruption, paths.Library);
         runtimeCommands = new RuntimeCommands(commands.IsBuiltIn, scripts, console.Interruption);
+        Sessions = new ShellSessions(host, commands, console.Interruption, system.Root);
         Apps = new AppManager(
             paths.Apps,
             runtimeCommands,
@@ -71,11 +73,7 @@ public sealed class SystemShell
             paths.Library,
             paths.Strings,
             RunLine,
-            (appOutput, directory) => new ShellContext(appOutput, host, commands)
-            {
-                CurrentDirectory = directory,
-                HasConsole = false,
-            },
+            Sessions,
             StartupStop,
             addToApp);
 
@@ -103,6 +101,9 @@ public sealed class SystemShell
 
     /// <summary>The apps, and which are open.</summary>
     public AppManager Apps { get; }
+
+    /// <summary>The shells apps have open. Whatever shows the apps gives them their turns.</summary>
+    public ShellSessions Sessions { get; }
 
     /// <summary>Adds a built-in command the shell itself knows nothing about, such as one that opens the desktop.</summary>
     /// <exception cref="ArgumentException">There's already a command with its name.</exception>
@@ -166,8 +167,14 @@ public sealed class SystemShell
         return null;
     }
 
-    // For Lua that runs a command. It reports a failure itself, so nothing is caught here.
-    private void RunLine(string line) => shell.Execute(line);
+    // For Lua that runs a command, in the shell it was run from. It reports a failure itself, so nothing is caught here.
+    private void RunLine(string line)
+    {
+        if (Sessions.Here is { } here)
+            new CommandShell(here).Execute(line);
+        else
+            shell.Execute(line);
+    }
 
     // Nobody may be at the keyboard, so time ends a stuck script too.
     private Func<string?> StartupStop() => ScriptStop.Any(console.Interruption, ScriptStop.After(StartupLimit));

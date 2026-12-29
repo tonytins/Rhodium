@@ -1,5 +1,7 @@
 using Cosmos.Executable.Lua;
+using Rhodium.Interface.Documents;
 using Rhodium.Shell;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Scripting;
 
@@ -29,8 +31,8 @@ public static class ShellLibrary
     /// <param name="runShell">
     /// Runs a line as if typed at the shell, for <c>foundation.shell</c>, or <see langword="null"/> to leave it out.
     /// </param>
-    /// <param name="openShell">
-    /// Makes a shell of the code's own, for <c>foundation.openShell</c>, or <see langword="null"/> to leave it out.
+    /// <param name="sessions">
+    /// Opens a shell of the code's own, for <c>foundation.openShell</c>, or <see langword="null"/> to leave it out.
     /// </param>
     public static void Open(
         ILuaState state,
@@ -38,7 +40,7 @@ public static class ShellLibrary
         RuntimeCommands commands,
         ScriptScopes scopes,
         Action<string>? runShell = null,
-        Func<IShellOutput, string, ShellContext>? openShell = null)
+        ShellSessions? sessions = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(owner);
@@ -63,10 +65,10 @@ public static class ShellLibrary
             state.SetField(-2, "shell");
         }
 
-        if (openShell is not null)
+        if (sessions is not null)
         {
             if ((scopes & ScriptScopes.Shell) != 0)
-                state.PushCSharpFunction(lua => OpenShell(lua, owner, openShell));
+                state.PushCSharpFunction(lua => OpenShell(lua, owner, sessions));
             else
                 state.PushCSharpFunction(lua => Fail(lua, FoundationLibrary.UndeclaredMessage("openShell", ScriptScopes.Shell)));
 
@@ -76,85 +78,169 @@ public static class ShellLibrary
         state.Pop(1);
     }
 
+    /// <summary>How long an app's code may take over what a command printed. The whole desktop waits for it.</summary>
+    private static readonly TimeSpan HandlerLimit = TimeSpan.FromSeconds(5);
+
     /// <summary>
-    /// <c>foundation.openShell()</c>: a shell of the code's own, with its own current folder. Its
-    /// output is caught rather than printed: <c>session:run(line)</c> returns what the command printed, as one string,
-    /// and whether it cleared the screen, and <c>session:directory()</c> returns its current folder.
+    /// <c>foundation.openShell(options)</c>: a shell of the code's own, which runs a line beside the desktop; see
+    /// <see cref="ShellSession"/>.
     /// </summary>
-    private static int OpenShell(ILuaState lua, LuaOwner owner, Func<IShellOutput, string, ShellContext> openShell)
+    /// <remarks>
+    /// <code>
+    /// local shell = foundation.openShell {
+    ///   folder = "/mnt/user",                                          -- everything here is optional
+    ///   onOutput = function(parts) for _, part in ipairs(parts) do io.write(part.text) end end,  -- each may have a role
+    ///   onClear = function() end,
+    ///   onDone = function(stopped) end,
+    /// }
+    /// shell:run("ls")             -- true, or nil and why not
+    /// shell:stop()
+    /// shell:running()             -- the line, or nil
+    /// shell:folder()
+    /// shell:older(typed)          -- the line before, or nil at the oldest
+    /// shell:newer()               -- the line after, or nil
+    /// shell:complete(typed)       -- the line with its last word finished, and the names it could be
+    /// shell:close()
+    /// </code>
+    /// </remarks>
+    private static int OpenShell(ILuaState lua, LuaOwner owner, ShellSessions sessions)
     {
-        CaughtOutput caught = new();
-        var context = openShell(caught, owner.Interpreter.WorkingDirectory ?? "/");
-        CommandShell shell = new(context);
+        if (!lua.IsNoneOrNil(1) && lua.Type(1) != LuaType.LUA_TTABLE)
+            return Fail(lua, "foundation.openShell's options are a table, such as { onOutput = function(parts) ... end }");
+
+        var directory = owner.Interpreter.WorkingDirectory ?? "/";
+        var folder = directory;
+        List<int> references = [];
+        int? onOutput = null, onClear = null, onDone = null;
+        if (lua.Type(1) == LuaType.LUA_TTABLE)
+        {
+            if (ReadString(lua, "folder") is { } given)
+                folder = ShellPaths.Resolve(directory, given);
+            onOutput = ReadFunction(lua, "onOutput", references);
+            onClear = ReadFunction(lua, "onClear", references);
+            onDone = ReadFunction(lua, "onDone", references);
+        }
+
+        LuaOwner.Undo? undo = null;
+        ShellSession session = new(sessions, folder)
+        {
+            Printed = parts => Tell(onOutput, state =>
+            {
+                PushParts(state, parts);
+                return 1;
+            }),
+            Cleared = () => Tell(onClear, _ => 0),
+            Finished = stopped => Tell(onDone, state =>
+            {
+                state.PushBoolean(stopped);
+                return 1;
+            }),
+        };
+        undo = owner.AddUndo(() =>
+        {
+            session.Close();
+            foreach (var reference in references)
+                owner.Interpreter.State.L_Unref(LuaDef.LUA_REGISTRYINDEX, reference);
+        });
 
         lua.NewTable();
-        lua.PushCSharpFunction(state =>
+        Add("run", state => session.Run(TextArgument(state, "run")) is { } problem ? Refuse(state, problem) : PushTrue(state));
+        Add("stop", _ =>
         {
-            if (state.Type(1) != LuaType.LUA_TTABLE || state.Type(2) != LuaType.LUA_TSTRING)
-                return Fail(state, "use session:run(line), with a colon and a command line, such as session:run(\"ls\")");
-
-            if (shellDepth >= MaxShellDepth)
-                return Fail(state, $"session:run is nested more than {MaxShellDepth} deep; a command may be running itself.");
-
-            var line = LuaText.Decode(state.ToString(2));
-            caught.Reset();
-            shellDepth++;
-            try
-            {
-                owner.WithoutStop(() =>
-                {
-                    try
-                    {
-                        shell.Execute(line);
-                    }
-                    catch (Exception exception)
-                    {
-                        // Nothing under this shell catches for it, as the kernel's shell loop does on the console.
-                        caught.WriteLine($"{exception.GetType().Name}: {exception.Message}");
-                    }
-                });
-            }
-            finally
-            {
-                shellDepth--;
-            }
-
-            state.PushString(LuaText.Encode(caught.Text));
-            state.PushBoolean(caught.Cleared);
+            session.Stop();
+            return 0;
+        });
+        Add("running", state => PushOrNil(state, session.Running));
+        Add("folder", state => PushOrNil(state, session.Directory));
+        Add("older", state => PushOrNil(state, session.Older(TextArgument(state, "older"))));
+        Add("newer", state => PushOrNil(state, session.Newer()));
+        Add("complete", state =>
+        {
+            var (line, choices) = session.Complete(TextArgument(state, "complete"));
+            PushOrNil(state, line);
+            PushParts(state, choices);
             return 2;
         });
-        lua.SetField(-2, "run");
-        lua.PushCSharpFunction(state =>
+        Add("close", _ =>
         {
-            state.PushString(LuaText.Encode(context.CurrentDirectory));
-            return 1;
+            undo.Run();
+            return 0;
         });
-        lua.SetField(-2, "directory");
+        return 1;
+
+        void Tell(int? function, Func<ILuaState, int> push)
+        {
+            if (function is { } reference && undo is { IsDone: false })
+                owner.Call(reference, push, sessions.Output ?? owner.Output, directory, ScriptStop.After(HandlerLimit));
+        }
+
+        void Add(string name, CSharpFunctionDelegate function)
+        {
+            lua.PushCSharpFunction(state => state.Type(1) == LuaType.LUA_TTABLE
+                ? function(state)
+                : Fail(state, $"use shell:{name}(...), with a colon"));
+            lua.SetField(-2, name);
+        }
+    }
+
+    private static string TextArgument(ILuaState lua, string function)
+    {
+        if (lua.Type(2) != LuaType.LUA_TSTRING)
+            Fail(lua, $"shell:{function} needs text");
+        return LuaText.Decode(lua.ToString(2));
+    }
+
+    // Leaves the function in the registry, and its place in the list, to be let go of with the rest.
+    private static int? ReadFunction(ILuaState lua, string name, List<int> references)
+    {
+        var type = lua.GetField(1, name);
+        if (type == LuaType.LUA_TFUNCTION)
+        {
+            var reference = lua.L_Ref(LuaDef.LUA_REGISTRYINDEX);
+            references.Add(reference);
+            return reference;
+        }
+
+        lua.Pop(1);
+        if (type != LuaType.LUA_TNIL)
+            Fail(lua, $"foundation.openShell needs {name} to be a function");
+        return null;
+    }
+
+    private static void PushParts(ILuaState lua, IReadOnlyList<OutputPart> parts)
+    {
+        lua.NewTable();
+        for (var index = 0; index < parts.Count; index++)
+        {
+            lua.NewTable();
+            PushOrNil(lua, parts[index].Text);
+            lua.SetField(-2, "text");
+            PushOrNil(lua, parts[index].Role is { } role ? ColorValue.NameOf(role) : null);
+            lua.SetField(-2, "role");
+            lua.RawSetI(-2, index + 1);
+        }
+    }
+
+    private static int PushOrNil(ILuaState lua, string? text)
+    {
+        if (text is null)
+            lua.PushNil();
+        else
+            lua.PushString(LuaText.Encode(text));
         return 1;
     }
 
-    /// <summary>What one command run in a session printed, and whether it cleared the screen first.</summary>
-    private sealed class CaughtOutput : IShellOutput
+    private static int PushTrue(ILuaState lua)
     {
-        private readonly List<string> lines = [];
+        lua.PushBoolean(true);
+        return 1;
+    }
 
-        public bool Cleared { get; private set; }
-
-        public string Text => string.Join('\n', lines);
-
-        public void Reset()
-        {
-            lines.Clear();
-            Cleared = false;
-        }
-
-        public void WriteLine(string text) => lines.Add(text ?? "");
-
-        public void Clear()
-        {
-            lines.Clear();
-            Cleared = true;
-        }
+    private static int Refuse(ILuaState lua, string reason)
+    {
+        lua.PushNil();
+        PushOrNil(lua, reason);
+        return 2;
     }
 
     /// <summary>How deeply <c>foundation.shell</c> calls may nest, such as a command that runs itself.</summary>

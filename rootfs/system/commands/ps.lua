@@ -11,7 +11,7 @@ if not options then return end
 
 local processes = foundation.processes()
 if not processes then
-  print("ps: this system has no apps.")
+  foundation.write("ps: this system has no apps.\n", "warning")
   return
 end
 if #processes == 0 then

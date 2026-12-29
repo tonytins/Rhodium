@@ -21,6 +21,9 @@ public sealed class DesktopLookTests
             (ColorRole.Warning, ColorRole.Panel),
             (ColorRole.Text, ColorRole.InputBackground),
             (ColorRole.Good, ColorRole.InputBackground),
+            (ColorRole.Folder, ColorRole.InputBackground),
+            (ColorRole.Folder, ColorRole.Panel),
+            (ColorRole.SecondaryText, ColorRole.InputBackground),
             (ColorRole.Warning, ColorRole.InputBackground),
             (ColorRole.ReadoutText, ColorRole.Readout),
             (ColorRole.Text, ColorRole.Selection),
@@ -35,6 +38,18 @@ public sealed class DesktopLookTests
 
         // What's turned off only has to be made out.
         AssertReads(look.Disabled, Contrast.ForShapes);
+    }
+
+    [Fact]
+    public void AStyleCanKeepToDark()
+    {
+        DesktopLook light = new(new Appearance());
+        DesktopLook dark = new(new Appearance { IsDark = true });
+        InterfaceStyle style = new("screen") { IsDark = true };
+
+        Assert.Equal(dark.Role(ColorRole.Text), light.For(style).Role(ColorRole.Text));
+        Assert.Same(light, light.For(null));
+        Assert.Same(dark, dark.For(style));
     }
 
     private static void AssertReads(Face face, double least)

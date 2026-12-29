@@ -1,4 +1,5 @@
 using System.Text;
+using Rhodium.Interface.Documents;
 
 namespace Rhodium.Shell;
 
@@ -14,25 +15,33 @@ namespace Rhodium.Shell;
 public sealed class ShellOutputWriter(IShellOutput output) : TextWriter
 {
     private readonly IShellOutput output = output ?? throw new ArgumentNullException(nameof(output));
-    private readonly StringBuilder line = new();
+
+    // The line so far: the parts that are finished, and the one still being added to.
+    private readonly List<OutputPart> parts = [];
+    private readonly StringBuilder part = new();
+    private ColorRole? role;
 
     public override Encoding Encoding => Encoding.UTF8;
 
     public override void Write(char value)
     {
-        if (value == '\n')
-            EndLine();
-        else
-            line.Append(value);
+        ChangeRole(null);
+        Add(value);
     }
 
-    public override void Write(string? value)
+    public override void Write(string? value) => Write(value, null);
+
+    /// <summary>Writes text that's for something, such as a warning.</summary>
+    public void Write(string? value, ColorRole? role)
     {
         if (value is null)
             return;
 
         foreach (var character in value)
-            Write(character);
+        {
+            ChangeRole(role);
+            Add(character);
+        }
     }
 
     /// <summary>
@@ -40,7 +49,7 @@ public sealed class ShellOutputWriter(IShellOutput output) : TextWriter
     /// </summary>
     public void FinishLine()
     {
-        if (line.Length > 0)
+        if (part.Length > 0 || parts.Count > 0)
             EndLine();
     }
 
@@ -52,12 +61,45 @@ public sealed class ShellOutputWriter(IShellOutput output) : TextWriter
         base.Dispose(disposing);
     }
 
+    private void Add(char character)
+    {
+        if (character == '\n')
+            EndLine();
+        else
+            part.Append(character);
+    }
+
+    private void ChangeRole(ColorRole? next)
+    {
+        if (next == role)
+            return;
+        FinishPart();
+        role = next;
+    }
+
+    private void FinishPart()
+    {
+        if (part.Length == 0)
+            return;
+        parts.Add(new OutputPart(part.ToString(), role));
+        part.Clear();
+    }
+
     private void EndLine()
     {
-        if (line.Length > 0 && line[^1] == '\r')
-            line.Length--;
+        if (part.Length > 0 && part[^1] == '\r')
+            part.Length--;
 
-        output.WriteLine(line.ToString());
-        line.Clear();
+        // Nearly every line is one plain part.
+        if (parts.Count == 0 && role is null)
+        {
+            output.WriteLine(part.ToString());
+            part.Clear();
+            return;
+        }
+
+        FinishPart();
+        output.WriteParts(parts.ToArray());
+        parts.Clear();
     }
 }

@@ -45,6 +45,7 @@ public sealed class DesktopLook
     public const int WindowButtonSize = 11;
 
     private readonly Palette palette;
+    private DesktopLook? dark;
 
     public DesktopLook(Appearance appearance)
     {
@@ -137,6 +138,17 @@ public sealed class DesktopLook
 
     public Shadow BehindShadow { get; } = new(Blur: 6, Drop: 6, Inset: 3, Strength: 60);
 
+    /// <summary>How something that names a style looks, which can keep to dark when the rest is light.</summary>
+    public DesktopLook For(InterfaceStyle? style) =>
+        style is { IsDark: true } && !Appearance.IsDark ? dark ??= new DesktopLook(Appearance with { IsDark = true }) : this;
+
+    /// <summary>The font a style asks for.</summary>
+    public static ITypeface Font(InterfaceStyle? style, ITypeface standard)
+    {
+        ArgumentNullException.ThrowIfNull(standard);
+        return style is { IsMonospace: true } ? standard.Monospace : standard;
+    }
+
     /// <summary>What a role is today.</summary>
     public Color Role(ColorRole role) => role switch
     {
@@ -151,6 +163,7 @@ public sealed class DesktopLook
         ColorRole.Selection => palette.SelectionBehind,
         ColorRole.Good => palette.Good,
         ColorRole.Warning => palette.Warning,
+        ColorRole.Folder => palette.Folder,
         ColorRole.Readout => palette.Readout,
         ColorRole.ReadoutText => palette.ReadoutText,
         ColorRole.ReadoutBorder => palette.ReadoutEdge,

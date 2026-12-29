@@ -13,5 +13,5 @@ if not options then return end
 
 for _, path in ipairs(options.path) do
   local ok, problem = foundation.files.remove(path, options.recursive)
-  if not ok then print("rm: " .. problem) end
+  if not ok then foundation.write("rm: " .. problem .. "\n", "warning") end
 end

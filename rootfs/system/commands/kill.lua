@@ -12,7 +12,7 @@ if not options then return end
 
 local ok, kept = foundation.kill(options.app)
 if not ok then
-  print("kill: " .. kept)
+  foundation.write("kill: " .. kept .. "\n", "warning")
 elseif kept then
   print("Ended " .. options.app .. ". Rhodium keeps it running, so it starts again.")
 end

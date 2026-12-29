@@ -8,6 +8,9 @@ namespace Rhodium.Airo.Simulation;
 /// </summary>
 internal sealed class RoughTypeface : ITypeface
 {
+    // Letters are given the same width already.
+    public ITypeface Monospace => this;
+
     public int LineHeight(int size) => (size * 4 / 3) + 1;
 
     public int Measure(string text, int size) => (int)Math.Ceiling(text.Length * size * 0.55);

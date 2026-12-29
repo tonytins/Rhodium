@@ -15,7 +15,7 @@ public sealed class DesktopWindow
         View = view;
     }
 
-    public string Title { get; }
+    public string Title { get; private set; }
 
     public InterfaceView View { get; }
 
@@ -27,6 +27,11 @@ public sealed class DesktopWindow
 
     /// <summary>Told what's done with its controls, and each menu item that's chosen.</summary>
     public Action<ViewEvent>? Reported { get; init; }
+
+    /// <summary>
+    /// Asked before someone closes it, and answers whether it may close. Quitting its app doesn't ask, so there's always a way out.
+    /// </summary>
+    public Func<bool>? Closing { get; init; }
 
     /// <summary>Told once it has closed, however that happened.</summary>
     public Action? Closed { get; init; }
@@ -72,6 +77,14 @@ public sealed class DesktopWindow
     {
         foreach (var happened in View.TakeEvents())
             Reported?.Invoke(happened);
+    }
+
+    /// <summary>Changes its title.</summary>
+    public void SetTitle(string title)
+    {
+        ArgumentNullException.ThrowIfNull(title);
+        View.NeedsDrawing |= title != Title;
+        Title = title;
     }
 
     /// <summary>Says that a menu item was chosen.</summary>

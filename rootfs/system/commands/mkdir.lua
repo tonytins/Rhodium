@@ -13,5 +13,5 @@ if not options then return end
 
 for _, folder in ipairs(options.folder) do
   local ok, problem = foundation.files.mkdir(folder, options.parents)
-  if not ok then print("mkdir: " .. problem) end
+  if not ok then foundation.write("mkdir: " .. problem .. "\n", "warning") end
 end

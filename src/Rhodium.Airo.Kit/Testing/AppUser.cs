@@ -38,6 +38,9 @@ internal sealed class AppUser(SimulatedSystem system)
         ["Space"] = new(DesktopKey.Character, ' '),
     };
 
+    // Less than a case has, so what's reported is the command that didn't finish.
+    private static readonly TimeSpan LongestCommand = TimeSpan.FromSeconds(10);
+
     private DesktopWindow Front => system.Front ?? throw new AppUseException("no window is open");
 
     public string Title => Front.Title;
@@ -161,6 +164,22 @@ internal sealed class AppUser(SimulatedSystem system)
         return Existing(window, name) is LabelledElement labelled
             ? window.View.TextOf(labelled)
             : throw new AppUseException($"\"{name}\" has no text");
+    }
+
+    /// <summary>What an area has been given to show, without what's typed after it.</summary>
+    public string Output(string name)
+    {
+        var window = Front;
+        return Existing(window, name) is TextAreaElement { ShowsOutput: true } area
+            ? window.View.OutputOf(area)
+            : throw new AppUseException($"\"{name}\" isn't an area that shows output");
+    }
+
+    /// <summary>Waits for the commands that windows are running.</summary>
+    public void Wait()
+    {
+        if (!system.WaitForCommands(LongestCommand))
+            throw new AppUseException($"a command was still running after {LongestCommand.TotalSeconds:0} seconds");
     }
 
     public bool IsChecked(string name)

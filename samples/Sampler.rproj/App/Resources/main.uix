@@ -4,6 +4,8 @@
 <Interface version="1">
   <Window width="330" height="290" resizable="true" minWidth="300" minHeight="250"/>
 
+  <Style name="output" font="monospace" fontSize="12" theme="dark"/>
+
   <String name="newWindow" table="1" key="newWindow"/>
   <String name="askSomething" table="1" key="askSomething"/>
   <String name="loud" table="1" key="loud"/>
@@ -18,6 +20,7 @@
   <String name="none" table="1" key="none"/>
   <String name="fail" table="1" key="fail"/>
   <String name="textPage" table="1" key="textPage"/>
+  <String name="outputPage" table="1" key="outputPage"/>
   <String name="valuesPage" table="1" key="valuesPage"/>
   <String name="drawingPage" table="1" key="drawingPage"/>
   <String name="windowsPage" table="1" key="windowsPage"/>
@@ -31,6 +34,7 @@
   <String name="steps" table="1" key="steps"/>
   <String name="progress" table="1" key="progress"/>
   <String name="drawHint" table="1" key="drawHint"/>
+  <String name="print" table="1" key="print"/>
   <String name="dot" table="1" key="dot"/>
   <String name="clear" table="1" key="clear"/>
   <String name="heading" table="1" key="heading"/>
@@ -66,6 +70,7 @@
   <Sidebar width="120">
     <List name="pages">
       <Item name="text" string="textPage" pane="textPane"/>
+      <Item name="output" string="outputPage" pane="outputPane"/>
       <Item name="values" string="valuesPage" pane="valuesPane"/>
       <Item name="drawing" string="drawingPage" pane="drawingPane"/>
       <Item name="windows" string="windowsPage" pane="windowsPane"/>
@@ -83,6 +88,14 @@
     </VStack>
     <TextArea name="notes" x="16" right="16" y="119" bottom="44" placeholderString="notesHint"/>
     <Text name="said" x="16" right="16" bottom="16" style="dim" overflow="shorten"/>
+  </Pane>
+
+  <Pane name="outputPane">
+    <TextArea name="output" x="16" right="16" y="14" bottom="52" output="true" maximumLines="200" style="output"/>
+    <HStack right="16" bottom="16" width="170">
+      <Button name="print" string="print"/>
+      <Button name="empty" string="clear"/>
+    </HStack>
   </Pane>
 
   <Pane name="valuesPane">

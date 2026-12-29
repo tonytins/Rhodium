@@ -17,6 +17,6 @@ for _, file in ipairs(options.file) do
     -- End on a new line, so the prompt doesn't follow the last line of a file without one.
     if #text > 0 and text:sub(-1) ~= "\n" then io.write("\n") end
   else
-    print("cat: " .. problem)
+    foundation.write("cat: " .. problem .. "\n", "warning")
   end
 end

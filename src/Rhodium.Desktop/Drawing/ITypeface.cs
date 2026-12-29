@@ -3,6 +3,9 @@ namespace Rhodium.Desktop.Drawing;
 /// <summary>A font, which knows how much room text takes. Sizes are in pixels to the em, as the interface format has them.</summary>
 public interface ITypeface
 {
+    /// <summary>The font to use when every letter has to be as wide as the next.</summary>
+    ITypeface Monospace { get; }
+
     /// <summary>How tall a line of text is.</summary>
     int LineHeight(int size);
 

@@ -9,8 +9,14 @@ public enum ViewEventKind
     /// <summary>Text or a value isn't what it was.</summary>
     Changed,
 
-    /// <summary>Enter was pressed in a field.</summary>
+    /// <summary>Enter was pressed in a field, or in an area that shows output.</summary>
     Submitted,
+
+    /// <summary>A key that edits nothing was pressed in an area that shows output.</summary>
+    Key,
+
+    /// <summary>Several lines were pasted in an area that shows output, and nothing has been done with them.</summary>
+    Pasted,
 
     /// <summary>A slider was let go, so its value is meant.</summary>
     Settled,
@@ -35,8 +41,11 @@ public enum ViewEventKind
 /// <param name="Name">What the document calls the control.</param>
 public sealed record ViewEvent(string Name, ViewEventKind Kind)
 {
-    /// <summary>What a field or an area says now.</summary>
+    /// <summary>What a field or an area says now, or what was pasted.</summary>
     public string? Text { get; init; }
+
+    /// <summary>Which key it was: <c>Up</c>, <c>Down</c>, <c>Tab</c>, <c>Escape</c>, or <c>Ctrl+C</c>.</summary>
+    public string? Key { get; init; }
 
     /// <summary>What a slider is at.</summary>
     public double? Value { get; init; }

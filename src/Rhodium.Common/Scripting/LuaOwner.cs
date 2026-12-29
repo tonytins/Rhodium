@@ -1,5 +1,6 @@
 using Cosmos.Executable.Lua;
 using Rhodium.Shell;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Scripting;
 
@@ -38,9 +39,8 @@ public sealed class LuaOwner : IDisposable
     /// <param name="runShell">
     /// Runs a line as if typed at the shell, for <c>foundation.shell</c>, or <see langword="null"/> for none.
     /// </param>
-    /// <param name="openShell">
-    /// Makes a shell of the code's own for <c>foundation.openShell</c>, writing to the output given and starting in the
-    /// folder given, or <see langword="null"/> for none.
+    /// <param name="sessions">
+    /// Opens a shell of the code's own for <c>foundation.openShell</c>, or <see langword="null"/> for none.
     /// </param>
     public LuaOwner(
         string name,
@@ -53,7 +53,7 @@ public sealed class LuaOwner : IDisposable
         string? libraryDirectory = null,
         RuntimeCommands? commands = null,
         Action<string>? runShell = null,
-        Func<IShellOutput, string, ShellContext>? openShell = null)
+        ShellSessions? sessions = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
         ArgumentException.ThrowIfNullOrEmpty(lifetime);
@@ -68,7 +68,7 @@ public sealed class LuaOwner : IDisposable
         Interpreter = LuaRunner.Create(writer, workingDirectory, system, latch, scopes, libraryDirectory);
 
         if (commands is not null)
-            ShellLibrary.Open(Interpreter.State, this, commands, scopes, runShell, openShell);
+            ShellLibrary.Open(Interpreter.State, this, commands, scopes, runShell, sessions);
     }
 
     /// <summary>Who the owner is, such as <c>init.lua</c>.</summary>
@@ -178,6 +178,25 @@ public sealed class LuaOwner : IDisposable
         Func<ILuaState, int> pushArguments,
         IShellOutput output,
         string workingDirectory,
+        Func<string?>? stop) =>
+        Call(reference, pushArguments, null, output, workingDirectory, stop);
+
+    /// <summary>The same, for a function that answers a question with <c>true</c> or <c>false</c>.</summary>
+    /// <returns>Its answer, or <see langword="null"/> when it gave neither, or failed.</returns>
+    public bool? Ask(int reference, IShellOutput output, string workingDirectory, Func<string?>? stop)
+    {
+        bool? answer = null;
+        Call(reference, _ => 0, state => answer = state.Type(-1) == LuaType.LUA_TBOOLEAN ? state.ToBoolean(-1) : null,
+            output, workingDirectory, stop);
+        return answer;
+    }
+
+    private bool Call(
+        int reference,
+        Func<ILuaState, int> pushArguments,
+        Action<ILuaState>? takeResult,
+        IShellOutput output,
+        string workingDirectory,
         Func<string?>? stop)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
@@ -193,38 +212,13 @@ public sealed class LuaOwner : IDisposable
         Interpreter.Error = callWriter;
         try
         {
-            return WithStop(stop, () => LuaRunner.Report(output, callWriter, latch, () => CallReference(reference, pushArguments)));
+            return WithStop(stop, () => LuaRunner.Report(output, callWriter, latch, () => CallReference(reference, pushArguments, takeResult)));
         }
         finally
         {
             Interpreter.Output = previousOutput;
             Interpreter.Error = previousError;
             Interpreter.WorkingDirectory = previousDirectory;
-        }
-    }
-
-    /// <summary>
-    /// How long code has to finish after a shell command it ran returns, when it was running under a stop.
-    /// </summary>
-    internal static readonly TimeSpan AfterShellAllowance = TimeSpan.FromSeconds(5);
-
-    /// <summary>
-    /// Runs a shell command for the code, through <c>foundation.openShell</c>, outside the code's own stop: the command is limited the
-    /// way any command is, by Ctrl+C or Esc, and its time doesn't count against the code. The code then has
-    /// <see cref="AfterShellAllowance"/> to finish, if it was running under a stop at all.
-    /// </summary>
-    internal void WithoutStop(Action work)
-    {
-        var paused = currentStop;
-        currentStop = null;
-        try
-        {
-            work();
-        }
-        finally
-        {
-            currentStop = paused is null ? null : ScriptStop.After(AfterShellAllowance);
-            latch.Reset();
         }
     }
 
@@ -244,18 +238,23 @@ public sealed class LuaOwner : IDisposable
         currentStop = stop;
         latch.Reset();
         depth++;
+
+        // The desktop calls into this interpreter too, and mustn't find it halfway through something.
+        var thread = CommandThread.Current;
+        thread?.Hold();
         try
         {
             return run();
         }
         finally
         {
+            thread?.Release();
             depth--;
             currentStop = previousStop;
         }
     }
 
-    private void CallReference(int reference, Func<ILuaState, int> pushArguments)
+    private void CallReference(int reference, Func<ILuaState, int> pushArguments, Action<ILuaState>? takeResult)
     {
         var state = Interpreter.State;
         var top = state.GetTop();
@@ -264,11 +263,13 @@ public sealed class LuaOwner : IDisposable
             state.RawGetI(LuaDef.LUA_REGISTRYINDEX, reference);
             var count = pushArguments(state);
 
-            if (state.PCall(count, 0, 0) != ThreadStatus.LUA_OK)
+            if (state.PCall(count, takeResult is null ? 0 : 1, 0) != ThreadStatus.LUA_OK)
             {
                 var message = state.ToString(-1);
                 throw new LuaException(message is null ? "(error object is not a string)" : LuaText.Decode(message));
             }
+
+            takeResult?.Invoke(state);
         }
         finally
         {

@@ -37,15 +37,16 @@ internal sealed class LuaCommand(
                 context.CurrentDirectory,
                 lua => lua.DoString(arguments[0], ChunkName),
                 system,
-                console.Interruption,
-                libraryDirectory: library);
+                context.Interruption ?? console.Interruption,
+                libraryDirectory: library,
+                input: context.HasConsole ? null : TextReader.Null);
             return;
         }
 
         // The prompt reads the keyboard itself, which a shell in an app doesn't have.
         if (!context.HasConsole)
         {
-            context.Output.WriteLine("lua: the interactive prompt needs the text console.");
+            context.Output.WriteWarning("lua: the interactive prompt needs the text console.");
             return;
         }
 

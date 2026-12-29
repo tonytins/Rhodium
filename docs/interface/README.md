@@ -193,6 +193,8 @@ Somewhere to type: a line, or as many as it takes. An area wraps, and scrolls on
 | `secure` | `<TextField>` | `true` shows dots, and won't copy |
 | `follows` | `<TextArea>` | `true` stays at the end as code adds to it, unless someone has scrolled up |
 | `frame` | `<TextArea>` | `false` leaves out the edge, for one that fills its window |
+| `output` | `<TextArea>` | `true` shows what code prints, with what's typed [after it](#output) |
+| `maximumLines` | `<TextArea>` | With `output`, the most lines of it to keep, up to 16384. The oldest go first. `2000` unless it's given |
 
 A field is 27 pixels tall. An area is five lines tall unless it says otherwise.
 
@@ -207,6 +209,26 @@ their shortcuts: `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+X`, `Ctrl+C`, `Ctrl+V`, and `Ct
 | Tab | Goes to the next control, from an area too |
 
 Tab into a field selects all of it, and a double click selects a word.
+
+### Output
+
+An area with `output="true"` shows what an app prints, followed by what's typed, as a terminal does. The two wrap, scroll, and
+are selected together, but only what's typed can be changed. A block marks where typing goes, and it's an outline when the
+window isn't in front.
+
+- **Code adds to the output** with `window:append`, in colours by role, and removes it with `window:clear`. `window:text` and
+  events have only what's typed.
+- **It stays at the end** as output arrives, unless someone has scrolled up. Typing goes back to the end.
+
+Some keys are different in one, unless it's `readOnly`:
+
+| Key | Does |
+| --- | --- |
+| Enter | Submits |
+| Up, Down, Tab, Escape | The app hears of it, as a `key` event. Shift+Tab still goes to the control before |
+| Ctrl+C | Copies when something is selected. Otherwise, the app hears of it |
+| Ctrl+V | Pastes one line. The app is given several, as a `pasted` event, and nothing is typed |
+| Page Up, Page Down, Ctrl+Home, Ctrl+End | Scroll, and leave the caret alone |
 
 ## `<List>` and `<Grid>`
 
@@ -325,12 +347,14 @@ How the elements that name it look. A style can come after what uses it.
 | `textColor`, `backgroundColor`, `borderColor` | A role, or an exact colour |
 | `darkTextColor`, `darkBackgroundColor`, `darkBorderColor` | The same, used in their place in dark |
 | `fontSize` | A role, or a number of pixels from 1 to 200 |
+| `font` | `monospace` makes every letter as wide as the next. A field, an area, and text use it |
+| `theme` | `dark` gives what uses it the dark theme's colours, whatever the desktop's theme is |
 
 A `<Text>` uses only a style's text. Whatever a style leaves out is the system's to choose.
 
 **Colours by role** follow the theme and the accent, so a document that uses them works in light and dark: `text`,
-`secondaryText`, `disabledText`, `highlightedText`, `accent`, `panel`, `inputBackground`, `border`, `selection`, `good`, and
-`warning`. `highlightedText` is the one that reads on `accent`.
+`secondaryText`, `disabledText`, `highlightedText`, `accent`, `panel`, `inputBackground`, `border`, `selection`, `good`,
+`warning`, and `folder`, for the names of folders. `highlightedText` is the one that reads on `accent`.
 
 **An exact colour** is `#RRGGBB`, or `#RRGGBBAA` with how opaque it is, and stays exact. Give its `dark…` twin too, or it's the
 same in both.
@@ -371,6 +395,8 @@ end)
 | `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off. The ring stays out of sight until the keyboard is used |
 | `window:text(name)` | What text, a button, a field, or an area says |
 | `window:setText(name, text)` | Changes it. It can't be undone from the keyboard |
+| `window:append(name, text, role)` | Adds to an area's [output](#output). The role is optional. In place of text, it takes a table of parts, each with `text`, and `role` if it has one. A line ends where the text has a line break |
+| `window:clear(name)` | Removes an area's output, and leaves what's typed |
 | `window:setChecked(name, on)` | Checks a button or a menu item, or doesn't. Checking a button that's for a pane shows it, and that one can't be unchecked |
 | `window:setDisabled(name, off)` | Turns a control, a menu item, or a submenu off with `true` |
 | `window:items(name)` | What a list or a grid holds, as `setItems` takes it |
@@ -380,6 +406,8 @@ end)
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
 | `window:size(name)` | A region's width and height |
 | `window:draw(name, shapes)` | Replaces what's [drawn](#drawing) in a region |
+| `window:setTitle(text)` | Changes its title |
+| `window:onClose(function)` | Calls the function when someone closes the window, which stays open if it returns `false`. Quitting the app and `window:close()` don't ask |
 | `window:close()` | Closes it. Doing it twice is harmless |
 
 ### Events
@@ -390,7 +418,9 @@ An event is a table with `name`, the control's, and `kind`:
 | --- | --- | --- | --- |
 | `pressed` | Buttons, menu items | It's pressed or chosen | |
 | `changed` | Fields, areas | Something was typed, pasted, or undone | `text` |
-| `submitted` | Fields | Enter was pressed in it | `text` |
+| `submitted` | Fields, areas with output | Enter was pressed in it | `text` |
+| `key` | Areas with output | A key that's the app's was pressed | `key`, such as `Up` or `Ctrl+C`, and `text` |
+| `pasted` | Areas with output | Several lines were pasted | `text`, which is what was pasted |
 | `changed` | Sliders | It moved, at each step on the way | `value` |
 | `settled` | Sliders | It was let go, somewhere new | `value` |
 | `chosen` | Lists, grids | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
@@ -460,6 +490,34 @@ These need the `system` scope.
 | --- | --- |
 | `foundation.desktop.open(app)` | Opens an app, by its name or its bundle's path, or brings its windows forward. It happens once the function that asked has finished, and the system says so if the app won't open |
 | `foundation.desktop.describe(path)` | What a bundle says about itself: a table with `name`, and `icon`, a full path, `version`, and `description` if it has them. Or `nil` and why |
+
+### Commands
+
+These need the `shell` scope.
+
+```lua
+local shell = foundation.openShell({
+  onOutput = function(parts) window:append("screen", parts) end,
+  onDone = function(wasStopped) window:setDisabled("stop", true) end,
+})
+shell:run("ping example.com")
+```
+
+A shell runs a line at a time, beside the desktop. It has its own folder and history, and no console, so what a command reads is
+empty.
+
+| Function | What it does |
+| --- | --- |
+| `foundation.openShell(options)` | Opens one. `folder` is where it starts. `onOutput` is called with what was printed, as parts for `window:append`, `onClear` when a command clears the screen, and `onDone` when a line finishes, with whether it was stopped. All are optional |
+| `shell:run(line)` | Runs a line, and gives `true`, or `nil` and why not. Up to 8 run at once, in every app |
+| `shell:stop()` | Stops it |
+| `shell:running()` | The line that's running, or `nil` |
+| `shell:folder()` | Its current folder |
+| `shell:older(text)`, `shell:newer()` | The line before what's shown, and the line after, or `nil`. What was being typed comes back after the newest |
+| `shell:complete(text)` | The line with its last word finished as far as it can be, and what it could be, as parts |
+| `shell:close()` | Stops what's running, and says nothing more. It happens by itself when the app ends |
+
+A command prints in a colour with `foundation.write(text, role)`. Where there are no colours, it's plain text.
 
 ### Mistakes
 

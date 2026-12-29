@@ -32,7 +32,8 @@ the docs.
   `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
-  the whole shell together, and `Commands/` holds the commands built into it. `Scripting/` runs Lua and gives it the
+  the whole shell together, and `Commands/` holds the commands built into it, and `Sessions/`
+  runs commands for windows, beside the desktop. `Scripting/` runs Lua and gives it the
   `foundation` table, `Bundles/` reads and opens `.app` bundles, and `Processes/` keeps the running ones. `SystemPaths` says
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
@@ -79,7 +80,7 @@ List each one here in the change that adds it, with what it's for and what it ma
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
-dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Files.rproj
+dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Files.rproj, apps/Terminal.rproj
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder

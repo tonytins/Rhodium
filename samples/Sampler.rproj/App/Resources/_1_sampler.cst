@@ -1,5 +1,6 @@
 // Sampler's words.
 textPage ^Text^
+outputPage ^Output^
 valuesPage ^Values^
 drawingPage ^Drawing^
 windowsPage ^Windows^
@@ -13,6 +14,7 @@ level ^Level^
 steps ^Steps of 5^
 progress ^Progress^
 drawHint ^Draw here.^
+print ^Print^
 dot ^Add a Dot^
 clear ^Clear^
 heading ^Nothing chosen yet^

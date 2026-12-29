@@ -75,6 +75,33 @@ local function setUpText(window)
   end)
 end
 
+-- An area with output: what code prints, then what's typed. Enter prints it, and the keys that are the app's say so.
+local function setUpOutput(window)
+  local roles = { "text", "secondaryText", "folder", "good", "warning" }
+  local count = 0
+
+  local function say(text)
+    count = count + 1
+    window:append("output", {
+      { text = count .. " ", role = "secondaryText" },
+      { text = text .. "\n", role = roles[count % #roles + 1] },
+    })
+  end
+
+  window:on("print", function() say("Printed as " .. roles[(count + 1) % #roles + 1]) end)
+  window:on("empty", function() window:clear("output") end)
+  window:on("output", function(event)
+    if event.kind == "submitted" then
+      window:setText("output", "")
+      say(event.text)
+    elseif event.kind == "key" then
+      say(event.key)
+    elseif event.kind == "pasted" then
+      say(select(2, event.text:gsub("\n", "")) + 1 .. " lines were pasted")
+    end
+  end)
+end
+
 local function setUpValues(window)
   window:on("level", function(event)
     window:setText("levelSays", math.floor(event.value + 0.5))
@@ -120,6 +147,7 @@ end
 local function open()
   local window = foundation.ui.open("main.uix")
   setUpText(window)
+  setUpOutput(window)
   setUpValues(window)
   setUpDrawing(window)
 

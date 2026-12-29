@@ -1,0 +1,117 @@
+-- Terminal: running commands, and what's around them.
+
+local function run(app, line)
+  app:type(line .. "\n")
+  app:wait()
+end
+
+-- What's been printed since the last line that was run, without the prompt that follows.
+local function answer(app)
+  local output = app:output("screen")
+  return output:match("^.*\n/[^\n]-> [^\n]+\n(.-)/[^\n]*> $")
+end
+
+local SLOW = [[lua while true do end]]
+
+test.case("Starts at home, with a prompt", function(app)
+  test.equal(app:title(), "/mnt/user")
+  test.expect(app:output("screen"):find('Type "help" for a list of commands.\n/mnt/user> $'), app:output("screen"))
+  test.expect(app:disabled("stop"))
+end)
+
+test.case("Runs a line, and prompts for the next", function(app)
+  app:type("echo hello")
+  test.equal(app:text("screen"), "echo hello")
+  run(app, "")
+  test.equal(answer(app), "hello\n")
+  test.equal(app:text("screen"), "")
+end)
+
+test.case("Keeps its own folder", function(app)
+  run(app, "mkdir work")
+  run(app, "cd work")
+  test.equal(app:title(), "/mnt/user/work")
+  run(app, "write here.txt hi")
+  test.equal(app:read("/mnt/user/work/here.txt"):sub(1, 2), "hi")
+  test.equal(app:command("pwd")[1], "/mnt/user")
+end)
+
+test.case("Says what isn't a command", function(app)
+  run(app, "pign")
+  test.expect(answer(app):find("pign", 1, true))
+end)
+
+test.case("An empty line gives another prompt", function(app)
+  run(app, "")
+  test.expect(app:output("screen"):find("/mnt/user> \n/mnt/user> $"))
+end)
+
+test.case("A slow command shows in the title, and can be stopped each way", function(app)
+  for _, stop in ipairs({ "Escape", "Ctrl+C", "menu" }) do
+    app:type(SLOW .. "\n")
+    test.equal(app:title(), "/mnt/user: lua")
+    if stop == "menu" then app:press("stop") else app:key(stop) end
+    app:wait()
+    test.equal(answer(app), "Interrupted.\n", stop)
+    test.equal(app:title(), "/mnt/user")
+  end
+end)
+
+test.case("What's typed while a command runs is kept, and not run", function(app)
+  app:type(SLOW .. "\n")
+  app:type("echo later\n")
+  test.equal(app:text("screen"), "echo later")
+  app:key("Escape")
+  app:wait()
+  test.equal(app:text("screen"), "echo later")
+  run(app, "")
+  test.equal(answer(app), "later\n")
+end)
+
+test.case("Up and Down go through the lines before", function(app)
+  run(app, "echo one")
+  run(app, "echo two")
+  app:type("ec")
+  app:key("Up")
+  test.equal(app:text("screen"), "echo two")
+  app:key("Up")
+  app:key("Up")
+  test.equal(app:text("screen"), "echo one")
+  app:key("Down")
+  app:key("Down")
+  test.equal(app:text("screen"), "ec")
+end)
+
+test.case("Tab finishes a name, and lists what it could be", function(app)
+  app:write("/mnt/user/notes-old.txt", "old")
+  app:write("/mnt/user/notes-new.txt", "new")
+  app:type("cat no")
+  app:key("Tab")
+  test.equal(app:text("screen"), "cat notes-")
+  app:key("Tab")
+  test.equal(app:text("screen"), "cat notes-")
+  test.expect(app:output("screen"):find("notes%-new.txt  notes%-old.txt\n/mnt/user> $"), app:output("screen"))
+  app:type("o")
+  app:key("Tab")
+  run(app, "")
+  test.equal(answer(app), "old\n")
+end)
+
+test.case("Ctrl+C drops what's typed, and Clear empties the window", function(app)
+  app:type("echo no")
+  app:key("Ctrl+C")
+  test.equal(app:text("screen"), "")
+  test.expect(app:output("screen"):find("/mnt/user> echo no\n/mnt/user> $"))
+  app:type("ls")
+  app:key("Ctrl+K")
+  test.equal(app:output("screen"), "/mnt/user> ")
+  test.equal(app:text("screen"), "ls")
+  app:key("Ctrl+C")
+  run(app, "clear")
+  test.equal(app:output("screen"), "/mnt/user> ")
+end)
+
+test.case("A command that asks for a line gets none", function(app)
+  run(app, "lua print(io.read())")
+  test.equal(answer(app), "nil\n")
+end)

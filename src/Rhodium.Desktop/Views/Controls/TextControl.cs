@@ -10,6 +10,10 @@ namespace Rhodium.Desktop.Views.Controls;
 /// A text field or a text area. A field is one line that slides sideways to keep the caret in view, and an area wraps and
 /// scrolls.
 /// </summary>
+/// <remarks>
+/// An area can also show output: what code appends, followed by what's typed. The two are one text, so they wrap, scroll, and are
+/// selected together, but only what's typed can be changed. What the keys that aren't for typing do there is the app's business.
+/// </remarks>
 internal sealed class TextControl : Control
 {
     /// <summary>The room between a field's edge and its text, the edge included.</summary>
@@ -24,12 +28,17 @@ internal sealed class TextControl : Control
     private const char Hidden = '•';
 
     private readonly EditedText edited;
+    private readonly ColoredText colors = new();
     private TextFlow? flow;
     private int visibleLeft;
     private string before;
     private int? goalX;
     private bool isSelecting;
     private Rect corner;
+    private int linesKept;
+
+    // How far the caret was from the end when the mouse went down on output, to go back to if nothing is selected.
+    private int? caretFromEnd;
 
     public TextControl(TextEntryElement element, IControlHost host)
         : base(element, host)
@@ -37,15 +46,39 @@ internal sealed class TextControl : Control
         edited = new EditedText(element.Text, element.MaximumLength);
         before = element.Text;
         Size = DesktopLook.Size(element.Style?.FontSize);
+        Typeface = DesktopLook.Font(element.Style, host.Typeface);
+        if (ShowsOutput)
+            edited.MoveTo(element.Text.Length, extend: false);
     }
 
     public TextEntryElement Entry => (TextEntryElement)Element;
 
     public int Size { get; }
 
+    public ITypeface Typeface { get; }
+
     public ScrollBar Bar { get; } = new();
 
+    /// <summary>All of its text, output included.</summary>
     public string Text => edited.Text;
+
+    /// <summary>What's typed in it.</summary>
+    public string Typed => edited.Typed;
+
+    /// <summary>Whether it shows output, followed by what's typed.</summary>
+    public bool ShowsOutput => Entry is TextAreaElement { ShowsOutput: true };
+
+    /// <summary>What each part of its output is for.</summary>
+    public ColoredText Colors => colors;
+
+    /// <summary>Whether it hears of the keys that are the app's business.</summary>
+    private bool PassesKeys => ShowsOutput && !Entry.IsReadOnly;
+
+    /// <summary>Whether Tab is one of its keys, rather than the way to the next control. Shift+Tab always leaves.</summary>
+    public bool TakesTab => PassesKeys;
+
+    /// <summary>Whether Ctrl+C is for the app now, since there's nothing to copy.</summary>
+    public bool TakesCopy => PassesKeys && !edited.HasSelection;
 
     /// <summary>What's seen, which hides what's in a secure field.</summary>
     public string Shown => Entry is TextFieldElement { IsSecure: true } ? new string(Hidden, Text.Length) : Text;
@@ -56,6 +89,12 @@ internal sealed class TextControl : Control
     public bool IsInToolbar => Entry is TextFieldElement { IsInToolbar: true };
 
     public int Caret => edited.Caret;
+
+    /// <summary>
+    /// Where the block that marks where typing goes is, or <see langword="null"/> while what's typed is selected. Selecting output
+    /// doesn't move it.
+    /// </summary>
+    public int? BlockCaret => edited.IsSelectionFixed || Caret < edited.Start ? Text.Length : edited.HasSelection ? null : Caret;
 
     public (int Start, int End) Selection => (edited.SelectionStart, edited.SelectionEnd);
 
@@ -70,7 +109,7 @@ internal sealed class TextControl : Control
     /// <summary>An area's lines.</summary>
     public TextFlow Flow => flow!;
 
-    private int LineHeight => Host.Typeface.LineHeight(Size);
+    private int LineHeight => Typeface.LineHeight(Size);
 
     private Rect Frameless => Entry is TextAreaElement { HasFrame: false } ? Area : Area.Inset(1);
 
@@ -85,23 +124,71 @@ internal sealed class TextControl : Control
     {
         value = IsField ? OneLine(value) : value.ReplaceLineEndings("\n");
         before = value;
-        if (value == Text)
+        if (value == Typed)
             return false;
 
         var wasAtEnd = Bar.IsAtEnd;
         edited.Set(value);
         goalX = null;
+        if (ShowsOutput)
+            edited.MoveTo(Text.Length, extend: false);
         Wrap();
-        if (Entry is TextAreaElement { Follows: true } && wasAtEnd)
+        if (ShowsOutput || (Entry is TextAreaElement { Follows: true } && wasAtEnd))
             Bar.ScrollTo(int.MaxValue);
         return true;
+    }
+
+    /// <summary>Adds to its output, dropping the oldest lines past the most it keeps. It stays where someone scrolled to.</summary>
+    public void Append(IReadOnlyList<(string Text, ColorRole? Role)> parts)
+    {
+        StringBuilder added = new();
+        foreach (var (text, role) in parts)
+        {
+            var printable = Printable(text);
+            added.Append(printable);
+            colors.Add(printable.Length, role);
+            linesKept += printable.AsSpan().Count('\n');
+        }
+
+        var wasAtEnd = Bar.IsAtEnd;
+        edited.AddFixed(added.ToString());
+        Wrap();
+
+        var offset = Bar.Offset;
+        if (linesKept - ((TextAreaElement)Entry).MaximumLines is > 0 and var extra)
+        {
+            var length = 0;
+            for (var line = 0; line < extra; line++)
+                length = Text.IndexOf('\n', length) + 1;
+            linesKept -= extra;
+            offset -= (flow?.LineOf(length) ?? 0) * LineHeight;
+            Drop(length);
+        }
+
+        Bar.ScrollTo(wasAtEnd ? int.MaxValue : offset);
+        Host.Redraw();
+    }
+
+    /// <summary>Removes all of its output, and leaves what's typed.</summary>
+    public void ClearOutput()
+    {
+        linesKept = 0;
+        Drop(edited.Start);
+        Host.Redraw();
+    }
+
+    private void Drop(int length)
+    {
+        colors.Drop(length);
+        edited.DropFixed(length);
+        Wrap();
     }
 
     public bool Can(EditCommand command, Clipboard clipboard) => command switch
     {
         EditCommand.Undo => !Entry.IsReadOnly && edited.CanUndo,
         EditCommand.Redo => !Entry.IsReadOnly && edited.CanRedo,
-        EditCommand.Cut => !Entry.IsReadOnly && CanCopy,
+        EditCommand.Cut => !Entry.IsReadOnly && CanCopy && !edited.IsSelectionFixed,
         EditCommand.Copy => CanCopy,
         EditCommand.Paste => !Entry.IsReadOnly && clipboard.Text.Length > 0,
         _ => Text.Length > 0,
@@ -111,6 +198,11 @@ internal sealed class TextControl : Control
     {
         if (!Can(command, clipboard))
             return;
+        if (command == EditCommand.Paste && PassesKeys)
+        {
+            PasteLine(Printable(clipboard.Text));
+            return;
+        }
 
         if (command is EditCommand.Cut or EditCommand.Copy)
             clipboard.Text = edited.Selected;
@@ -124,12 +216,16 @@ internal sealed class TextControl : Control
         };
         if (command == EditCommand.SelectAll)
             edited.SelectAll();
+
+        // The selection has done its job, and while it's there, Ctrl+C can't mean anything else.
+        if (command == EditCommand.Copy && PassesKeys)
+            edited.MoveTo(Text.Length, extend: false);
         Edited(hasChanged, showsCaret: command is not (EditCommand.SelectAll or EditCommand.Copy));
     }
 
     public override void KeyboardCame(bool isFromKeyboard)
     {
-        before = Text;
+        before = Typed;
         if (isFromKeyboard && IsField)
             edited.SelectAll();
 
@@ -163,7 +259,9 @@ internal sealed class TextControl : Control
         }
         else
         {
-            edited.MoveTo(PositionAt(x, y), extend: false);
+            if (ShowsOutput)
+                caretFromEnd = Text.Length - (BlockCaret ?? Caret);
+            edited.Point(PositionAt(x, y));
             isSelecting = true;
         }
 
@@ -184,6 +282,13 @@ internal sealed class TextControl : Control
     public override void PointerLost()
     {
         isSelecting = false;
+        if (caretFromEnd is { } distance && !edited.HasSelection && Caret < edited.Start)
+        {
+            edited.MoveTo(Text.Length - distance, extend: false);
+            Host.Redraw();
+        }
+
+        caretFromEnd = null;
         if (Bar.IsHeld)
             Host.Redraw();
         Bar.Release();
@@ -197,8 +302,10 @@ internal sealed class TextControl : Control
 
     public override bool Press(KeyPress key, TimeSpan now)
     {
-        if (key.Key is DesktopKey.Character)
+        if (key.Key is DesktopKey.Character && !(key.Control && PassesKeys))
             return !key.Control && !Entry.IsReadOnly && !char.IsControl(key.Character) && Type(key.Character.ToString());
+        if (PassesKeys && PassOn(key))
+            return true;
         if (key.Key == DesktopKey.Escape)
             return IsField && GoBack();
         if (key.Key == DesktopKey.Enter && IsField)
@@ -234,15 +341,64 @@ internal sealed class TextControl : Control
 
     private void Submit()
     {
-        before = Text;
-        Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Submitted) { Text = Text });
+        before = Typed;
+        Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Submitted) { Text = Typed });
+    }
+
+    // What the keys that don't edit do beside output isn't up to an area: which line came before, or what's running.
+    private bool PassOn(KeyPress key)
+    {
+        if (key is { Key: DesktopKey.Enter, Control: false })
+        {
+            Submit();
+            return true;
+        }
+
+        if (key.Key is DesktopKey.Home or DesktopKey.End && key.Control && !key.Shift)
+        {
+            if (Bar.ScrollTo(key.Key == DesktopKey.Home ? 0 : int.MaxValue))
+                Host.Redraw();
+            return true;
+        }
+
+        if (key.Key is DesktopKey.PageUp or DesktopKey.PageDown && !key.Shift)
+        {
+            var page = Math.Max(1, (Inside.Height / LineHeight) - 1) * LineHeight;
+            if (Bar.ScrollBy(key.Key == DesktopKey.PageUp ? -page : page))
+                Host.Redraw();
+            return true;
+        }
+
+        var name = key switch
+        {
+            { Shift: true } => null,
+            { Key: DesktopKey.Character, Character: 'c', Control: true } => "Ctrl+C",
+            { Key: DesktopKey.Character } => null,
+            { Key: DesktopKey.Up or DesktopKey.Down or DesktopKey.Tab or DesktopKey.Escape, Control: false } => key.Key.ToString(),
+            _ => null,
+        };
+        if (name is null)
+            return false;
+        Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Key) { Key = name, Text = Typed });
+        return true;
+    }
+
+    // A line goes in where the caret is, without the break it was copied with. Several are the app's to decide about, since each
+    // would be entered.
+    private void PasteLine(string text)
+    {
+        text = text.TrimEnd('\n');
+        if (text.Contains('\n'))
+            Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Pasted) { Text = text });
+        else
+            Edited(edited.Insert(text));
     }
 
     /// <summary>Puts back what a field said when the keyboard came to it.</summary>
     /// <returns>Whether it said anything else.</returns>
     private bool GoBack()
     {
-        if (Text == before)
+        if (Typed == before)
             return false;
         edited.ReplaceAll(before);
         return Edited(hasChanged: true);
@@ -260,7 +416,7 @@ internal sealed class TextControl : Control
         if (hasChanged)
         {
             Wrap();
-            Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Changed) { Text = Text });
+            Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Changed) { Text = Typed });
         }
 
         if (showsCaret)
@@ -345,7 +501,8 @@ internal sealed class TextControl : Control
         switch (key.Key)
         {
             case DesktopKey.Home:
-                edited.MoveTo(key.Control ? 0 : line.Start, key.Shift);
+                // On the line with the end of the output, what's typed is all that Home goes over.
+                edited.MoveTo(key.Control ? 0 : Caret >= edited.Start ? Math.Max(line.Start, edited.Start) : line.Start, key.Shift);
                 break;
             case DesktopKey.End:
                 edited.MoveTo(key.Control ? Text.Length : Flow.PositionAt(Flow.LineOf(Caret), int.MaxValue / 2), key.Shift);
@@ -374,7 +531,7 @@ internal sealed class TextControl : Control
     {
         var inside = Inside;
         return IsField
-            ? TextFlow.Nearest(Shown, x - inside.X + visibleLeft, Size, Host.Typeface)
+            ? TextFlow.Nearest(Shown, x - inside.X + visibleLeft, Size, Typeface)
             : Flow.PositionAt((int)Math.Floor((double)(y - inside.Y + Bar.Offset) / LineHeight), x - inside.X);
     }
 
@@ -387,9 +544,13 @@ internal sealed class TextControl : Control
         var inside = Frameless;
         var visible = Math.Max(0, inside.Height - ((Ends - 1) * 2));
         var full = inside.Width - ((Sides - 1) * 2);
-        flow = new TextFlow(Text, Bar.IsShown ? full - ScrollBar.Width : full, Size, Host.Typeface, flow);
+
+        // The block after the last letter of a full line needs somewhere to be.
+        if (PassesKeys)
+            full -= Typeface.Measure(" ", Size);
+        flow = new TextFlow(Text, Bar.IsShown ? full - ScrollBar.Width : full, Size, Typeface, flow);
         if (!Bar.IsShown && flow.Lines.Count * LineHeight > visible)
-            flow = new TextFlow(Text, full - ScrollBar.Width, Size, Host.Typeface, flow);
+            flow = new TextFlow(Text, full - ScrollBar.Width, Size, Typeface, flow);
         else if (Bar.IsShown && flow.Lines.Count * LineHeight <= visible)
             flow = FitsWithout(full, visible) ?? flow;
         Bar.Arrange(inside, flow.Lines.Count * LineHeight, visible, corner);
@@ -397,7 +558,7 @@ internal sealed class TextControl : Control
 
     private TextFlow? FitsWithout(int full, int visible)
     {
-        TextFlow without = new(Text, full, Size, Host.Typeface);
+        TextFlow without = new(Text, full, Size, Typeface);
         return without.Lines.Count * LineHeight <= visible ? without : null;
     }
 
@@ -413,8 +574,8 @@ internal sealed class TextControl : Control
 
         // Its text starts at the left, and only slides as far as the caret needs. One more pixel is the caret's own.
         var room = Math.Max(0, Inside.Width - 1);
-        var x = Host.Typeface.Measure(Shown[..Caret], Size);
-        var all = Host.Typeface.Measure(Shown, Size);
+        var x = Typeface.Measure(Shown[..Caret], Size);
+        var all = Typeface.Measure(Shown, Size);
         visibleLeft = Math.Clamp(visibleLeft, Math.Max(0, x - room), Math.Max(0, x));
         visibleLeft = Math.Min(visibleLeft, Math.Max(0, all - room));
     }

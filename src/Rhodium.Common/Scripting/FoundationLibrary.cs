@@ -1,5 +1,6 @@
 using Cosmos.Executable.Lua;
 using Rhodium.Network;
+using Rhodium.Shell.Sessions;
 using Rhodium.Time;
 
 namespace Rhodium.Scripting;
@@ -325,7 +326,7 @@ public static class FoundationLibrary
         if (tools is null)
             return Refuse(lua, "there's no network adapter");
 
-        var result = tools.Resolve(name, timeout);
+        var result = OnNetwork(() => tools.Resolve(name, timeout));
         if (result.Address is not { } address)
             return Refuse(lua, result.Problem ?? $"no answer for {name}");
 
@@ -347,12 +348,26 @@ public static class FoundationLibrary
         if (tools is null)
             return Refuse(lua, "there's no network adapter");
 
-        var result = tools.Ping(address, timeout);
+        var result = OnNetwork(() => tools.Ping(address, timeout));
         if (result.Time is not { } time)
             return Refuse(lua, result.Problem ?? $"no reply from {address}");
 
         lua.PushInteger((long)time.TotalMilliseconds);
         return 1;
+    }
+
+    private static readonly Lock network = new();
+
+    // The desktop carries on while a command waits for an answer. Two waits at once would take each other's.
+    private static T OnNetwork<T>(Func<T> wait)
+    {
+        return CommandThread.Current is { } thread ? thread.Apart(OneAtATime) : OneAtATime();
+
+        T OneAtATime()
+        {
+            lock (network)
+                return wait();
+        }
     }
 
     // The wait a script gave as its second argument, or the default; null when it's out of range or not whole.

@@ -12,4 +12,4 @@ local options = args.parse({...}, {
 if not options then return end
 
 local ok, problem = foundation.files.write(options.file, table.concat(options.text, " ") .. "\n", options.append)
-if not ok then print("write: " .. problem) end
+if not ok then foundation.write("write: " .. problem .. "\n", "warning") end

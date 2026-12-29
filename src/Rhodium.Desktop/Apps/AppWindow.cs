@@ -21,6 +21,10 @@ namespace Rhodium.Desktop.Apps;
 /// window:setValue("volume", 0.5)
 /// window:draw("chart", { { x = 0, y = 10, width = 20, height = 30, color = "accent" } })
 /// window:focus("search")
+/// window:append("log", { { text = "ls: ", role = "warning" }, { text = "there's no folder there\n" } })
+/// window:clear("log")
+/// window:setTitle("Sheep")
+/// window:onClose(function() return false end)   -- stays open
 /// </code>
 /// </remarks>
 internal sealed class AppWindow
@@ -36,6 +40,7 @@ internal sealed class AppWindow
     private readonly LuaOwner.Undo undo;
     private readonly string workingDirectory;
     private readonly Dictionary<string, int> handlers = new(StringComparer.Ordinal);
+    private int? closing;
     private bool isClosed;
 
     /// <param name="path">The document's file, for errors to name.</param>
@@ -50,6 +55,7 @@ internal sealed class AppWindow
         {
             App = host.Shown(owner),
             Reported = Report,
+            Closing = MayClose,
             Closed = Release,
         };
         host.Add(owner, window);
@@ -75,6 +81,30 @@ internal sealed class AppWindow
         Add(lua, "setText", (_, call) =>
         {
             View.SetText(Find<LabelledElement>(call, "has no text"), call.Text(3));
+            return 0;
+        });
+
+        Add(lua, "append", Append);
+        Add(lua, "clear", (_, call) =>
+        {
+            View.ClearOutput(FindOutput(call));
+            return 0;
+        });
+
+        Add(lua, "setTitle", (_, call) =>
+        {
+            window.SetTitle(call.Text(2));
+            return 0;
+        });
+        Add(lua, "onClose", (state, call) =>
+        {
+            if (state.Type(2) != LuaType.LUA_TFUNCTION)
+                return call.Fail("needs a function");
+            state.PushValue(2);
+            var reference = state.L_Ref(LuaDef.LUA_REGISTRYINDEX);
+            if (closing is { } previous)
+                state.L_Unref(LuaDef.LUA_REGISTRYINDEX, previous);
+            closing = reference;
             return 0;
         });
 
@@ -170,6 +200,49 @@ internal sealed class AppWindow
             lua.L_Unref(LuaDef.LUA_REGISTRYINDEX, previous);
         handlers[name] = reference;
         return 0;
+    }
+
+    // Text with a role for all of it, or a table of parts that each have their own.
+    private int Append(ILuaState lua, LuaArguments call)
+    {
+        var area = FindOutput(call);
+        List<(string, ColorRole?)> parts = [];
+        if (lua.Type(3) == LuaType.LUA_TTABLE)
+        {
+            call.Each(3, MostThings, "parts", index =>
+            {
+                if (lua.Type(-1) != LuaType.LUA_TTABLE || call.TextField("text") is not { } text)
+                    call.Fail($"needs part {index} to be a table with text in it");
+                else
+                    parts.Add((text, Role(call.TextField("role"))));
+            });
+        }
+        else
+        {
+            parts.Add((call.Text(3), Role(lua.IsNoneOrNil(4) ? null : call.Text(4))));
+        }
+
+        View.Append(area, parts);
+        return 0;
+
+        ColorRole? Role(string? name)
+        {
+            if (name is null)
+                return null;
+            var role = ColorValue.Parse(name)?.Role;
+            if (role is null)
+                call.Fail($"doesn't know the role \"{name}\"");
+            return role;
+        }
+    }
+
+    private TextAreaElement FindOutput(LuaArguments call)
+    {
+        const string Otherwise = "isn't an area with output=\"true\"";
+        var area = Find<TextAreaElement>(call, Otherwise);
+        if (!area.ShowsOutput)
+            call.Fail($"can't use \"{area.Name}\" in {path}, which {Otherwise}");
+        return area;
     }
 
     private int PushItems(ILuaState lua, LuaArguments call)
@@ -367,6 +440,11 @@ internal sealed class AppWindow
         }, host.Output, workingDirectory, ScriptStop.After(AppWindows.HandlerLimit));
     }
 
+    // One that fails doesn't keep its window open, or a mistake would leave no way to close it.
+    private bool MayClose() =>
+        closing is not { } reference || owner.IsDisposed
+        || owner.Ask(reference, host.Output, workingDirectory, ScriptStop.After(AppWindows.HandlerLimit)) != false;
+
     private static void PushEvent(ILuaState lua, ViewEvent happened)
     {
         lua.NewTable();
@@ -376,6 +454,8 @@ internal sealed class AppWindow
         lua.SetField(-2, "kind");
         PushOrNil(lua, happened.Text);
         lua.SetField(-2, "text");
+        PushOrNil(lua, happened.Key);
+        lua.SetField(-2, "key");
         PushOrNil(lua, happened.Item);
         lua.SetField(-2, "item");
         if (happened.Value is { } value)
@@ -404,6 +484,8 @@ internal sealed class AppWindow
         ViewEventKind.Pressed => "pressed",
         ViewEventKind.Changed => "changed",
         ViewEventKind.Submitted => "submitted",
+        ViewEventKind.Key => "key",
+        ViewEventKind.Pasted => "pasted",
         ViewEventKind.Settled => "settled",
         ViewEventKind.Chosen => "chosen",
         ViewEventKind.Opened => "opened",
@@ -420,6 +502,8 @@ internal sealed class AppWindow
         foreach (var reference in handlers.Values)
             owner.Interpreter.State.L_Unref(LuaDef.LUA_REGISTRYINDEX, reference);
         handlers.Clear();
+        if (closing is { } asked)
+            owner.Interpreter.State.L_Unref(LuaDef.LUA_REGISTRYINDEX, asked);
         undo.Run();
     }
 }

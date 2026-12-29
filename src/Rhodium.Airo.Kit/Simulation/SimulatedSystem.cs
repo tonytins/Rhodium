@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Rhodium.Airo.Projects;
 using Rhodium.Bundles;
 using Rhodium.Desktop;
@@ -50,6 +51,7 @@ internal sealed class SimulatedSystem : IDisposable
         Dialogs dialogs = new(windows, new RoughTypeface(), text, version.Number);
         appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings) { LoadPicture = path => BlankPicture(path, log), Root = disk.Root };
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
+        shell.Sessions.Output = printed;
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
 
         if (shell.Apps.OpenApp(app, disk.Root.ToScript(paths.User), printed))
@@ -136,6 +138,23 @@ internal sealed class SimulatedSystem : IDisposable
         return [.. commandOutput.All];
     }
 
+    /// <summary>Lets commands that windows are running carry on until they've finished.</summary>
+    /// <returns>Whether they did in time.</returns>
+    public bool WaitForCommands(TimeSpan limit)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (shell.Sessions.IsBusy)
+        {
+            if (Stopwatch.GetElapsedTime(started) >= limit)
+                return false;
+            Update();
+        }
+
+        // What the last of them did can still be on its way to the window.
+        Update();
+        return true;
+    }
+
     /// <summary>Where a file is on this computer, from its path in the system.</summary>
     /// <exception cref="ArgumentException">It isn't a full path.</exception>
     public string HostPath(string path) => disk.Root.ToHost(path);
@@ -166,6 +185,7 @@ internal sealed class SimulatedSystem : IDisposable
             now += Frame;
             session.Update(new DesktopInput(pointer.X, pointer.Y, isButtonDown, frame == 0 ? keys : [], now));
             appWindows.Tick(shell.Apps);
+            shell.Sessions.Tick();
         }
     }
 

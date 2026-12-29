@@ -38,6 +38,7 @@ internal sealed record Palette
     public required (Color Left, Color Right, Color Edge) Thumb { get; init; }
     public required Color Good { get; init; }
     public required Color Warning { get; init; }
+    public required Color Folder { get; init; }
     public required Color Pinstripe { get; init; }
     public required Color Backdrop { get; init; }
 
@@ -77,6 +78,7 @@ internal sealed record Palette
         Thumb = (Hex(0xFDFDFE), Hex(0xE6E8ED), Hex(0x6A6E79)),
         Good = Hex(0x1A6B3A),
         Warning = Hex(0x9A4300),
+        Folder = Hex(0x1F5AA6),
         Pinstripe = White(77),
         Backdrop = Hex(0x9AA1AE),
         Lip = Black(51),
@@ -115,6 +117,7 @@ internal sealed record Palette
         Thumb = (Hex(0x6A7080), Hex(0x606674), Hex(0x16181E)),
         Good = Hex(0x7FD79C),
         Warning = Hex(0xFFB35C),
+        Folder = Hex(0x8AB8FF),
         Pinstripe = White(5),
         Backdrop = Hex(0x3A3F4A),
         Lip = Black(102),

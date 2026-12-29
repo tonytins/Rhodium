@@ -46,6 +46,24 @@ internal sealed class TextHistory
         EndStep();
     }
 
+    /// <summary>Keeps up with text that was added or removed before all of the changes.</summary>
+    public void Shift(int distance)
+    {
+        foreach (var changes in (ReadOnlySpan<List<TextChange>>)[undo, redo])
+        {
+            for (var index = 0; index < changes.Count; index++)
+            {
+                var change = changes[index];
+                changes[index] = change with
+                {
+                    Start = change.Start + distance,
+                    Before = (change.Before.Anchor + distance, change.Before.Caret + distance),
+                    After = (change.After.Anchor + distance, change.After.Caret + distance),
+                };
+            }
+        }
+    }
+
     /// <summary>Makes the next change a step of its own.</summary>
     public void EndStep() => joining = TextChangeKind.Other;
 

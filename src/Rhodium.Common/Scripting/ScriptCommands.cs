@@ -120,7 +120,7 @@ public sealed class ScriptCommands : ICommandSource
         {
             if (header.Error is { } error)
             {
-                context.Output.WriteLine($"{Name} can't run. Its -- Needs: line: {error}");
+                context.Output.WriteWarning($"{Name} can't run. Its -- Needs: line: {error}");
                 return;
             }
 
@@ -133,9 +133,10 @@ public sealed class ScriptCommands : ICommandSource
                 context.CurrentDirectory,
                 lua => lua.DoFile(path, values),
                 system,
-                stop,
+                context.Interruption ?? stop,
                 Needs,
-                libraryDirectory);
+                libraryDirectory,
+                context.HasConsole ? null : TextReader.Null);
         }
     }
 }

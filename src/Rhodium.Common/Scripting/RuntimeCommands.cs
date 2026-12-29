@@ -111,11 +111,11 @@ public sealed class RuntimeCommands(
             // The owner may have ended while the command was being found, such as a prompt that just closed.
             if (Owner.IsDisposed || !source.commands.TryGetValue(Name, out var current) || current != this)
             {
-                context.Output.WriteLine($"\"{Name}\" is no longer registered.");
+                context.Output.WriteWarning($"\"{Name}\" is no longer registered.");
                 return;
             }
 
-            Owner.Call(reference, arguments, context.Output, context.CurrentDirectory, stop);
+            Owner.Call(reference, arguments, context.Output, context.CurrentDirectory, context.Interruption ?? stop);
         }
     }
 }

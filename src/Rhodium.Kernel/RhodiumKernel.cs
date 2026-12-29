@@ -24,6 +24,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
     private readonly SystemPaths paths = new("/mnt");
     private readonly SystemConsole console = new();
     private SystemShell? shell;
+    private bool isHalted;
 
     /// <summary>Starts the system. Cosmos catches nothing that leaves here, so every failure ends in a report.</summary>
     protected override void BeforeRun()
@@ -77,6 +78,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
     void IShellHost.Halt()
     {
         KernelLog.WriteLine("System halted.");
+        isHalted = true;
         Stop();
     }
 
@@ -95,7 +97,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
     // The shell doesn't know there's a desktop. It's handed the commands for one, and what apps can do with it.
     private SystemShell OpenShell(KernelSystemInfo system)
     {
-        CosmosTypeface typeface = new(paths.InterfaceFont);
+        CosmosTypeface typeface = new(paths.InterfaceFont, paths.MonospaceFont);
         HeldOutput held = new();
         WindowManager windows = new();
         DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
@@ -105,7 +107,9 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         AppearanceCommand appearance = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         opened.Register(appearance);
-        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, dialogs, clipboard, typeface, held, paths.DesktopApp, () => appearance.Current));
+        opened.Sessions.Output = held;
+        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths.DesktopApp,
+            () => appearance.Current, () => isHalted));
         return opened;
     }
 

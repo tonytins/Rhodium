@@ -1,0 +1,19 @@
+// Terminal's words. %s and %d are filled in.
+
+// What a new window says, after the system's version.
+hint ^Type "help" for a list of commands.^
+
+// Menus.
+newWindow ^New Window^
+shell ^Shell^
+stop ^Stop^
+clear ^Clear^
+
+// Alerts.
+cancel ^Cancel^
+pasteTitle ^Paste %d lines?^
+pasteText ^Each one runs as a command.^
+paste ^Paste^
+closeTitle ^Close this window?^
+closeText ^%s is still running, and will be stopped.^
+close ^Close^

@@ -118,7 +118,7 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
         }
         else if (closing is not null)
         {
-            windows.Close(closing);
+            windows.AskToClose(closing);
         }
     }
 

@@ -2,6 +2,7 @@ using Rhodium.Interface.Strings;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Bundles;
 
@@ -24,7 +25,7 @@ public sealed class AppManager
     private readonly string? libraryDirectory;
     private readonly string? stringsDirectory;
     private readonly Action<string>? runShell;
-    private readonly Func<IShellOutput, string, ShellContext>? openShell;
+    private readonly ShellSessions? sessions;
     private readonly Func<Func<string?>>? startupStop;
     private readonly Action<LuaOwner, Bundle>? addToApp;
     private readonly List<RunningApp> running = [];
@@ -42,7 +43,7 @@ public sealed class AppManager
     /// The string tables every app shares, for <c>foundation.cst</c>, or <see langword="null"/> for none.
     /// </param>
     /// <param name="runShell">Runs a line as if typed at the shell, for <c>foundation.shell</c>, or <see langword="null"/>.</param>
-    /// <param name="openShell">Makes a shell of an app's own, for <c>foundation.openShell</c>, or <see langword="null"/>.</param>
+    /// <param name="sessions">Opens a shell of an app's own, for <c>foundation.openShell</c>, or <see langword="null"/>.</param>
     /// <param name="startupStop">
     /// Makes the stop for an app's <c>main</c> script when it opens, such as Ctrl+C or a time limit; called once per open.
     /// </param>
@@ -59,7 +60,7 @@ public sealed class AppManager
         string? libraryDirectory = null,
         string? stringsDirectory = null,
         Action<string>? runShell = null,
-        Func<IShellOutput, string, ShellContext>? openShell = null,
+        ShellSessions? sessions = null,
         Func<Func<string?>>? startupStop = null,
         Action<LuaOwner, Bundle>? addToApp = null)
     {
@@ -74,7 +75,7 @@ public sealed class AppManager
         this.libraryDirectory = libraryDirectory;
         this.stringsDirectory = stringsDirectory;
         this.runShell = runShell;
-        this.openShell = openShell;
+        this.sessions = sessions;
         this.startupStop = startupStop;
         this.addToApp = addToApp;
         Supervisor = supervisor;
@@ -157,7 +158,7 @@ public sealed class AppManager
 
         if (Find(target, currentDirectory) is not { } path)
         {
-            output.WriteLine($"open: there's no app called {target}.");
+            output.WriteWarning($"open: there's no app called {target}.");
             return false;
         }
 
@@ -168,7 +169,7 @@ public sealed class AppManager
         }
         catch (BundleException exception)
         {
-            output.WriteLine($"open: {exception.Message}");
+            output.WriteWarning($"open: {exception.Message}");
             return false;
         }
 
@@ -200,7 +201,7 @@ public sealed class AppManager
                 library,
                 commands,
                 runShell,
-                openShell);
+                sessions);
 
             // Every run of the app's code, from now on, goes through its process, and a run that fails once the app is
             // running counts toward a crash. A failing startup is the startup's to report.
@@ -228,7 +229,7 @@ public sealed class AppManager
         {
             // A kept app's failures are reported by whoever keeps it, the same way each time it's tried.
             if (policy == RestartPolicy.Never)
-                output.WriteLine($"open: {ending.Reason}");
+                output.WriteWarning($"open: {ending.Reason}");
             return false;
         }
 
@@ -246,13 +247,13 @@ public sealed class AppManager
         var app = FindOpen(target);
         if (app is null)
         {
-            output.WriteLine($"close: {target} isn't open.");
+            output.WriteWarning($"close: {target} isn't open.");
             return false;
         }
 
         if (app.Owner.IsRunning)
         {
-            output.WriteLine($"close: {app.Bundle.Name} can't close while its own code is running.");
+            output.WriteWarning($"close: {app.Bundle.Name} can't close while its own code is running.");
             return false;
         }
 

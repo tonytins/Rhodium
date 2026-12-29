@@ -344,7 +344,7 @@ function args.parse(argv, spec)
     return nil, help
   end
   if values == nil then
-    print(prepared.name .. ": " .. message)
+    foundation.write(prepared.name .. ": " .. message .. "\n", "warning")
     print("Usage: " .. usage_of(prepared))
     print('Type "' .. prepared.name .. ' --help" for more.')
     return nil, message

@@ -178,7 +178,7 @@ public sealed class DesktopSession
     private void Press(KeyPress key, TimeSpan now)
     {
         var shortcut = menus.Find(key);
-        switch (KeyboardOwner.Of(key, menus.IsOpen, shortcut is not null))
+        switch (KeyboardOwner.Of(key, menus.IsOpen, shortcut is not null, windows.Front?.View.Wants(key) == true))
         {
             case KeyOwner.Exit:
                 IsFinished = true;

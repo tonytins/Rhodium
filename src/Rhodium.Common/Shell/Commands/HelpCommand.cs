@@ -1,3 +1,4 @@
+using Rhodium.Interface.Documents;
 using Rhodium.Scripting;
 
 namespace Rhodium.Shell.Commands;
@@ -22,7 +23,7 @@ internal sealed class HelpCommand(IShellConsole console) : IShellCommand
         else if (context.Commands.TryGet(arguments[0], out var command))
             Describe(command, context.Output);
         else
-            context.Output.WriteLine($"\"{arguments[0]}\" isn't a command.");
+            context.Output.WriteWarning($"\"{arguments[0]}\" isn't a command.");
     }
 
     private void List(ShellContext context)
@@ -47,7 +48,7 @@ internal sealed class HelpCommand(IShellConsole console) : IShellCommand
                 used = 0;
             }
 
-            context.Output.WriteLine(line);
+            context.Output.WriteParts(new OutputPart(line[..(width + 2)]), new OutputPart(command.Summary, ColorRole.SecondaryText));
             used += rows;
         }
     }

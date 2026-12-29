@@ -34,6 +34,16 @@ public sealed class KeyboardOwnerTests
     }
 
     [Fact]
+    public void WhatHasTheKeyboardCanHaveAKeyBeforeAShortcutButNotBeforeAMenu()
+    {
+        KeyPress key = new(DesktopKey.Character, 'c', Control: true);
+
+        Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(key, false, true, isWanted: true));
+        Assert.Equal(KeyOwner.Menu, KeyboardOwner.Of(key, true, true, isWanted: true));
+        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, false, true, isWanted: true));
+    }
+
+    [Fact]
     public void WhateverIsLeftIsTheWindows()
     {
         foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key != DesktopKey.F10))

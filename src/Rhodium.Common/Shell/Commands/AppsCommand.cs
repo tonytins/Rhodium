@@ -26,7 +26,7 @@ internal sealed class AppsCommand(AppManager apps, SystemPaths paths) : IShellCo
         {
             if (listing.Bundle is not { } bundle)
             {
-                output.WriteLine($"{listing.Folder}: {listing.Problem}");
+                output.WriteWarning($"{listing.Folder}: {listing.Problem}");
                 continue;
             }
 

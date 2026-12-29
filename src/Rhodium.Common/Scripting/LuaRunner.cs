@@ -90,6 +90,7 @@ public static class LuaRunner
     /// Where <c>require</c> finds modules, such as <c>/mnt/system/lib</c>, or several folders separated by <c>;</c>,
     /// searched in order; <see langword="null"/> leaves Lua's default search path.
     /// </param>
+    /// <param name="input">What <c>io.read</c> reads, or <see langword="null"/> for the console.</param>
     /// <returns><see langword="true"/> if the code finished without an error, a stop, or a non-zero exit.</returns>
     public static bool Run(
         IShellOutput output,
@@ -98,7 +99,8 @@ public static class LuaRunner
         ISystemInfo? system = null,
         Func<string?>? stop = null,
         ScriptScopes scopes = ScriptScopes.All,
-        string? libraryDirectory = null)
+        string? libraryDirectory = null,
+        TextReader? input = null)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentException.ThrowIfNullOrEmpty(workingDirectory);
@@ -107,6 +109,8 @@ public static class LuaRunner
         using ShellOutputWriter writer = new(output);
         var latch = stop is null ? null : new StopLatch(stop);
         using var lua = Create(writer, workingDirectory, system, latch, scopes, libraryDirectory);
+        if (input is not null)
+            lua.Input = input;
         return Report(output, writer, latch, () => run(lua));
     }
 
@@ -132,13 +136,13 @@ public static class LuaRunner
             // A stop is something the person or the system chose, not a fault in the code, so where it was doesn't matter.
             if (latch?.Reason is { } reason)
             {
-                output.WriteLine(reason);
+                output.WriteWarning(reason);
                 return false;
             }
 
-            output.WriteLine($"Lua error: {exception.Message}");
+            output.WriteWarning($"Lua error: {exception.Message}");
             if (!string.IsNullOrEmpty(exception.LuaStackTrace))
-                output.WriteLine(exception.LuaStackTrace);
+                output.WriteWarning(exception.LuaStackTrace);
             return false;
         }
         catch (LuaExitException exit)
@@ -147,7 +151,7 @@ public static class LuaRunner
                 return true;
 
             writer.FinishLine();
-            output.WriteLine($"Lua exited with status {exit.ExitCode}.");
+            output.WriteWarning($"Lua exited with status {exit.ExitCode}.");
             return false;
         }
     }
@@ -169,6 +173,7 @@ public static class LuaRunner
         {
             FoundationLibrary.Open(lua.State, system, scopes);
             FilesLibrary.Open(lua.State, () => lua.WorkingDirectory ?? "/", system, scopes);
+            OutputLibrary.Open(lua);
         }
 
         if (libraryDirectory is not null)

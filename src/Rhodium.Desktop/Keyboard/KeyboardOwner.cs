@@ -31,7 +31,8 @@ internal enum KeyOwner
 internal static class KeyboardOwner
 {
     /// <param name="isShortcut">Whether a menu item has it as its shortcut, even one that's turned off.</param>
-    public static KeyOwner Of(KeyPress key, bool isMenuOpen, bool isShortcut) => key switch
+    /// <param name="isWanted">Whether what has the keyboard has a use for it that comes before a shortcut.</param>
+    public static KeyOwner Of(KeyPress key, bool isMenuOpen, bool isShortcut, bool isWanted = false) => key switch
     {
         { Key: DesktopKey.Character, Character: 'q', Control: true, Shift: true, Alt: false } => KeyOwner.Exit,
         _ when isMenuOpen => KeyOwner.Menu,
@@ -39,6 +40,7 @@ internal static class KeyboardOwner
         { Key: DesktopKey.Tab, Alt: true, Control: false } => KeyOwner.Windows,
         { Key: DesktopKey.Left or DesktopKey.Right or DesktopKey.Up or DesktopKey.Down, Control: true, Alt: true } =>
             KeyOwner.Windows,
+        _ when isWanted => KeyOwner.Window,
         _ when isShortcut => KeyOwner.Shortcut,
         _ => KeyOwner.Window,
     };

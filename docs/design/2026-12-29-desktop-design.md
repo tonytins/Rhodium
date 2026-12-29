@@ -1,6 +1,6 @@
 # The 0.2 desktop
 
-**Status:** agreed; phases 1 to 5 are built. The controls, Files, and Terminal were one phase, and are three, so there are seven. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** agreed; phases 1 to 6 are built. The controls, Files, and Terminal were one phase, and are three, so there are seven. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -248,6 +248,23 @@ on. Today, a `ping` can hold it still for 8 seconds. If Cosmos can't do that saf
 and a command that prints nothing still holds it up.
 
 **Done when** Terminal runs every command that doesn't need the console, and a slow one can be stopped.
+
+**Found out,** in QEMU as before:
+
+- A second thread works on both processors, but two threads writing files at once leaves the wrong contents in them. So commands
+  take turns with the desktop, 8 ms at a time, and only waiting on the network happens beside it.
+- Cosmos never gives back a finished thread's memory. The system faulted after a few hundred, so threads are used again.
+- 2,000 lines is fine. A frame takes about 21 ms while a command prints thousands of lines, with the slowest under 100, and about
+  the same when typing below a full window.
+
+Built differently from the plan:
+
+- **Up to 8 commands run at once,** in every window together.
+- **A command waiting on the network can't be interrupted.** Stopping it gives the prompt back, and it finishes out of sight.
+- **Stop shows no shortcut in its menu,** since Ctrl+C is Copy's there. Ctrl+C and Escape both stop.
+- **What's typed while a command runs is kept,** and waits for the prompt. Enter does nothing until then.
+- **Quitting doesn't ask,** as closing a window does.
+- **The folder colour** has a darker blue in light, for windows that aren't dark.
 
 ### Phase 7: Dock and finish
 

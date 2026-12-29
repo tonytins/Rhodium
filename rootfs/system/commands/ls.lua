@@ -18,7 +18,7 @@ if #folders == 0 then folders = { "." } end
 for index, folder in ipairs(folders) do
   local entries, problem = files.list(folder)
   if not entries then
-    print("ls: " .. problem)
+    foundation.write("ls: " .. problem .. "\n", "warning")
   else
     if #folders > 1 then
       if index > 1 then print("") end
@@ -28,10 +28,9 @@ for index, folder in ipairs(folders) do
       local name = entry.type == "folder" and (entry.name .. "/") or entry.name
       if options.long then
         local size = entry.type == "folder" and "-" or tostring(entry.size)
-        print(string.format("%s %10s  %s", entry.type == "folder" and "d" or "f", size, name))
-      else
-        print(name)
+        foundation.write(string.format("%s %10s  ", entry.type == "folder" and "d" or "f", size), "secondaryText")
       end
+      foundation.write(name .. "\n", entry.type == "folder" and "folder" or nil)
     end
   end
 end

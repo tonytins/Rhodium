@@ -13,14 +13,14 @@ if not options then return end
 
 local count = options.count
 if count < 1 or count > 20 or count % 1 ~= 0 then
-  print("ping: the count is a whole number from 1 to 20")
+  foundation.write("ping: the count is a whole number from 1 to 20\n", "warning")
   return
 end
 
 -- Resolve once, so each request goes to the same address.
 local address, problem = foundation.resolve(options.host)
 if not address then
-  print("ping: " .. problem)
+  foundation.write("ping: " .. problem .. "\n", "warning")
   return
 end
 
@@ -35,9 +35,10 @@ for _ = 1, count do
   local time, why = foundation.ping(address)
   if time then
     received = received + 1
-    print(("Reply from %s: time=%d ms"):format(address, time))
+    foundation.write("Reply", "good")
+    print((" from %s: time=%d ms"):format(address, time))
   else
-    print(("%s: %s"):format(address, why))
+    foundation.write(("%s: %s\n"):format(address, why), "warning")
   end
 end
 

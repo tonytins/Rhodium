@@ -35,7 +35,7 @@ interfaces the kernel fills in:
 | `IShellHost` | Halting, restarting, and turning off | `RhodiumKernel` |
 | `ISystemInfo` | The version, memory, uptime, clock, disk space, network, and processes | `KernelSystemInfo` |
 | `INetworkTools` | Looking up names and pinging | `NetworkTools` |
-| `ITypeface` | How wide text is, and its letters as a mask | `CosmosTypeface` |
+| `ITypeface` | How wide text is, and its letters as a mask | `CosmosTypeface`, and `FixedWidthTypeface` for text in columns |
 
 The kernel also gives `AppWindows` a way to read a PNG, `PngLoader`.
 
@@ -84,6 +84,11 @@ What the system says about itself, such as the boot, a failure, or a panic, goes
 then the screen, so a boot can be checked with no screen. Its serial lines start with `[Rhodium]`. What a command prints
 goes to the screen alone.
 
+While the desktop has the screen, `KernelLog` keeps what it would print there, and it comes up at the prompt afterwards.
+
+A command can print in colours, each named by role. The console and anything that captures output leave them out, so there's
+nothing to strip. The colours are for a window.
+
 The console doesn't scroll back, so `help` waits when its list fills the screen.
 
 ## Storage
@@ -107,7 +112,23 @@ Cosmos' file names ignore case, so Rhodium's code does too.
 
 After each command, the supervisor ends apps that crashed and restarts the ones being kept.
 
-An app can open a shell of its own. It has the same commands but no console, so it can't open the Lua prompt.
+### Shells in windows
+
+An app can open a shell of its own, a `ShellSession`. It has the same commands but no console, so it can't open the Lua prompt.
+`ShellSessions` holds what's running in all of them, and Terminal is one app that uses it.
+
+**Each command has a thread, and only one thread runs at a time.** Between frames, the desktop hands each command a turn of up to
+8 ms and waits until it's back. A command gives its turn up when Lua checks whether to stop, so nothing else in the system has to be
+safe with two threads. Three things follow from how Cosmos behaves:
+
+- **Files can't be written by two threads at once.** Their contents come out wrong, which is why commands take turns.
+- **A finished thread's memory is never given back,** so threads are kept and used again. Eight commands at once is the most.
+- **Waiting on the network happens apart,** beside the desktop, one command at a time. It can't be interrupted, so stopping one
+  leaves it to finish out of sight.
+
+A command written in C# doesn't give up its turn part way. Those are all quick.
+
+Commands stop where they are while the console has the screen, and carry on at the next `desktop`.
 
 ## Lua and apps
 
@@ -119,7 +140,8 @@ An app can open a shell of its own. It has the same commands but no console, so 
   owner runs them, newest first.
 - **An app** is a folder ending in `.app`, with `Contents/Info.xml` and `Contents/Lua/main.lua`. `AppManager` opens it as an
   owner, inside a process the `Supervisor` keeps. Three failures within a minute count as a crash.
-- **Everything runs on one thread.** While a script runs, nothing else does, so each run can be stopped.
+- **One piece of Lua runs at a time.** While an app's code runs, nothing else does, and it has a time limit. A command in a window
+  [takes turns](#shells-in-windows) with the desktop.
 
 ## The desktop
 
@@ -135,6 +157,7 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `Control`, one for each in a view | What a control holds, and what a key or the mouse does to it |
 | `ScrollBar`, `TextFlow` | How far something is scrolled, and where text wraps |
 | `EditedText`, `TextHistory` | What's typed, where the caret is, what's selected, and what can be undone |
+| `ColoredText` | Which parts of an area's output are in which role |
 | `Clipboard` | What was copied last. There's one, and it lasts until a restart |
 | `KeyboardOwner` | Who gets a key |
 | `MenuBar` | Which menus are open, which line is lit, and which was chosen |
@@ -172,6 +195,7 @@ the buttons.
   200 lines, and printed at the prompt afterwards.
 - **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Shell in the system's menu, goes back to the prompt with apps still
   open.
+- **Closing a window** asks its app first, when someone does it. Quitting doesn't ask.
 - **Files is the desktop app,** `SystemPaths.DesktopApp`. `desktop` opens it when no window is open, and the system's menu always
   can. Nothing else sets it apart.
 - **An app opens another** by asking. It happens between frames, so neither one's code runs inside the other's, and an alert says
@@ -192,6 +216,7 @@ keyboard. Nothing is drawn.
 
 - **Each case has a disk of its own:** a temporary folder with a copy of `rootfs/system/`, deleted afterwards. A `FileRoot`
   makes it `/` to Lua, and takes away Lua's own ways to the computer's files. The kernel has no `FileRoot`.
+- **Commands in windows** take their turns as they do in the kernel, on .NET's threads.
 - **`Rhodium.Airo.Kit`** does the work, and **`Rhodium.Airo`** is the command line over it, so Roundhouse can use the Kit
   as well.
 

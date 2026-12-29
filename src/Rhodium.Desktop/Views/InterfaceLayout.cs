@@ -131,7 +131,7 @@ internal sealed class InterfaceLayout
     };
 
     private int WidthOf(LabelledElement element) =>
-        typeface.Measure(contents.TextOf(element), DesktopLook.Size(element.Style?.FontSize));
+        DesktopLook.Font(element.Style, typeface).Measure(contents.TextOf(element), DesktopLook.Size(element.Style?.FontSize));
 
     // Two of an element's left, right, and width give the third, and the same goes for its top, bottom, and height. The reader
     // has made sure there are two.
@@ -234,8 +234,9 @@ internal sealed class InterfaceLayout
                 var size = DesktopLook.Size(text.Style?.FontSize);
                 var sides = text.IsFormatted ? FormattedPadding * 2 : 0;
                 var ends = text.IsFormatted ? FormattedEnds * 2 : 0;
-                var lines = TextLines.Break(contents.TextOf(text), width - sides, size, text.Overflow, typeface);
-                return (lines.Count * typeface.LineHeight(size)) + ends;
+                var font = DesktopLook.Font(text.Style, typeface);
+                var lines = TextLines.Break(contents.TextOf(text), width - sides, size, text.Overflow, font);
+                return (lines.Count * font.LineHeight(size)) + ends;
             case StackElement { IsRow: true } row:
                 var tallest = 0;
                 var widths = RowWidths(row, width);

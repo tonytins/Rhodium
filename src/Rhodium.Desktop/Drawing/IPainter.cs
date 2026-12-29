@@ -15,7 +15,8 @@ public interface IPainter
     void Fill(Rect area, Corners corners, Paint paint);
 
     /// <summary>Draws a line of text from its top left corner.</summary>
-    void DrawText(string text, int x, int y, int size, bool isBold, Color color);
+    /// <param name="typeface">Another font to draw it in, or <see langword="null"/> for <see cref="Typeface"/>.</param>
+    void DrawText(string text, int x, int y, int size, bool isBold, Color color, ITypeface? typeface = null);
 
     /// <summary>Puts a colour through a shape, from the shape's top left corner.</summary>
     void DrawMask(TextMask mask, int x, int y, Color color);

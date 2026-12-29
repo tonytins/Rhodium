@@ -8,6 +8,7 @@ using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Windows;
 using Rhodium.Shell;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Kernel.Desktop;
 
@@ -20,12 +21,14 @@ internal sealed class DesktopCommand(
     AppManager apps,
     WindowManager windows,
     AppWindows appWindows,
+    ShellSessions sessions,
     Dialogs dialogs,
     Clipboard clipboard,
     CosmosTypeface typeface,
     HeldOutput held,
     string desktopApp,
-    Func<Appearance> appearance) : IShellCommand
+    Func<Appearance> appearance,
+    Func<bool> isStopping) : IShellCommand
 {
     public string Name => "desktop";
     public string Summary => "Show the desktop. Ctrl+Shift+Q leaves it.";
@@ -38,13 +41,13 @@ internal sealed class DesktopCommand(
         var output = context.Output;
         if (!context.HasConsole)
         {
-            output.WriteLine("desktop: it's already showing.");
+            output.WriteWarning("desktop: it's already showing.");
             return;
         }
 
         if (typeface.Load() is { } problem)
         {
-            output.WriteLine($"desktop: {problem}");
+            output.WriteWarning($"desktop: {problem}");
             return;
         }
 
@@ -60,6 +63,7 @@ internal sealed class DesktopCommand(
             AskForDesktopApp();
 
         string? failure = null;
+        KernelLog.InPlaceOfConsole = held;
         try
         {
             Show(Canvas.GetFullScreen());
@@ -70,6 +74,7 @@ internal sealed class DesktopCommand(
             failure = $"The desktop stopped ({exception.GetType().Name}): {exception.Message}";
         }
 
+        KernelLog.InPlaceOfConsole = null;
         Console.Clear();
         if (failure is not null)
             KernelLog.WriteLine(failure);
@@ -106,7 +111,8 @@ internal sealed class DesktopCommand(
         var (x, y) = (-1, -1);
         KernelLog.WriteSerialLine($"The desktop opened at {canvas.Width} by {canvas.Height}.");
 
-        while (!session.IsFinished)
+        // A command in a window can stop the system, which happens once this returns.
+        while (!session.IsFinished && !isStopping())
         {
             var started = Stopwatch.GetTimestamp();
             var wheel = MouseManager.ScrollDelta;
@@ -118,11 +124,15 @@ internal sealed class DesktopCommand(
 
             appWindows.Tick(apps);
 
+            // Commands running in windows take their turns here, so what they print is drawn with the next frame.
+            var isBusy = sessions.Tick();
+
             var hasMoved = (input.X, input.Y) != (x, y);
             if (!needsDrawing && !hasMoved)
             {
-                // Sleeps until the next interrupt, such as the mouse, a key, or the timer.
-                Sys.Power.Halt();
+                // Sleeps until the next interrupt, such as the mouse, a key, or the timer, unless a command has more to do.
+                if (!isBusy)
+                    Sys.Power.Halt();
                 continue;
             }
 

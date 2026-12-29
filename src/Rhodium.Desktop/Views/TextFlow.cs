@@ -17,11 +17,12 @@ internal sealed class TextFlow
     private readonly ITypeface typeface;
     private readonly int size;
     private readonly int width;
+    private readonly List<FlowLine> lines;
 
-    // A paragraph wraps the same way until it's edited, so typing in a long text only wraps the one that changed.
-    private readonly Dictionary<string, FlowLine[]> paragraphs = new(StringComparer.Ordinal);
-
-    /// <param name="previous">How it was wrapped before, which saves wrapping what hasn't changed.</param>
+    /// <param name="previous">
+    /// How it was wrapped before. Only the paragraphs between the first change and the last are wrapped again, so typing in a long
+    /// text, or adding to its end, doesn't take longer the longer it is.
+    /// </param>
     public TextFlow(string text, int width, int size, ITypeface typeface, TextFlow? previous = null)
     {
         Text = text;
@@ -29,37 +30,55 @@ internal sealed class TextFlow
         this.size = size;
         this.width = Math.Max(1, width);
 
-        var known = previous is not null && previous.width == this.width && previous.size == size ? previous.paragraphs : null;
-        List<FlowLine> lines = [];
-        var start = 0;
-        while (true)
+        var isSameShape = previous is not null && (previous.width, previous.size, previous.typeface) == (this.width, size, typeface);
+        if (!isSameShape)
         {
-            var end = text.IndexOf('\n', start);
-            var paragraph = text[start..(end < 0 ? text.Length : end)];
-            if (!paragraphs.TryGetValue(paragraph, out var wrapped))
-                paragraphs[paragraph] = wrapped = known?.GetValueOrDefault(paragraph) ?? Wrap(paragraph);
-            foreach (var line in wrapped)
-                lines.Add(line with { Start = start + line.Start });
-            if (end < 0)
-                break;
-            start = end + 1;
+            lines = [];
+            Wrap(0, text.Length + 1);
+            return;
         }
 
-        Lines = lines;
+        var old = previous!.Text;
+        if (old == text)
+        {
+            lines = previous.lines;
+            return;
+        }
+
+        // What's the same at the start, up to where a paragraph starts.
+        var start = text.AsSpan().CommonPrefixLength(old);
+        start = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+
+        // What's the same at the end, from where one does. One past the text means that nothing is.
+        var most = Math.Min(text.Length, old.Length) - start;
+        var same = 0;
+        while (same < most && text[^(same + 1)] == old[^(same + 1)])
+            same++;
+        var end = same == 0 ? -1 : text.IndexOf('\n', text.Length - same);
+        end = end < 0 ? text.Length + 1 : end + 1;
+
+        lines = new List<FlowLine>(previous.lines.Count + 1);
+        lines.AddRange(previous.lines.GetRange(0, start == 0 ? 0 : previous.LineOf(start)));
+        Wrap(start, end);
+        if (end > text.Length)
+            return;
+        var moved = text.Length - old.Length;
+        for (var line = previous.LineOf(end - moved); line < previous.lines.Count; line++)
+            lines.Add(previous.lines[line] with { Start = previous.lines[line].Start + moved });
     }
 
     public string Text { get; }
 
-    public IReadOnlyList<FlowLine> Lines { get; }
+    public IReadOnlyList<FlowLine> Lines => lines;
 
     /// <summary>The line a position is on. One where the text wraps is on the line below.</summary>
     public int LineOf(int position)
     {
-        int first = 0, last = Lines.Count - 1;
+        int first = 0, last = lines.Count - 1;
         while (first < last)
         {
             var middle = (first + last + 1) / 2;
-            if (Lines[middle].Start <= position)
+            if (lines[middle].Start <= position)
                 first = middle;
             else
                 last = middle - 1;
@@ -71,14 +90,14 @@ internal sealed class TextFlow
     /// <summary>How far across its line a position is.</summary>
     public int XOf(int position)
     {
-        var line = Lines[LineOf(position)];
+        var line = lines[LineOf(position)];
         return typeface.Measure(Text[line.Start..Math.Min(position, line.End)], size);
     }
 
     /// <summary>The position nearest to a point on a line.</summary>
     public int PositionAt(int line, int x)
     {
-        var on = Lines[Math.Clamp(line, 0, Lines.Count - 1)];
+        var on = lines[Math.Clamp(line, 0, lines.Count - 1)];
         var position = on.Start + Nearest(Text.Substring(on.Start, on.Length), x, size, typeface);
 
         // Past the end of a line that wraps is the start of the next, so it stops at the last character here.
@@ -104,21 +123,32 @@ internal sealed class TextFlow
         return x - left < right - x ? before : after;
     }
 
-    private FlowLine[] Wrap(string paragraph)
+    // Wraps the paragraphs from one that starts at a position up to one that starts at another.
+    private void Wrap(int start, int end)
     {
-        List<FlowLine> lines = [];
+        while (start < end)
+        {
+            var stop = Text.IndexOf('\n', start);
+            if (stop < 0)
+                stop = Text.Length;
+            WrapParagraph(Text[start..stop], start);
+            start = stop + 1;
+        }
+    }
+
+    private void WrapParagraph(string paragraph, int at)
+    {
         var start = 0;
         while (Fitting(paragraph, start) is var fits && start + fits < paragraph.Length)
         {
             // A space that doesn't fit stays at the end of its line, where it can't be seen.
             var space = paragraph.LastIndexOf(' ', start + fits, fits + 1);
             var length = space >= start ? space + 1 - start : fits;
-            lines.Add(new FlowLine(start, length));
+            lines.Add(new FlowLine(at + start, length));
             start += length;
         }
 
-        lines.Add(new FlowLine(start, paragraph.Length - start));
-        return [.. lines];
+        lines.Add(new FlowLine(at + start, paragraph.Length - start));
     }
 
     // It looks a little further each time, since measuring all of a long paragraph for every line of it would be slow.

@@ -14,7 +14,6 @@ internal static class ViewPainter
     public static void Draw(IPainter painter, DesktopLook look, InterfaceView view, Rect area, bool isFront)
     {
         var clip = painter.Clip;
-        ControlPainter controls = new(painter, look, view, (area.X, area.Y), isFront);
         foreach (var element in view.Document.Elements)
         {
             if (!view.IsShown(element))
@@ -22,14 +21,15 @@ internal static class ViewPainter
 
             painter.Clip = clip.Intersect(view.PartOf(element).Offset(area.X, area.Y));
             var place = view.AreaOf(element).Offset(area.X, area.Y);
+            var own = look.For((element as LabelledElement)?.Style);
             if (element is TextElement text)
-                DrawText(painter, look, text, view.TextOf(text), place);
+                DrawText(painter, own, text, view.TextOf(text), place);
             else if (element is ButtonElement button)
-                DrawButton(painter, look, view, button, place, isFront);
+                DrawButton(painter, own, view, button, place, isFront);
             else if (element is StackElement { Kind: StackKind.Box })
                 DrawBox(painter, look, place);
             else if (view.ControlOf(element) is { } control)
-                controls.Draw(control);
+                new ControlPainter(painter, own, view, (area.X, area.Y), isFront).Draw(control);
         }
 
         painter.Clip = clip;
@@ -45,22 +45,23 @@ internal static class ViewPainter
             inside = area.Inset(InterfaceLayout.FormattedPadding, 1);
         }
 
+        var typeface = DesktopLook.Font(style, painter.Typeface);
         var size = DesktopLook.Size(style?.FontSize);
         var isBold = style?.IsBold == true;
         var color = look.Text(style) ?? look.Role(ColorRole.Text);
-        var lineHeight = painter.Typeface.LineHeight(size);
-        var lines = TextLines.Break(text, inside.Width, size, element.Overflow, painter.Typeface);
+        var lineHeight = typeface.LineHeight(size);
+        var lines = TextLines.Break(text, inside.Width, size, element.Overflow, typeface);
         var y = element.IsFormatted ? inside.Y + ((inside.Height - (lines.Count * lineHeight)) / 2) : inside.Y;
         foreach (var line in lines)
         {
-            var spare = inside.Width - painter.Typeface.Measure(line, size) - (isBold ? 1 : 0);
+            var spare = inside.Width - typeface.Measure(line, size) - (isBold ? 1 : 0);
             var x = inside.X + element.Alignment switch
             {
                 TextAlignment.Center => spare / 2,
                 TextAlignment.Right => spare,
                 _ => 0,
             };
-            painter.DrawText(line, x, y, size, isBold, color);
+            painter.DrawText(line, x, y, size, isBold, color, typeface);
             y += lineHeight;
         }
     }
@@ -110,12 +111,13 @@ internal static class ViewPainter
             return;
         }
 
+        var typeface = DesktopLook.Font(button.Style, painter.Typeface);
         var size = DesktopLook.Size(button.Style?.FontSize);
         var room = area.Width - 8;
-        var label = TextLines.Break(view.TextOf(button), room, size, TextOverflow.Shorten, painter.Typeface)[0];
-        var x = area.X + ((area.Width - painter.Typeface.Measure(label, size) - 1) / 2);
-        var y = area.Y + ((area.Height - painter.Typeface.LineHeight(size)) / 2);
-        painter.DrawText(label, x, y, size, isBold: true, face.Text);
+        var label = TextLines.Break(view.TextOf(button), room, size, TextOverflow.Shorten, typeface)[0];
+        var x = area.X + ((area.Width - typeface.Measure(label, size) - 1) / 2);
+        var y = area.Y + ((area.Height - typeface.LineHeight(size)) / 2);
+        painter.DrawText(label, x, y, size, isBold: true, face.Text, typeface);
     }
 
     // Where it joins another, its corners are filled in, so the two share a straight edge.

@@ -29,7 +29,7 @@ Each phase leaves the project building, with its tests passing.
 - [x] Phase 3: airo. Building and testing apps on an ordinary computer.
 - [x] Phase 4: The controls. Fields, lists, icons, toolbars, sidebars, sliders, and what apps draw themselves.
 - [x] Phase 5: Files. Browsing folders, opening apps, and renaming, deleting, and making things.
-- [ ] Phase 6: Terminal. The command shell in a window.
+- [x] Phase 6: Terminal. The command shell in a window.
 - [ ] Phase 7: Dock, notifications, wallpaper, and the finish.
 
 ## Built: 0.1, Groundwork

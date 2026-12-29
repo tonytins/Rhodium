@@ -15,6 +15,12 @@ internal sealed class EditedText(string text, int maximumLength)
 
     public string Text { get; private set; } = text;
 
+    /// <summary>Where what can be edited starts. What's before it is only read, and this only changes as that does.</summary>
+    public int Start { get; private set; }
+
+    /// <summary>The part that can be edited.</summary>
+    public string Typed => Text[Start..];
+
     /// <summary>Where typing goes.</summary>
     public int Caret { get; private set; }
 
@@ -28,31 +34,68 @@ internal sealed class EditedText(string text, int maximumLength)
 
     public string Selected => Text[SelectionStart..SelectionEnd];
 
+    /// <summary>Whether some of what's selected can't be changed.</summary>
+    public bool IsSelectionFixed => HasSelection && SelectionStart < Start;
+
     public bool CanUndo => history.CanUndo;
 
     public bool CanRedo => history.CanRedo;
 
-    /// <summary>Replaces all of it from code. What came before can't be undone.</summary>
+    /// <summary>Replaces what can be edited, from code. What came before can't be undone.</summary>
     public void Set(string value)
     {
-        Text = value;
+        Text = string.Concat(Text.AsSpan(0, Start), value);
         history.Clear();
         (Anchor, Caret) = (Whole(Anchor), Whole(Caret));
     }
 
+    /// <summary>Adds to the end of what's only read. The caret and any selection stay on the characters they were on.</summary>
+    public void AddFixed(string value)
+    {
+        // A selection that's all in what's read doesn't grow because more came after it.
+        var isApart = HasSelection && SelectionEnd <= Start;
+        Text = Text.Insert(Start, value);
+        if (!isApart)
+            (Anchor, Caret) = (Moved(Anchor), Moved(Caret));
+        Start += value.Length;
+        history.Shift(value.Length);
+
+        int Moved(int position) => position >= Start ? position + value.Length : position;
+    }
+
+    /// <summary>Removes the start of what's only read.</summary>
+    public void DropFixed(int length)
+    {
+        length = Math.Min(length, Start);
+        Text = Text[length..];
+        Start -= length;
+        (Anchor, Caret) = (Math.Max(0, Anchor - length), Math.Max(0, Caret - length));
+        if (!HasSelection)
+            Anchor = Caret = Math.Max(Caret, Start);
+        history.Shift(-length);
+    }
+
+    /// <summary>Moves the caret, which stays in what can be edited unless it's selecting.</summary>
     /// <param name="extend">Whether what's between here and there is selected.</param>
     public void MoveTo(int position, bool extend)
     {
-        Caret = Whole(position);
-        if (!extend)
-            Anchor = Caret;
+        if (extend)
+            Extend(position);
+        else
+            Point(Math.Max(position, Start));
+    }
+
+    /// <summary>Puts the caret anywhere, to start selecting from.</summary>
+    public void Point(int position)
+    {
+        Anchor = Caret = Whole(position);
         history.EndStep();
     }
 
     public void SelectAll()
     {
-        MoveTo(0, extend: false);
-        MoveTo(Text.Length, extend: true);
+        Point(0);
+        Extend(Text.Length);
     }
 
     /// <summary>Selects the word at a position, or the run of anything else.</summary>
@@ -68,8 +111,8 @@ internal sealed class EditedText(string text, int maximumLength)
             start--;
         while (end < Text.Length && KindOf(Text[end]) == kind)
             end++;
-        MoveTo(start, extend: false);
-        MoveTo(end, extend: true);
+        Point(start);
+        Extend(end);
     }
 
     /// <summary>One character left, or to the start of a selection that isn't being extended.</summary>
@@ -104,7 +147,8 @@ internal sealed class EditedText(string text, int maximumLength)
     /// <returns>Whether anything changed.</returns>
     public bool Insert(string value, TextChangeKind kind = TextChangeKind.Other)
     {
-        var room = Math.Max(0, maximumLength - (Text.Length - (SelectionEnd - SelectionStart)));
+        LeaveFixed();
+        var room = Math.Max(0, maximumLength - (Text.Length - Start - (SelectionEnd - SelectionStart)));
         if (value.Length > room)
             value = value[..(room > 0 && char.IsHighSurrogate(value[room - 1]) ? room - 1 : room)];
         return value.Length > 0 && Replace(SelectionStart, SelectionEnd, value, kind);
@@ -112,21 +156,27 @@ internal sealed class EditedText(string text, int maximumLength)
 
     /// <summary>Replaces all of it as one step, whatever its length.</summary>
     /// <returns>Whether anything changed.</returns>
-    public bool ReplaceAll(string value) => Text != value && Replace(0, Text.Length, value, TextChangeKind.Other);
+    public bool ReplaceAll(string value) => Typed != value && Replace(Start, Text.Length, value, TextChangeKind.Other);
 
     /// <summary>Removes the selection, or the character before the caret.</summary>
     /// <returns>Whether anything changed.</returns>
-    public bool DeleteBackward() =>
-        HasSelection ? DeleteSelection() : Replace(Before(Caret), Caret, "", TextChangeKind.Deleting);
+    public bool DeleteBackward()
+    {
+        LeaveFixed();
+        return HasSelection ? DeleteSelection() : Replace(Math.Max(Start, Before(Caret)), Caret, "", TextChangeKind.Deleting);
+    }
 
     /// <summary>Removes the selection, or the character after the caret.</summary>
     /// <returns>Whether anything changed.</returns>
-    public bool DeleteForward() =>
-        HasSelection ? DeleteSelection() : Replace(Caret, After(Caret), "", TextChangeKind.Deleting);
+    public bool DeleteForward()
+    {
+        LeaveFixed();
+        return HasSelection ? DeleteSelection() : Replace(Caret, After(Caret), "", TextChangeKind.Deleting);
+    }
 
-    /// <summary>Removes the selection.</summary>
-    /// <returns>Whether there was one.</returns>
-    public bool DeleteSelection() => Replace(SelectionStart, SelectionEnd, "", TextChangeKind.Other);
+    /// <summary>Removes the selection, unless some of it can't be changed.</summary>
+    /// <returns>Whether anything changed.</returns>
+    public bool DeleteSelection() => !IsSelectionFixed && Replace(SelectionStart, SelectionEnd, "", TextChangeKind.Other);
 
     /// <returns>Whether there was anything to undo.</returns>
     public bool Undo()
@@ -146,6 +196,19 @@ internal sealed class EditedText(string text, int maximumLength)
         Text = Text.Remove(change.Start, change.Removed.Length).Insert(change.Start, change.Inserted);
         (Anchor, Caret) = change.After;
         return true;
+    }
+
+    private void Extend(int position)
+    {
+        Caret = Whole(position);
+        history.EndStep();
+    }
+
+    // Typing while something that can't be changed is selected goes to the end, rather than being lost.
+    private void LeaveFixed()
+    {
+        if (SelectionStart < Start)
+            Point(Text.Length);
     }
 
     private bool Replace(int start, int end, string value, TextChangeKind kind)

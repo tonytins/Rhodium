@@ -16,15 +16,15 @@ if not options then return end
 if options.offset then
   local ok, problem = foundation.setUtcOffset(options.offset)
   if not ok then
-    print("clock: " .. problem)
+    foundation.write("clock: " .. problem .. "\n", "warning")
     return
   end
-  if problem then print("clock: " .. problem) end
+  if problem then foundation.write("clock: " .. problem .. "\n", "warning") end
 end
 
 local time = foundation.time()
 if not time then
-  print("clock: this system has no clock.")
+  foundation.write("clock: this system has no clock.\n", "warning")
   return
 end
 

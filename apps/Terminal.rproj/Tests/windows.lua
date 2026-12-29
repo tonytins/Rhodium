@@ -1,0 +1,86 @@
+-- Terminal: pasting, closing, and more than one window.
+
+local SLOW = [[lua while true do end]]
+
+-- Copies what's on the last two lines, and the prompt after them, from what a command printed.
+local function copyTwoLines(app)
+  app:type('lua print("echo one\\necho two")\n')
+  app:wait()
+  app:key("Shift+Up")
+  app:key("Shift+Up")
+  app:key("Ctrl+C")
+end
+
+test.case("Pasting several lines shows them first, then runs each", function(app)
+  copyTwoLines(app)
+  app:type("echo zero")
+  app:key("Ctrl+V")
+  test.equal(app:text("heading"), "Paste 3 lines?")
+  test.expect(app:text("message"):find("echo two\n/mnt/user> $"), app:text("message"))
+  app:key("Enter")
+  test.equal(app:text("screen"), "echo zero")
+
+  app:key("Ctrl+V")
+  app:press("Paste")
+  app:wait()
+  test.expect(app:output("screen"):find("> echo zero\nzero\n/mnt/user> echo two\ntwo\n/mnt/user> /mnt/user> \n", 1, true), app:output("screen"))
+  test.equal(app:text("screen"), "")
+end)
+
+test.case("Stopping a command drops the pasted lines after it", function(app)
+  copyTwoLines(app)
+  app:type(SLOW .. "\n")
+  app:key("Ctrl+V")
+  app:press("Paste")
+  app:key("Escape")
+  app:wait()
+  test.expect(app:output("screen"):find("Interrupted.\n/mnt/user> $"), app:output("screen"))
+end)
+
+test.case("exit closes the window, and the app with the last of them", function(app)
+  app:press("newWindow")
+  test.equal(app:windows(), 2)
+  app:type("exit\n")
+  test.equal(app:windows(), 1)
+  app:type("exit\n")
+  test.equal(app:windows(), 0)
+end)
+
+test.case("A new window starts in the same folder, and has its own", function(app)
+  app:type("cd /mnt/system\n")
+  app:wait()
+  app:press("newWindow")
+  test.equal(app:title(), "/mnt/system")
+  app:type("cd lib\n")
+  app:wait()
+  test.equal(app:title(), "/mnt/system/lib")
+  app:key("Ctrl+W")
+  test.equal(app:title(), "/mnt/system")
+end)
+
+test.case("Closing while a command runs asks first", function(app)
+  app:type(SLOW .. "\n")
+  app:key("Ctrl+W")
+  test.equal(app:text("heading"), "Close this window?")
+  test.equal(app:text("message"), "lua is still running, and will be stopped.")
+  app:key("Enter")
+  test.equal(app:title(), "/mnt/user: lua")
+  app:key("Ctrl+W")
+  app:press("Close")
+  test.equal(app:windows(), 0)
+end)
+
+test.case("Closing its own app from a window ends it", function(app)
+  app:type("close Terminal\n")
+  app:wait()
+  test.equal(app:windows(), 0)
+end)
+
+test.case("Only so many commands run at once, and the window says so", function(app)
+  for _ = 1, 8 do
+    app:type(SLOW .. "\n")
+    app:press("newWindow")
+  end
+  app:type("ls\n")
+  test.expect(app:output("screen"):find("8 commands are already running.\n/mnt/user> $"), app:output("screen"))
+end)

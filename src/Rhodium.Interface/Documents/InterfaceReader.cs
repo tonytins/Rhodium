@@ -314,6 +314,8 @@ public static class InterfaceReader
                 DarkBackgroundColor = attributes.Color("darkBackgroundColor"),
                 DarkBorderColor = attributes.Color("darkBorderColor"),
                 FontSize = attributes.Size("fontSize"),
+                IsMonospace = attributes.Choice("font", false, ("monospace", true)),
+                IsDark = attributes.Choice("theme", false, ("dark", true)),
             };
             styles[name] = styles.TryGetValue(name, out var readyMade) ? style.Over(readyMade) : style;
             attributes.Finish();
@@ -540,8 +542,14 @@ public static class InterfaceReader
         private TextAreaElement ReadTextArea(int index, int place, AttributeReader attributes)
         {
             RefuseContents(index);
+            var showsOutput = attributes.Flag("output");
+            var maximumLines = attributes.Number("maximumLines", 1);
+            if (maximumLines is not null && !showsOutput)
+                throw attributes.Problem("maximumLines is for a <TextArea> with output=\"true\".");
             return new TextAreaElement
             {
+                ShowsOutput = showsOutput,
+                MaximumLines = maximumLines ?? TextAreaElement.DefaultMaximumLines,
                 Line = attributes.Line,
                 Index = place,
                 Text = Words(attributes, "text") ?? "",

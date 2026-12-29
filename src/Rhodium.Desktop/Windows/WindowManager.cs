@@ -78,6 +78,14 @@ public sealed class WindowManager
         BringForward(usable[^2]);
     }
 
+    /// <summary>Closes a window because someone asked to, unless it has a reason to stay open.</summary>
+    public void AskToClose(DesktopWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (window.Closing?.Invoke() != false)
+            Close(window);
+    }
+
     /// <summary>Closes a window. One that's closed already stays that way.</summary>
     public void Close(DesktopWindow window)
     {

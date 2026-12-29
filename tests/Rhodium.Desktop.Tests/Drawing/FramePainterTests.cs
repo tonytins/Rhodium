@@ -102,10 +102,10 @@ public sealed class FramePainterTests
         painter.DrawText("Same", 5, 5, 13, isBold: true, Color.White);
         Assert.Equal(1, typeface.Rendered);
 
-        TextCache cache = new(typeface);
+        TextCache cache = new();
         for (var index = 0; index <= TextCache.Capacity; index++)
-            cache.Get($"{index}", 13);
-        cache.Get("0", 13);
+            cache.Get($"{index}", 13, typeface);
+        cache.Get("0", 13, typeface);
         Assert.Equal(1 + TextCache.Capacity + 2, typeface.Rendered);
     }
 

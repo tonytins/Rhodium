@@ -40,7 +40,7 @@ internal static class StandardMenus
         List<MenuLine> file = [.. From(front, MenuRole.File)];
         if (file.Count > 0)
             file.Add(MenuLine.Separator);
-        file.Add(new(text["closeWindow"]) { Shortcut = Control('w'), Chosen = () => windows.Close(front) });
+        file.Add(new(text["closeWindow"]) { Shortcut = Control('w'), Chosen = () => windows.AskToClose(front) });
         menus.Add(new(text["file"], BarTitle.Plain, file));
 
         AddMenu("edit", [.. Editing(front.View, text, clipboard), .. From(front, MenuRole.Edit)]);

@@ -153,16 +153,87 @@ public sealed class SystemShellTests : IDisposable
     public void HelpDoesntWaitInAnAppsShell()
     {
         console.Size = new ScreenSize(80, 3);
-        App(paths.Apps, "Term", """
-            local shell = foundation.openShell()
-            foundation.command { name = "ask", run = function() print((shell:run("help"))) end }
-            """);
-        shell.Execute("open term");
+        Terminal("help");
 
-        shell.Execute("ask");
-
-        Assert.Contains("shutdown  Turn the machine off.", string.Join('\n', output.Lines));
+        Assert.Contains("shutdown  Turn the machine off.", string.Join('\n', log.Lines));
         Assert.Empty(console.Prompts);
+    }
+
+    [Fact]
+    public void AnAppsShellHasAFolderAndReportsToTheApp()
+    {
+        Directory.CreateDirectory($"{paths.User}/notes");
+        Terminal("cd notes");
+
+        Assert.Equal(["done\tfalse\t" + $"{paths.User}/notes\tnil"], log.Lines);
+        Assert.Equal($"{paths.User}> ", shell.Prompt);
+    }
+
+    [Fact]
+    public void ACommandInitMadeRunsLinesInTheShellItWasRunFrom()
+    {
+        Init("""
+            -- Needs: shell
+            foundation.command { name = "up", run = function() foundation.shell("cd /") end }
+            """);
+        shell.RunInitScript();
+
+        Terminal("up");
+
+        Assert.Equal(["done\tfalse\t/\tnil"], log.Lines);
+        Assert.Equal($"{paths.User}> ", shell.Prompt);
+    }
+
+    [Fact]
+    public void AnAppCanBeClosedFromItsOwnShell()
+    {
+        Terminal("close Term");
+
+        Assert.Empty(shell.Apps.Running);
+        Assert.Empty(log.Lines);
+    }
+
+    [Fact]
+    public void NothingWaitsForTheKeyboardInAnAppsShell()
+    {
+        Command("ask", "print(io.read())");
+        Terminal("ask");
+
+        Assert.Equal("nil", log.Lines[0]);
+        log.Lines.Clear();
+        shell.Execute("close Term");
+        Terminal("lua");
+        Assert.Equal("lua: the interactive prompt needs the text console.", log.Lines[0]);
+    }
+
+    [Theory]
+    [InlineData("foundation.openShell('ls')", "foundation.openShell's options are a table")]
+    [InlineData("foundation.openShell { onDone = 1 }", "foundation.openShell needs onDone to be a function")]
+    [InlineData("foundation.openShell().run('ls')", "use shell:run(...), with a colon")]
+    [InlineData("foundation.openShell():run()", "shell:run needs text")]
+    public void AMistakeWithAShellIsAnError(string code, string expected)
+    {
+        App(paths.Apps, "Wrong", code);
+        shell.Execute("open wrong");
+
+        Assert.Contains(expected, string.Join('\n', output.Lines));
+    }
+
+    // Opens an app that runs a line in a shell of its own, and lets it finish.
+    private void Terminal(string line)
+    {
+        App(paths.Apps, "Term", $$"""
+            local shell
+            shell = foundation.openShell {
+              onOutput = function(parts) for _, part in ipairs(parts) do io.write(part.text) end end,
+              onDone = function(stopped) print("done", stopped, shell:folder(), shell:running()) end,
+            }
+            assert(shell:run("{{line}}"))
+            """);
+        shell.Sessions.Output = log;
+        shell.Execute("open term");
+        while (shell.Sessions.IsBusy)
+            shell.Sessions.Tick();
     }
 
     [Fact]

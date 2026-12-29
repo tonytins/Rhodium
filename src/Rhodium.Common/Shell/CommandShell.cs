@@ -19,7 +19,7 @@ public sealed class CommandShell(ShellContext context)
         // into words; quotes in Lua code mean something to Lua.
         if (!CommandLine.TrySplitFirst(input, out var name, out var rest, out var error))
         {
-            context.Output.WriteLine(error);
+            context.Output.WriteWarning(error);
             return;
         }
 
@@ -28,7 +28,7 @@ public sealed class CommandShell(ShellContext context)
 
         if (!context.Commands.TryGet(name, out var command))
         {
-            context.Output.WriteLine($"\"{name}\" isn't a command.");
+            context.Output.WriteWarning($"\"{name}\" isn't a command.");
             return;
         }
 
@@ -41,7 +41,7 @@ public sealed class CommandShell(ShellContext context)
         {
             if (!CommandLine.TryParse(rest, out var words, out error))
             {
-                context.Output.WriteLine(error);
+                context.Output.WriteWarning(error);
                 return;
             }
 
