@@ -1,6 +1,6 @@
 # Rhodium
 
-**Status:** agreed; 0.1's part is built, and [the architecture](../architecture.md) says how it works. **For:** 0.1 to 0.6.
+**Status:** agreed; the parts for 0.1 and 0.2 are built, and [the architecture](../architecture.md) says how they work. **For:** 0.1 to 0.6.
 **Date:** 2026-12-27, with the look of the desktop's parts, the pinstripes, the drawer, and the order of releases settled
 2026-12-29.
 

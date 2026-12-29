@@ -1,6 +1,7 @@
 # The 0.2 desktop
 
-**Status:** agreed; phases 1 to 6 are built. The controls, Files, and Terminal were one phase, and are three, so there are seven. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** built, and documented in [the architecture](../architecture.md) and [the format's spec](../interface/README.md). The controls, Files, and
+Terminal were one phase, and are three, so there are seven. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -276,6 +277,23 @@ Built differently from the plan:
   to date.
 
 **Done when** 0.2 is: a desktop someone can open, use, and leave, with nothing in it that can't be got out of.
+
+**Found out,** in QEMU as before:
+
+- Glass at 86% didn't leave enough contrast for text over a black or a white wallpaper. Drawers and status panels are at 89%.
+- Blurring at every step of a slide made frames as slow as 90 ms. The blur is now worked out once, for where the drawer
+  comes to rest. A desktop with drawers in use averages about 25 ms a frame, and the one that works out the blur can still take 90.
+- A hundred windows work, slowly: a frame takes about a fifth of a second. The hundred-and-first used to crash the app
+  after three tries. It's refused now, and a notification says why.
+
+Built differently from the plan:
+
+- **A panel is only a shelf,** as wide as its icons. There's one, and its app needs the `system` scope.
+- **Dock is kept running by the system,** which starts it again if it ends. A Window menu also has the minimized windows.
+- **The history is drawn by the system,** as planned. The arrows scroll it, since ARM64 has no Page keys yet, and Tab moves between cards.
+- **`appearance` also turns motion off.**
+- **Terminal is the first to use notifications.** It says when a command has finished out of sight.
+- **Crashes are still an alert.** Someone's work may have gone with the app, so it shouldn't pass by in 5 seconds.
 
 ## How it's checked
 

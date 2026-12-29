@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-29 · **Stage:** 0.1 is built, not released; 0.2 has begun
+> **Last updated:** 2026-12-29 · **Stage:** 0.1 and 0.2 are built, not released
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -12,7 +12,7 @@ code name after a nebula. 0.1 is Orion, and 0.2 is Carina.
 | Release | What it's for | Stage |
 | --- | --- | --- |
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
-| 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Begun |
+| 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Built, not released |
 | 0.3, Tools | Roundhouse, to design interfaces and work on apps, and vdb, to send them to a running system | Later |
 | 0.4, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard | Later |
 | 0.5, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
@@ -30,7 +30,7 @@ Each phase leaves the project building, with its tests passing.
 - [x] Phase 4: The controls. Fields, lists, icons, toolbars, sidebars, sliders, and what apps draw themselves.
 - [x] Phase 5: Files. Browsing folders, opening apps, and renaming, deleting, and making things.
 - [x] Phase 6: Terminal. The command shell in a window.
-- [ ] Phase 7: Dock, notifications, wallpaper, and the finish.
+- [x] Phase 7: Dock, notifications, wallpaper, and the finish.
 
 ## Built: 0.1, Groundwork
 
