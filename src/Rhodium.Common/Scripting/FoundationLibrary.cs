@@ -162,7 +162,7 @@ public static class FoundationLibrary
     /// <summary>
     /// Pushes the <c>foundation</c> table, making it first where there isn't one, for the libraries that add to it.
     /// </summary>
-    internal static void PushTable(ILuaState state)
+    public static void PushTable(ILuaState state)
     {
         if (state.GetGlobal(GlobalName) == LuaType.LUA_TTABLE)
             return;

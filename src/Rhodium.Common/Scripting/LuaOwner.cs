@@ -170,9 +170,10 @@ public sealed class LuaOwner : IDisposable
 
     /// <summary>
     /// Calls a Lua function the code left in the registry with whatever <paramref name="pushArguments"/> pushes,
-    /// such as an event table; it returns how many values it pushed.
+    /// such as an event table; it returns how many values it pushed. An error is reported on <paramref name="output"/>.
     /// </summary>
-    internal bool Call(
+    /// <returns><see langword="true"/> if it finished without an error or a stop.</returns>
+    public bool Call(
         int reference,
         Func<ILuaState, int> pushArguments,
         IShellOutput output,

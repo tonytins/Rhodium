@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<App version="1">
+  <Info identifier="dev.tonytins.rhodium.calculator" name="Calculator" version="1.0" description="Adds, subtracts, multiplies, and divides."/>
+</App>

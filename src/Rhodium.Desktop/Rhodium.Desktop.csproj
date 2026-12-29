@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The desktop: its look, layout, drawing, windows, and what apps can do with them. It draws into memory and never refers
+    to Cosmos' kernel, so it runs, and is tested, on ordinary .NET. The kernel gives it a screen, a font, and what the
+    mouse and keyboard did.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Rhodium.Desktop</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Flags anything that wouldn't survive the kernel's ahead-of-time compile. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rhodium.Common/Rhodium.Common.csproj" />
+    <ProjectReference Include="../Rhodium.Interface/Rhodium.Interface.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Layout and the text cache are the desktop's own business, but worth testing by themselves. -->
+    <InternalsVisibleTo Include="Rhodium.Desktop.Tests" />
+  </ItemGroup>
+
+</Project>

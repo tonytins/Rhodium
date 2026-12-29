@@ -1,0 +1,24 @@
+using Rhodium.Desktop.Drawing;
+using Rhodium.Interface;
+
+namespace Rhodium.Tests;
+
+/// <summary>Remembers what it was asked to draw.</summary>
+internal sealed class RecordingPainter : IPainter
+{
+    public List<(Rect Area, Paint Paint)> Fills { get; } = [];
+
+    public List<(string Text, int X, int Y, Color Color, Rect Clip)> Texts { get; } = [];
+
+    public List<Rect> Shadows { get; } = [];
+
+    public ITypeface Typeface { get; } = new FakeTypeface();
+
+    public Rect Clip { get; set; } = new(0, 0, 1000, 800);
+
+    public void Fill(Rect area, Corners corners, Paint paint) => Fills.Add((area, paint));
+
+    public void DrawText(string text, int x, int y, int size, bool isBold, Color color) => Texts.Add((text, x, y, color, Clip));
+
+    public void DrawShadow(Rect window, Shadow shadow) => Shadows.Add(window);
+}

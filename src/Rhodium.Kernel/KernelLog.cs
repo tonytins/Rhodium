@@ -12,13 +12,18 @@ internal static class KernelLog
     /// <summary>Writes a message to serial, then to the console, in case the console is what's broken.</summary>
     public static void WriteLine(string message)
     {
+        WriteSerialLine(message);
+        Console.WriteLine(message);
+    }
+
+    /// <summary>Writes a message to serial alone, for details nobody at the console asked for.</summary>
+    public static void WriteSerialLine(string message)
+    {
         foreach (var line in message.Split('\n'))
         {
             Log.WriteString(SerialPrefix);
             Log.WriteString(line);
             Log.WriteString("\n");
         }
-
-        Console.WriteLine(message);
     }
 }

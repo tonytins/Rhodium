@@ -1,3 +1,6 @@
+using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Windows;
+using Rhodium.Kernel.Desktop;
 using Rhodium.Kernel.Network;
 using Rhodium.Kernel.Storage;
 using Rhodium.Scripting;
@@ -34,7 +37,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
             new("shell", IsCritical: true, () =>
             {
                 system = new KernelSystemInfo(paths);
-                shell = new SystemShell(paths, system, console, new LogOutput(), this);
+                shell = OpenShell(system);
                 return null;
             }),
             new("clock", IsCritical: false, () =>
@@ -84,6 +87,20 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
     {
         KernelLog.WriteLine("Shutting down...");
         Sys.Power.Shutdown();
+    }
+
+    // The shell doesn't know there's a desktop. It's handed the commands for one, and what apps can do with it.
+    private SystemShell OpenShell(KernelSystemInfo system)
+    {
+        CosmosTypeface typeface = new(paths.InterfaceFont);
+        HeldOutput held = new();
+        WindowManager windows = new();
+        AppWindows appWindows = new(windows, typeface, held, KernelLog.WriteSerialLine);
+        AppearanceCommand appearance = new();
+        SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
+        opened.Register(appearance);
+        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, typeface, held, () => appearance.Current));
+        return opened;
     }
 
     private string? InstallSystemFiles()

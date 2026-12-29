@@ -1,0 +1,29 @@
+using Rhodium.Interface;
+
+namespace Rhodium.Desktop.Drawing;
+
+/// <summary>What everything on the desktop is drawn with.</summary>
+public interface IPainter
+{
+    /// <summary>The font text is drawn in.</summary>
+    ITypeface Typeface { get; }
+
+    /// <summary>The only area that drawing changes. Whoever narrows it puts it back.</summary>
+    Rect Clip { get; set; }
+
+    /// <summary>Fills an area, with its corners rounded.</summary>
+    void Fill(Rect area, Corners corners, Paint paint);
+
+    /// <summary>Draws a line of text from its top left corner.</summary>
+    void DrawText(string text, int x, int y, int size, bool isBold, Color color);
+
+    /// <summary>Draws a soft shadow around where <paramref name="window"/> will be.</summary>
+    void DrawShadow(Rect window, Shadow shadow);
+}
+
+/// <summary>A soft shadow under a rectangle.</summary>
+/// <param name="Blur">How gradually it fades.</param>
+/// <param name="Drop">How far below the rectangle it falls.</param>
+/// <param name="Inset">How far in from the rectangle's sides it starts.</param>
+/// <param name="Strength">How dark it is at its darkest, from 0 to 255.</param>
+public sealed record Shadow(int Blur, int Drop, int Inset, int Strength);

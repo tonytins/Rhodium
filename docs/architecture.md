@@ -1,6 +1,6 @@
 # Rhodium's architecture
 
-How the system works today: it boots to a command shell that runs Lua, and has no desktop yet. Where this page and the
+How the system works today: it boots to a command shell that runs Lua, and `desktop` opens a first, small desktop. Where this page and the
 code differ, the code is right and this page needs fixing. What's planned is in [the roadmap](ROADMAP.md) and
 [the designs](design/README.md).
 
@@ -8,21 +8,24 @@ code differ, the code is right and this page needs fixing. What's planned is in 
 
 ```mermaid
 flowchart TD
-    Kernel["Rhodium.Kernel<br/>boot, disk, keyboard, network"]
+    Kernel["Rhodium.Kernel<br/>boot, disk, keyboard, network, screen, mouse"]
+    Desktop["Rhodium.Desktop<br/>look, layout, drawing, windows"]
     Common["Rhodium.Common<br/>shell, Lua, apps, processes"]
-    Interface["Rhodium.Interface<br/>XML and string tables"]
-    Files["rootfs/system<br/>Lua commands, modules, init.lua"]
+    Interface["Rhodium.Interface<br/>documents, XML, string tables"]
+    Files["rootfs/system<br/>Lua commands, modules, init.lua, fonts"]
+    Apps["apps<br/>built-in apps"]
     Cosmos["Cosmos<br/>drivers, memory, files, network stack"]
-    Kernel --> Common --> Interface
+    Kernel --> Desktop --> Common --> Interface
     Kernel --> Cosmos
     Files -- "built into" --> Kernel
+    Apps -- "built into" --> Kernel
 ```
 
 Cosmos runs the hardware. Rhodium decides what runs at boot, which failures matter, and what a person sees.
 
-**What doesn't need hardware stays out of the kernel.** `Rhodium.Common` never refers to Cosmos' kernel, so it's tested on
-an ordinary computer, and Roundhouse will run the same code. It reaches the machine through a few interfaces the kernel
-fills in:
+**What doesn't need hardware stays out of the kernel.** `Rhodium.Common` and `Rhodium.Desktop` never refer to Cosmos' kernel, so
+they're tested on an ordinary computer, and Roundhouse will run the same code. They reach the machine through a few
+interfaces the kernel fills in:
 
 | Interface | What it gives | In the kernel |
 | --- | --- | --- |
@@ -30,10 +33,11 @@ fills in:
 | `IShellHost` | Halting, restarting, and turning off | `RhodiumKernel` |
 | `ISystemInfo` | The version, memory, uptime, clock, disk space, network, and processes | `KernelSystemInfo` |
 | `INetworkTools` | Looking up names and pinging | `NetworkTools` |
+| `ITypeface` | How wide text is, and its letters as a mask | `CosmosTypeface` |
 
 The kernel is compiled ahead of time, and not all of .NET links. `System.Xml` doesn't, for one, so `FlatXml` reads the part
-of XML the formats use. `Rhodium.Common` and `Rhodium.Interface` build with .NET's ahead-of-time analyzers, which catch
-most problems, but only a kernel build catches them all.
+of XML the formats use. The projects under it build with .NET's ahead-of-time analyzers, which catch most
+problems, but only a kernel build catches them all.
 
 ## Boot
 
@@ -43,7 +47,7 @@ Limine loads the kernel, Cosmos starts the hardware, and `RhodiumKernel.BeforeRu
 | --- | --- | --- |
 | timer | Critical | Checks that Cosmos found one. Every wait depends on it |
 | disk | Critical | Formats a disk in memory, mounts it at `/mnt`, and makes `/mnt/user` |
-| system files | Optional | Writes `rootfs/system/` to `/mnt/system`. Without it, the built-in commands still work |
+| system files | Optional | Writes the system's files and built-in apps to `/mnt/system`. Without it, the built-in commands still work |
 | shell | Critical | Puts the shell together |
 | clock | Optional | Checks that the hardware clock is set |
 | network | Optional | Asks for an address over DHCP. Without a server, it gives up after 5 seconds |
@@ -64,6 +68,7 @@ Nothing runs underneath to catch an exception, so each boundary catches everythi
 - **Lua:** `LuaRunner` reports an error with where it happened. Code that was stopped, by Ctrl+C, Esc, or a time limit, gets
   only the reason.
 - **An app:** its process ends, and everything it set up is undone.
+- **The desktop:** `DesktopCommand` goes back to the console first, then says what went wrong.
 - **The network:** a failure is a result with a reason, never an exception.
 
 An exception in an interrupt or a timer's callback is outside all of these, and stops the machine. Rhodium has none of its
@@ -81,8 +86,8 @@ The console doesn't scroll back, so `help` waits when its list fills the screen.
 
 - **The disk is memory:** 32 MiB, formatted as FAT16 at every boot. Nothing on it survives a restart, a setting included.
   `MemoryBlocks` checks every request, and `RamDisk` hands it to Cosmos.
-- **`/mnt/system` is the system's.** `SystemFiles.targets` builds `rootfs/system/` into the kernel, up to about 16 MB, and
-  every boot writes it out. `foundation.files` and the file commands won't change it.
+- **`/mnt/system` is the system's.** `SystemFiles.targets` builds `rootfs/system/` into the kernel, with each built-in app from
+  `apps/<Name>.rproj/App/`, up to about 16 MB, and every boot writes them out. `foundation.files` and the file commands won't change it.
 - **`/mnt/user` is the person's.** The shell starts there, and apps they add go in its `apps/`.
 - `SystemPaths` holds the layout, and everything else asks it.
 
@@ -112,6 +117,34 @@ An app can open a shell of its own. It has the same commands but no console, so 
   owner, inside a process the `Supervisor` keeps. Three failures within a minute count as a crash.
 - **Everything runs on one thread.** While a script runs, nothing else does, so each run can be stopped.
 
+## The desktop
+
+`desktop` shows it and `appearance` changes how it looks. The shell doesn't know it's there: `RhodiumKernel` puts the two
+together, handing the shell those commands, and `AppManager` a way to add `foundation.ui` to each app.
+
+| Part | Decides |
+| --- | --- |
+| `InterfaceReader`, in `Rhodium.Interface` | What a `.uix` document says, or what's wrong with it. [The spec](interface/README.md) has the format |
+| `InterfaceLayout` | Where each element goes |
+| `InterfaceView` | What's checked, turned off, held down, or has the keyboard, and which button was pressed |
+| `WindowManager` | Which windows are open, their order, and where they are |
+| `DesktopSession` | Which of those the mouse or a key is for |
+| `DesktopLook` | Every colour and size, from the theme and accent someone chose |
+| `AppWindows` | Which windows are whose, and when an app is finished |
+
+- **A frame** takes what the mouse and keyboard did, updates, then draws if anything looks different. Drawing changes nothing.
+  With nothing new, the processor sleeps until the next interrupt.
+- **Drawing is into memory,** a pixel at a time, then copied to the screen. The pointer goes on last, over a saved patch, so
+  moving it draws nothing else.
+- **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
+- **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
+  200 lines, and printed at the prompt afterwards.
+- **Windows outlast a visit.** Ctrl+Shift+Q goes back to the prompt with apps still open. When no window is left, it goes back
+  by itself.
+- Leaving writes how long frames took to the serial port.
+
+Windows don't move yet, and there's no menu bar, dock, or wallpaper.
+
 ## Network
 
 Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rather than remembering what DHCP said.
@@ -128,5 +161,5 @@ the commit, and whether the build had changes that weren't committed. The boot, 
 
 ## Checking a change
 
-`Rhodium.Common` and `Rhodium.Interface` have tests, which also run the commands in `rootfs/system/`. The kernel has none:
+`Rhodium.Common`, `Rhodium.Interface`, and `Rhodium.Desktop` have tests, which also run the commands in `rootfs/system/`. The kernel has none:
 it's checked by booting it in QEMU, on x64 and ARM64. [AGENTS.md](../AGENTS.md#build-and-test) has the commands.

@@ -26,6 +26,7 @@ public sealed class AppManager
     private readonly Action<string>? runShell;
     private readonly Func<IShellOutput, string, ShellContext>? openShell;
     private readonly Func<Func<string?>>? startupStop;
+    private readonly Action<LuaOwner, Bundle>? addToApp;
     private readonly List<RunningApp> running = [];
 
     /// <param name="appsDirectory">Where the system's apps are, such as <c>/mnt/system/apps</c>.</param>
@@ -45,6 +46,10 @@ public sealed class AppManager
     /// <param name="startupStop">
     /// Makes the stop for an app's <c>main</c> script when it opens, such as Ctrl+C or a time limit; called once per open.
     /// </param>
+    /// <param name="addToApp">
+    /// Adds to an app's <c>foundation</c> table before its <c>main</c> script runs, such as what the desktop offers, which
+    /// nothing here knows about; <see langword="null"/> adds nothing.
+    /// </param>
     public AppManager(
         string appsDirectory,
         RuntimeCommands commands,
@@ -55,7 +60,8 @@ public sealed class AppManager
         string? stringsDirectory = null,
         Action<string>? runShell = null,
         Func<IShellOutput, string, ShellContext>? openShell = null,
-        Func<Func<string?>>? startupStop = null)
+        Func<Func<string?>>? startupStop = null,
+        Action<LuaOwner, Bundle>? addToApp = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(appsDirectory);
         ArgumentNullException.ThrowIfNull(commands);
@@ -70,6 +76,7 @@ public sealed class AppManager
         this.runShell = runShell;
         this.openShell = openShell;
         this.startupStop = startupStop;
+        this.addToApp = addToApp;
         Supervisor = supervisor;
         Watch(supervisor);
     }
@@ -209,6 +216,7 @@ public sealed class AppManager
             starting.Attach(owner);
             AppLibrary.Open(owner.Interpreter.State, bundle, system?.Root);
             CstLibrary.Open(owner.Interpreter.State, new StringTables($"{bundle.Path}/Contents/Resources", stringsDirectory));
+            addToApp?.Invoke(owner, bundle);
 
             // A main script that failed partway is undone when the process ends, so nothing half-open is left.
             return owner.Run(lua => lua.DoFile(bundle.Main), startupStop?.Invoke())
@@ -324,8 +332,10 @@ public sealed class AppManager
         return null;
     }
 
-    private RunningApp? FindOpen(string target)
+    /// <summary>The open app a name, folder name, or identifier belongs to, ignoring case.</summary>
+    public RunningApp? FindOpen(string target)
     {
+        ArgumentNullException.ThrowIfNull(target);
         var extension = Bundle.Extension;
         foreach (var app in running)
         {

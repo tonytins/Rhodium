@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../Rhodium.Common/Rhodium.Common.csproj" />
+    <ProjectReference Include="../Rhodium.Desktop/Rhodium.Desktop.csproj" />
   </ItemGroup>
 
   <Import Project="SystemFiles.targets" />

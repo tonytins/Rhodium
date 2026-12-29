@@ -1,0 +1,120 @@
+using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Look;
+using Rhodium.Interface;
+using Rhodium.Interface.Documents;
+
+namespace Rhodium.Desktop.Views;
+
+/// <summary>Draws an interface. It changes nothing about it.</summary>
+internal static class ViewPainter
+{
+    /// <summary>Draws everything in a view.</summary>
+    /// <param name="area">Where the window's content is on the screen.</param>
+    /// <param name="isFront">Whether it's in the window in front, which is the only one with a button that answers.</param>
+    public static void Draw(IPainter painter, DesktopLook look, InterfaceView view, Rect area, bool isFront)
+    {
+        foreach (var element in view.Document.Elements)
+        {
+            var place = view.AreaOf(element).Offset(area.X, area.Y);
+            if (element is TextElement text)
+                DrawText(painter, look, text, view.TextOf(text), place);
+            else if (element is ButtonElement button)
+                DrawButton(painter, look, view, button, place, isFront);
+        }
+    }
+
+    private static void DrawText(IPainter painter, DesktopLook look, TextElement element, string text, Rect area)
+    {
+        var style = element.Style;
+        var inside = area;
+        if (element.IsFormatted)
+        {
+            DrawInset(painter, look, style, area);
+            inside = area.Inset(InterfaceLayout.FormattedPadding, 1);
+        }
+
+        var size = DesktopLook.Size(style?.FontSize);
+        var isBold = style?.IsBold == true;
+        var color = look.Text(style) ?? look.Role(ColorRole.Text);
+        var lineHeight = painter.Typeface.LineHeight(size);
+        var lines = TextLines.Break(text, inside.Width, size, element.Overflow, painter.Typeface);
+        var y = element.IsFormatted ? inside.Y + ((inside.Height - (lines.Count * lineHeight)) / 2) : inside.Y;
+        foreach (var line in lines)
+        {
+            var spare = inside.Width - painter.Typeface.Measure(line, size) - (isBold ? 1 : 0);
+            var x = inside.X + element.Alignment switch
+            {
+                TextAlignment.Center => spare / 2,
+                TextAlignment.Right => spare,
+                _ => 0,
+            };
+            painter.DrawText(line, x, y, size, isBold, color);
+            y += lineHeight;
+        }
+    }
+
+    // What holds a value looks sunk in, with a shade along its top.
+    private static void DrawInset(IPainter painter, DesktopLook look, InterfaceStyle? style, Rect area)
+    {
+        var corners = look.ReadoutCorners;
+        var background = look.Background(style) ?? look.Role(ColorRole.InputBackground);
+        painter.Fill(area, corners, new Paint(look.Border(style) ?? look.Role(ColorRole.Border)));
+        painter.Fill(area.Inset(1), corners.Inset(1), new Paint(background) { FirstRow = look.InsetShade });
+    }
+
+    private static void DrawButton(
+        IPainter painter, DesktopLook look, InterfaceView view, ButtonElement button, Rect area, bool isFront)
+    {
+        var corners = look.ControlCorners;
+        var isDisabled = view.IsDisabled(button);
+        if (isFront && view.Focused == button)
+        {
+            // A gap between the two, so the ring shows around a button that's the accent already.
+            painter.Fill(area.Inset(-3), Corners.All(corners.Top + 3), new Paint(look.Accent.Middle));
+            painter.Fill(area.Inset(-1), Corners.All(corners.Top + 1), new Paint(look.Role(ColorRole.Panel)));
+        }
+        else if (!isDisabled)
+        {
+            painter.Fill(area.Offset(0, 1), corners, new Paint(look.Lip));
+        }
+
+        var face = FaceOf(look, view, button, isFront);
+        painter.Fill(area, corners, new Paint(face.Edge));
+        painter.Fill(area.Inset(1), corners.Inset(1), view.IsDown(button) ? Pushed(face.Paint) : face.Paint);
+
+        var size = DesktopLook.Size(button.Style?.FontSize);
+        var room = area.Width - 8;
+        var label = TextLines.Break(view.TextOf(button), room, size, TextOverflow.Shorten, painter.Typeface)[0];
+        var x = area.X + ((area.Width - painter.Typeface.Measure(label, size) - 1) / 2);
+        var y = area.Y + ((area.Height - painter.Typeface.LineHeight(size)) / 2);
+        painter.DrawText(label, x, y, size, isBold: true, face.Text);
+    }
+
+    private static Face FaceOf(DesktopLook look, InterfaceView view, ButtonElement button, bool isFront)
+    {
+        if (view.IsDisabled(button))
+            return look.Disabled;
+        if (view.IsChecked(button))
+            return look.Checked;
+
+        var standard = button.Tone == ButtonTone.Alternate ? look.Alternate : look.Standard;
+        var isAccent = button.IsDefault || button.Style?.BackgroundColor?.Role == ColorRole.Accent;
+        if (isAccent)
+            return isFront ? look.AccentFace : standard;
+
+        var face = standard with { Text = look.Text(button.Style) ?? standard.Text };
+        return look.Background(button.Style) is { } background
+            ? face with { Paint = new Paint(background), Edge = look.Border(button.Style) ?? face.Edge }
+            : face;
+    }
+
+    // Darker, with the light gone from its top edge, as if it had sunk into the window.
+    private static Paint Pushed(Paint paint)
+    {
+        var shade = Color.Black with { Alpha = 38 };
+        return new Paint(Paint.Over(paint.Top, shade), Paint.Over(paint.Middle, shade), Paint.Over(paint.Bottom, shade))
+        {
+            FirstRow = shade,
+        };
+    }
+}

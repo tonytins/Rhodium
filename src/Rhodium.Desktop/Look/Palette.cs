@@ -1,0 +1,108 @@
+using Rhodium.Desktop.Drawing;
+using Rhodium.Interface;
+
+namespace Rhodium.Desktop.Look;
+
+/// <summary>A button's face: its fill, the edge around it, and its text.</summary>
+public readonly record struct Face(Paint Paint, Color Edge, Color Text);
+
+/// <summary>A theme's colours, apart from the accent. They're the design's own tables.</summary>
+internal sealed record Palette
+{
+    public required Color Text { get; init; }
+    public required Color SecondaryText { get; init; }
+    public required Color QuietText { get; init; }
+    public required Color Chrome { get; init; }
+    public required Paint TitleBar { get; init; }
+    public required Color Line { get; init; }
+    public required Color WindowEdge { get; init; }
+    public required Color Field { get; init; }
+    public required Color FieldEdge { get; init; }
+    public required Color Readout { get; init; }
+    public required Color ReadoutText { get; init; }
+    public required Color ReadoutEdge { get; init; }
+
+    /// <summary>The shade along a readout's or a field's top, which makes it look sunk in.</summary>
+    public required Color InsetShade { get; init; }
+    public required Color SelectionBehind { get; init; }
+    public required Color Good { get; init; }
+    public required Color Warning { get; init; }
+    public required Color Pinstripe { get; init; }
+    public required Color Backdrop { get; init; }
+
+    /// <summary>The line under a button that lifts it off the window.</summary>
+    public required Color Lip { get; init; }
+    public required Face Standard { get; init; }
+    public required Face Alternate { get; init; }
+    public required Face Checked { get; init; }
+    public required Face Disabled { get; init; }
+    public required Face CloseButton { get; init; }
+    public required Face WindowButtonBehind { get; init; }
+
+    public static Palette Light { get; } = new()
+    {
+        Text = Hex(0x1C1C1F),
+        SecondaryText = Hex(0x50525B),
+        QuietText = Hex(0x666873),
+        Chrome = Hex(0xECEDF0),
+        TitleBar = new(Hex(0xF4F5F7), Hex(0xDEE1E6)) { FirstRow = White(184), LastRow = Hex(0xC8CBD2) },
+        Line = Hex(0xC8CBD2),
+        WindowEdge = Hex(0x797D87),
+        Field = Hex(0xFFFFFF),
+        FieldEdge = Hex(0x8A8E98),
+        Readout = Hex(0xDFE2E7),
+        ReadoutText = Hex(0x1C1C1F),
+        ReadoutEdge = Hex(0x858993),
+        InsetShade = Black(34),
+        SelectionBehind = Hex(0xCFD2DA),
+        Good = Hex(0x1A6B3A),
+        Warning = Hex(0x9A4300),
+        Pinstripe = White(77),
+        Backdrop = Hex(0x9AA1AE),
+        Lip = Black(51),
+        Standard = Raised(0xFDFDFE, 0xE6E8ED, 0x888C96, 0x1C1C1F, 230),
+        Alternate = Raised(0xEAEBEF, 0xD5D8DE, 0x7D818B, 0x1C1C1F, 230),
+        Checked = Raised(0x50545E, 0x353941, 0x24272E, 0xFFFFFF, 56),
+        Disabled = Raised(0xF1F2F5, 0xE4E6EA, 0xB7BAC2, 0x666873, 51),
+        CloseButton = Raised(0xFF8B82, 0xCF3B32, 0x9C3630, 0x3A0B08, 90),
+        WindowButtonBehind = Raised(0xD4D7DD, 0xAEB2BB, 0x7E828C, 0x1C1C1F, 56),
+    };
+
+    public static Palette Dark { get; } = new()
+    {
+        Text = Hex(0xF1F2F5),
+        SecondaryText = Hex(0xB3B6C0),
+        QuietText = Hex(0x8B8F9C),
+        Chrome = Hex(0x252830),
+        TitleBar = new(Hex(0x363A44), Hex(0x282B33)) { FirstRow = White(26), LastRow = Hex(0x3D414C) },
+        Line = Hex(0x3D414C),
+        WindowEdge = Hex(0x07090D),
+        Field = Hex(0x121419),
+        FieldEdge = Hex(0x4A4F5B),
+        Readout = Hex(0x15171C),
+        ReadoutText = Hex(0xF1F2F5),
+        ReadoutEdge = Hex(0x4A4F5B),
+        InsetShade = Black(90),
+        SelectionBehind = Hex(0x434854),
+        Good = Hex(0x7FD79C),
+        Warning = Hex(0xFFB35C),
+        Pinstripe = White(5),
+        Backdrop = Hex(0x3A3F4A),
+        Lip = Black(102),
+        Standard = Raised(0x3F4450, 0x2F333C, 0x16181E, 0xF1F2F5, 41),
+        Alternate = Raised(0x4A4F5C, 0x393D47, 0x13151A, 0xF1F2F5, 41),
+        Checked = Raised(0xD8DBE1, 0xBEC3CD, 0x7E8492, 0x15171C, 56),
+        Disabled = Raised(0x2B2E36, 0x252830, 0x3B3F49, 0x8B8F9C, 10),
+        CloseButton = Raised(0xFF8B82, 0xCF3B32, 0x6E2520, 0x3A0B08, 90),
+        WindowButtonBehind = Raised(0x5C616D, 0x3E424C, 0x24272D, 0xF1F2F5, 56),
+    };
+
+    private static Face Raised(int top, int bottom, int edge, int text, byte light) =>
+        new(new Paint(Hex(top), Hex(bottom)) { FirstRow = White(light) }, Hex(edge), Hex(text));
+
+    private static Color Hex(int color) => new((byte)(color >> 16), (byte)(color >> 8), (byte)color);
+
+    private static Color White(byte alpha) => new(255, 255, 255, alpha);
+
+    private static Color Black(byte alpha) => new(0, 0, 0, alpha);
+}

@@ -8,7 +8,7 @@ Limine. It targets x64 and ARM64 and runs in QEMU. It starts over from
 [VentureOS](https://github.com/tonytins/VentureOS), taking the parts that worked. Where the two disagree, Rhodium's own
 decisions win.
 
-It's early: it boots to a command shell that runs Lua, and there's no desktop yet. This file holds the rules every
+It's early: it boots to a command shell that runs Lua, and `desktop` opens the first part of a desktop. This file holds the rules every
 change follows, including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of
 the docs.
 
@@ -17,6 +17,7 @@ the docs.
 | What Rhodium is, and why | [The design](docs/design/2026-12-27-rhodium-design.md) |
 | How it works now | [docs/architecture.md](docs/architecture.md) |
 | What comes next | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| The interface format | [docs/interface/README.md](docs/interface/README.md), the spec |
 | Bringing code from VentureOS | [Bringing code over](#bringing-code-over) and [the design's list](docs/design/2026-12-27-rhodium-design.md#what-comes-from-ventureos) |
 | The kernel | [C# and Cosmos](#c-and-cosmos) and [Never crash](#never-crash-outranks-feature-work) |
 | The desktop, a window, or a control | [The desktop](#the-desktop) and [Interface](#interface) |
@@ -25,7 +26,8 @@ the docs.
 - `src/Rhodium.Kernel` is the kernel, on Cosmos. `RhodiumKernel` is its entry point: the boot steps, then the shell.
   `Storage/` is the RAM disk the system runs from, which starts empty at every boot, and `Network/` the adapter.
   `SystemConsole` and `KernelSystemInfo` give the shell the machine, `KernelLog` writes to the serial port and the
-  console, and `KernelPanic` stops a boot that can't go on. `SystemFiles.targets` builds `rootfs/system/` into it, and
+  console, and `KernelPanic` stops a boot that can't go on. `Desktop/` is the `desktop` command, with its frame loop, keys,
+  and font. `SystemFiles.targets` builds `rootfs/system/` and the apps into it, and
   `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
@@ -33,11 +35,18 @@ the docs.
   `foundation` table, `Bundles/` reads and opens `.app` bundles, and `Processes/` keeps the running ones. `SystemPaths` says
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
-- `src/Rhodium.Interface` is the formats interfaces are written in, so far `Xml/`, which reads the part of XML they use,
-  and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
+- `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
+  painter, `Views/` an interface's layout, state, and controls, `Windows/` the windows, and `Apps/` what Lua can do with them.
+  `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
+  `Rhodium.Common` never refers to it.
+- `src/Rhodium.Interface` is the formats interfaces are written in: `Documents/`, which reads `.uix`, `Xml/`, which reads the
+  part of XML they use, and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, and `init.lua`, which runs once before the prompt.
-- `tests/Rhodium.Common.Tests` covers all three.
+- `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
+  need airo to run.
+- `tests/Rhodium.Common.Tests` covers `Rhodium.Common`, the XML and string tables, and `rootfs/system/`, and
+  `tests/Rhodium.Desktop.Tests` the desktop and the documents.
 - `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
 - `.agents/skills/` holds the guides to .NET and Cosmos.
@@ -59,6 +68,7 @@ List each one here in the change that adds it, with what it's for and what it ma
 
 ```sh
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
+dotnet test --project tests/Rhodium.Desktop.Tests
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
 ./run.sh                                           # builds and boots x64; --headless for serial only
@@ -263,15 +273,23 @@ If none of these are available, stop and say so.
 
 ## Versions and releases
 
-Releases before 1.0 are `0.1`, `0.2`, and so on, and the last number counts the commits since `GitInfo.txt`, which holds the
-base version, last changed. There are no feature bands until 1.0.
+`GitInfo.txt` holds the base version, and the last number counts the commits since it changed.
+
+- **Before 1.0,** releases are `0.1`, `0.2`, and so on, with no feature bands. An agent can bump the minor version, such as
+  `0.1` to `0.2`, in the first commit of a release the roadmap has planned.
+- **From 1.0,** the last number uses feature bands, `1xx`, `2xx`, and so on. An agent can bump the minor version, such as `1.0`
+  to `1.1`, when a phase requires it.
+- **The major version** is Tony Bark's to bump.
+- Say so in the commit message when the version changes.
+
+For every release:
 
 - Split a release into phases, usually three to five, each of which leaves the project working. Work that fits in one or
   two commits needs no phase.
 - Name the release and phase at the end of a commit's subject, such as `(0.1, phase 1)`.
 - A release ends working: its tests pass, and it has been booted. What didn't make it moves to another release, and the
   roadmap says which.
-- Tony Bark decides what a release holds, what it's called, and when it begins or ships.
+- Tony Bark decides what a release holds, what it's called, and when it ships.
 
 ## Keeping docs current
 
@@ -284,8 +302,10 @@ Describe only what works today. Plans belong in the roadmap and the designs.
 - [README.md](README.md) when what a visitor would see or do changes.
 - This file when the layout or the rules change.
 
-A changelog, a review checklist, and the interface format's spec join this list with the code they
-describe.
+- [docs/interface/README.md](docs/interface/README.md): the format, and what Lua can do with a window, along with the reader and
+  the drawing.
+
+A changelog and a review checklist join this list with what they describe.
 
 State breaking changes, new dependencies, and anything you couldn't check in the commit message. If you notice a risk
 outside your task, report it rather than fixing it quietly.

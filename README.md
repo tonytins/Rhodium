@@ -3,8 +3,9 @@
 A hobby operating system written in C# on [Cosmos](https://github.com/CosmosOS/Cosmos), with a desktop in the spirit
 of early Aqua and apps written in Lua.
 
-> **There's a command shell, and no desktop yet.** Rhodium is in its first release's early days: it boots to a prompt that
-> runs commands and Lua, with a network. Type `help` for a list. It runs from memory, so nothing you save there survives a restart.
+> **It's early.** Rhodium boots to a prompt that runs commands and Lua, with a network. Type `help` for a list. The desktop
+> has only begun: `desktop calculator` opens its one app, and Ctrl+Shift+Q comes back. Everything runs from memory, so nothing
+> you save survives a restart.
 
 ## What it will be
 
@@ -48,7 +49,10 @@ as coding agents.
 ## Licence
 
 Rhodium is under the [Mozilla Public License 2.0](LICENSE). Changes to its files stay open, and apps written for it can
-use any licence. Fonts, wallpapers, and other work from elsewhere will keep their own licences, listed when they arrive.
+use any licence. Work from elsewhere keeps its own:
+
+- Open Sans, the desktop's font, is under [the Apache License 2.0](rootfs/system/fonts/OpenSans-LICENSE.txt).
+- [The interface format's spec](docs/interface/README.md) is in the public domain.
 
 ## Credits
 

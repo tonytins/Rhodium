@@ -23,6 +23,7 @@ public sealed class SystemShell
     private readonly IShellOutput log;
     private readonly IShellConsole console;
     private readonly RuntimeCommands runtimeCommands;
+    private readonly CommandRegistry commands = new();
     private readonly ShellContext context;
     private readonly CommandShell shell;
 
@@ -34,13 +35,15 @@ public sealed class SystemShell
     /// <param name="console">Where commands write, and where the person types.</param>
     /// <param name="log">Where the system's own messages go: <c>init.lua</c>'s, and a command's that broke.</param>
     /// <param name="host">Stops the machine.</param>
+    /// <param name="addToApp">Adds to each app's <c>foundation</c> table; see <see cref="AppManager"/>.</param>
     /// <exception cref="ArgumentException"><paramref name="system"/> has no processes.</exception>
     public SystemShell(
         SystemPaths paths,
         ISystemInfo system,
         IShellConsole console,
         IShellOutput log,
-        IShellHost host)
+        IShellHost host,
+        Action<LuaOwner, Bundle>? addToApp = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(system);
@@ -53,10 +56,9 @@ public sealed class SystemShell
         this.console = console;
         supervisor = system.Processes ?? throw new ArgumentException("The shell needs processes to run apps.", nameof(system));
 
-        CommandRegistry commands = new();
         ScriptCommands scripts = new(paths.Commands, system, console.Interruption, paths.Library);
         runtimeCommands = new RuntimeCommands(commands.IsBuiltIn, scripts, console.Interruption);
-        AppManager apps = new(
+        Apps = new AppManager(
             paths.Apps,
             runtimeCommands,
             supervisor,
@@ -70,15 +72,16 @@ public sealed class SystemShell
                 CurrentDirectory = directory,
                 HasConsole = false,
             },
-            StartupStop);
+            StartupStop,
+            addToApp);
 
         commands.Register(new HelpCommand(console));
         commands.Register(new ClearCommand());
         commands.Register(new CdCommand(paths.User));
         commands.Register(new LuaCommand(system, runtimeCommands, paths.Library, console, RunLine));
-        commands.Register(new AppsCommand(apps, paths));
-        commands.Register(new OpenCommand(apps));
-        commands.Register(new CloseCommand(apps));
+        commands.Register(new AppsCommand(Apps, paths));
+        commands.Register(new OpenCommand(Apps));
+        commands.Register(new CloseCommand(Apps));
         commands.Register(new HaltCommand());
         commands.Register(new RebootCommand());
         commands.Register(new ShutdownCommand());
@@ -93,6 +96,13 @@ public sealed class SystemShell
 
     /// <summary>How long <c>init.lua</c>, or an app's main script, may take to set itself up.</summary>
     public TimeSpan StartupLimit { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The apps, and which are open.</summary>
+    public AppManager Apps { get; }
+
+    /// <summary>Adds a built-in command the shell itself knows nothing about, such as one that opens the desktop.</summary>
+    /// <exception cref="ArgumentException">There's already a command with its name.</exception>
+    public void Register(IShellCommand command) => commands.Register(command);
 
     /// <summary>What to show before reading a line.</summary>
     public string Prompt => $"{context.CurrentDirectory}> ";

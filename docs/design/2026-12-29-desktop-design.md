@@ -1,6 +1,6 @@
 # The 0.2 desktop
 
-**Status:** agreed, not started. **For:** 0.2, Carina. **Date:** 2026-12-29.
+**Status:** agreed; phase 1 is built. **For:** 0.2, Carina. **Date:** 2026-12-29.
 
 How [the design](2026-12-27-rhodium-design.md)'s desktop gets built: in what order, in which projects, and how each step is
 known to work. What it looks like, what the format holds, and which part decides what are settled there, and aren't repeated
@@ -76,6 +76,31 @@ number, and leaving returns to a working prompt.
 moved. VentureOS drew the whole screen for every movement of the mouse. Here, the pointer is to be drawn over a saved patch,
 so moving it costs next to nothing.
 
+**Found out,** in QEMU on an Apple silicon Mac, which emulates both processors:
+
+| With one window open | x64 | ARM64 |
+| --- | --- | --- |
+| Drawing everything | 7.7 ms | 3.7 ms |
+| The same, without its shadow | 3.1 ms | 2.4 ms |
+| Copying it to the screen | 0.9 ms | 0.4 ms |
+
+- Pinstripes cost nothing that could be measured.
+- Moving the pointer is the copy and little else, since the patch takes under 0.1 ms. Cosmos always copies the whole screen.
+- The first frame to show new text takes up to about 30 ms, while its letters are drawn. They're kept after that.
+- The mouse works on ARM64, with QEMU's `virtio-mouse-device`.
+
+The shadow is over half of an x64 frame, and there's one for each window. If phase 2's many windows are slow, it's the first
+thing to look at.
+
+Built differently from the plan:
+
+- **`keys`** is a new attribute on `<Button>`. Without it, Calculator could only be used from the keyboard by tabbing.
+- **The `appearance` command** came early, with the theme, the accent, and pinstripes. Dark and the accents couldn't be
+  looked at otherwise. Corners and transparency are still for phase 5.
+- **The backdrop** is a plain neutral until there's wallpaper.
+- **An app ends when its last window closes,** and the desktop goes back to the prompt when no window is left, since nothing
+  on it could open another.
+
 ### Phase 2: The session
 
 Many windows, and the parts that each decide one thing.
@@ -140,9 +165,7 @@ command that doesn't need the console.
   use them. Any that isn't ready moves to 0.4 rather than holding up the release.
 - **A sliding drawer** redraws a tall strip of glass in every frame. If phase 1's numbers say that's too much, it appears at
   once instead.
-- **Drawing cost** isn't known. If a frame takes too long, the order to give things up is the blur of shadows, then glass.
-- **ARM64's mouse is unproven.** Nothing found says VentureOS's desktop was tried there. Phase 1 finds out, and if it doesn't
-  work, the desktop there is keyboard only, and says so.
+- **Drawing cost** is known for one window only. If a frame takes too long, the order to give things up is the blur of shadows, then glass.
 - **What's built into the kernel tops out near 16 MB.** VentureOS's four wallpapers take 4.6 MB, and its fonts half of one.
   There's room, but not for many more pictures.
 - **Lua's own `io` library gets past an app's scopes.** It doesn't matter while every app is built in. It has to be settled

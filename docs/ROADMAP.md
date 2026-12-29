@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-29 · **Stage:** 0.1 is built, not released
+> **Last updated:** 2026-12-29 · **Stage:** 0.1 is built, not released; 0.2 has begun
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -12,18 +12,25 @@ code name after a nebula. 0.1 is Orion, and 0.2 is Carina.
 | Release | What it's for | Stage |
 | --- | --- | --- |
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
-| 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Next |
+| 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Begun |
 | 0.3, Tools | Roundhouse, to design interfaces and work on apps, and vdb, to send them to a running system | Later |
 | 0.4, Controls | Checkboxes, popups, tabs, forms, scrolling pages, and the rest of the keyboard | Later |
 | 0.5, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
 | 0.6, Apps and finish | The remaining apps, the tutorials, and a full check of the look | Later |
 
-There's no desktop until 0.2, which is also the largest release. [Its plan](design/2026-12-29-desktop-design.md) has the
-phases.
+0.2 is the largest release. [Its plan](design/2026-12-29-desktop-design.md) says what each phase holds.
 
-## Now: 0.1, Groundwork
+## Now: 0.2, Desktop
 
 Each phase leaves the project building, with its tests passing.
+
+- [x] Phase 1: One window. The interface format's first elements, the look, and Calculator, opened by `desktop`.
+- [ ] Phase 2: The session. Many windows, the keyboard, menus, and apps that come and go.
+- [ ] Phase 3: airo. Building and testing apps on an ordinary computer.
+- [ ] Phase 4: Files and Terminal, and the controls they need.
+- [ ] Phase 5: Dock, notifications, wallpaper, and the finish.
+
+## Built: 0.1, Groundwork
 
 - [x] Phase 1: Scaffolding. The solution, its projects and tests, versioning, and a kernel that boots and says its name.
 - [x] Phase 2: The kernel-free core. The command shell, Lua, bundles, processes, string tables, and the XML reader, with

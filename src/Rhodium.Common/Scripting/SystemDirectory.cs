@@ -57,7 +57,7 @@ public static class SystemDirectory
     /// A path is valid when it's relative, uses <c>/</c> between folders, and every part is a plain name, so it
     /// can't climb out of the directory or name the directory itself.
     /// </summary>
-    internal static bool IsValidPath(string? path)
+    public static bool IsValidPath(string? path)
     {
         if (string.IsNullOrEmpty(path) || path.Contains('\\'))
             return false;

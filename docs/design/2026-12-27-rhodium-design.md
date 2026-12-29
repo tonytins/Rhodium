@@ -236,6 +236,7 @@ These values, and those below, came from mockups Tony Bark reviewed. They're a s
 | Calculator's own readout | `#E7F3D6`, `#203020`, `#7F8A72` | `#1A3323`, `#D9F4D9`, `#0D1811` |
 | Scroll bar's thumb, and its edge | `#FDFDFE` to `#E6E8ED`, `#6A6E79` | `#6A7080` to `#606674`, `#16181E` |
 | Selection behind, and its text | `#CFD2DA` to `#C2C6CF`, `#1C1C1F` | `#434854` to `#3A3E49`, `#F1F2F5` |
+| Good, and warning | `#1A6B3A`, `#9A4300` | `#7FD79C`, `#FFB35C` |
 
 Quiet text is for placeholders and what's turned off. It reads at 4.5 to 1 on chrome, panes, and sidebars, but only at 2.5
 to 1 on dark mode's alternate button, so it never goes there.
@@ -257,8 +258,9 @@ Each face is a gradient from top to bottom, inside a 1-pixel edge, with a light 
 
 ### The accent
 
-There are nine ready-made accents and any custom colour. The chosen colour gives its hue, and the system works out a top,
-middle, and bottom for each theme, with text to go on them.
+There are nine ready-made accents, blue, teal, green, yellow, orange, red, pink, violet, and graphite, and any custom
+colour. The chosen colour gives its hue, and the system works out a top, middle, and bottom for each theme, with text to go
+on them.
 
 **The rule:** light mode darkens the colour until white text reaches 4.5 to 1 on every part of the fill, and dark mode
 lightens it until near-black text does. The same colours are used for selections, a checked box, a filled slider, and the
@@ -266,7 +268,8 @@ active tab. A focus ring has to reach 3 to 1 against what's around it.
 
 VentureOS limited how bright an accent could be, which wasn't enough: white text on its standard blue reads at 3.8 to 1,
 and eight of its nine ready-made colours fall short of 4.5. Some will look different here, and yellow turns brown in light
-mode. The mockup's blue is the example to match:
+mode. In dark, the middle goes on to 7.5 to 1, which is where the mockup's blue is, and duller fills look flat beside it.
+That blue is the example to match, and the rule comes within a few levels of it:
 
 | Blue | Top | Middle | Bottom | Text |
 | --- | --- | --- | --- | --- |

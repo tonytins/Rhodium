@@ -19,6 +19,9 @@ public sealed record SystemPaths(string Root)
     /// <summary>The string tables every app shares.</summary>
     public string Strings => $"{System}/strings";
 
+    /// <summary>The font the desktop's text is drawn in.</summary>
+    public string InterfaceFont => $"{System}/fonts/OpenSans-Regular.ttf";
+
     /// <summary>The script that runs once as the system starts.</summary>
     public string InitScript => $"{System}/init.lua";
 

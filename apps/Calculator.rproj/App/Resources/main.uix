@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Calculator's window. main.lua does the arithmetic. The operators are set apart by tone, and = is the default, so Enter
+     answers. -->
+<Interface version="1">
+  <Window width="208" height="252"/>
+
+  <!-- Green, as a pocket calculator's is. The shape and size stay the system's. -->
+  <Style name="readout" textColor="#203020" backgroundColor="#E7F3D6" borderColor="#7F8A72"
+         darkTextColor="#D9F4D9" darkBackgroundColor="#1A3323" darkBorderColor="#0D1811"/>
+
+  <VStack x="10" y="10" width="188" spacing="8">
+    <FormattedText name="display" height="38" alignment="right" style="readout" text="0"/>
+    <VStack spacing="4">
+      <HStack spacing="4">
+        <Button name="clear" height="34" text="C" tone="alternate" keys="c Escape Delete"/>
+        <Button name="sign" height="34" text="±" tone="alternate"/>
+        <Button name="percent" height="34" text="%" tone="alternate" keys="%"/>
+        <Button name="divide" height="34" text="÷" tone="alternate" keys="/ ÷"/>
+      </HStack>
+      <HStack spacing="4">
+        <Button name="d7" height="34" text="7" keys="7"/>
+        <Button name="d8" height="34" text="8" keys="8"/>
+        <Button name="d9" height="34" text="9" keys="9"/>
+        <Button name="multiply" height="34" text="×" tone="alternate" keys="* x ×"/>
+      </HStack>
+      <HStack spacing="4">
+        <Button name="d4" height="34" text="4" keys="4"/>
+        <Button name="d5" height="34" text="5" keys="5"/>
+        <Button name="d6" height="34" text="6" keys="6"/>
+        <Button name="subtract" height="34" text="−" tone="alternate" keys="-"/>
+      </HStack>
+      <HStack spacing="4">
+        <Button name="d1" height="34" text="1" keys="1"/>
+        <Button name="d2" height="34" text="2" keys="2"/>
+        <Button name="d3" height="34" text="3" keys="3"/>
+        <Button name="add" height="34" text="+" tone="alternate" keys="+"/>
+      </HStack>
+      <HStack spacing="4">
+        <Button name="d0" width="92" height="34" text="0" keys="0"/>
+        <Button name="point" height="34" text="." keys=". ,"/>
+        <Button name="equals" height="34" text="=" default="true" keys="="/>
+      </HStack>
+    </VStack>
+  </VStack>
+</Interface>
