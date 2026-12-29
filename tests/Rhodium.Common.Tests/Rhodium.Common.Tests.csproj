@@ -21,4 +21,9 @@
     <ProjectReference Include="../../src/Rhodium.Common/Rhodium.Common.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The system's own Lua, so the tests run the commands that ship. -->
+    <None Include="../../rootfs/system/**/*" LinkBase="system" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

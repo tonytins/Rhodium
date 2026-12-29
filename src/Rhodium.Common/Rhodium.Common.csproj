@@ -18,4 +18,9 @@
     <ProjectReference Include="../Rhodium.Interface/Rhodium.Interface.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Lua 5.5, for commands and apps. It doesn't refer to Cosmos' kernel, so it runs on ordinary .NET too. -->
+    <PackageReference Include="Cosmos.Executable.Lua" Version="4.0.1" />
+  </ItemGroup>
+
 </Project>
