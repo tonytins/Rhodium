@@ -17,9 +17,13 @@ internal static class StandardMenus
     /// <param name="front">The window in front, or <see langword="null"/>.</param>
     /// <param name="leave">Goes back to the prompt.</param>
     /// <param name="desktopApp">The app that's always a menu away, or <see langword="null"/>.</param>
+    /// <param name="beside">
+    /// The app that has the keyboard beside the windows, or <see langword="null"/>. When it isn't the one in front, its own menu takes
+    /// the place of theirs.
+    /// </param>
     public static IReadOnlyList<BarMenu> For(
         DesktopWindow? front, WindowManager windows, Dialogs dialogs, Clipboard clipboard, Action leave,
-        (string Name, Action Open)? desktopApp = null)
+        (string Name, Action Open)? desktopApp = null, DesktopApp? beside = null)
     {
         var text = dialogs.Text;
         List<MenuLine> system = [new(text["aboutSystem"]) { Chosen = dialogs.ShowAboutSystem }, MenuLine.Separator];
@@ -27,6 +31,12 @@ internal static class StandardMenus
             system.AddRange([new(text.With("openApp", name)) { Chosen = open }, MenuLine.Separator]);
         system.Add(new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = leave });
         List<BarMenu> menus = [new("Rh", BarTitle.System, system)];
+        if (beside is not null && beside != front?.App)
+        {
+            menus.Add(ForApp(beside, dialogs));
+            return menus;
+        }
+
         if (front is null)
         {
             if (windows.Minimized.Count > 0)
@@ -35,14 +45,7 @@ internal static class StandardMenus
         }
 
         if (front.App is { } app)
-        {
-            menus.Add(new(app.Name, BarTitle.App,
-            [
-                new(text.With("aboutApp", app.Name)) { Chosen = () => dialogs.ShowAbout(app) },
-                MenuLine.Separator,
-                new(text.With("quitApp", app.Name)) { Shortcut = Control('q'), Chosen = app.Quit },
-            ]));
-        }
+            menus.Add(ForApp(app, dialogs));
 
         List<MenuLine> file = [.. From(front, MenuRole.File)];
         if (file.Count > 0)
@@ -83,11 +86,30 @@ internal static class StandardMenus
         }
     }
 
+    /// <summary>What drops down from a status item with menus. The system adds the way to quit its app, which may have no window.</summary>
+    public static IReadOnlyList<MenuLine> ForStatusItem(DesktopWindow item, DesktopText text)
+    {
+        var menus = item.View.Document.Menus;
+        if (menus.Count == 0)
+            return [];
+        List<MenuLine> lines = [.. Lines(item, menus is [var only] ? only.Entries : menus)];
+        if (item.App is { } app)
+            lines.AddRange([MenuLine.Separator, new(text.With("quitApp", app.Name)) { Chosen = app.Quit }]);
+        return lines;
+    }
+
+    private static BarMenu ForApp(DesktopApp app, Dialogs dialogs) => new(app.Name, BarTitle.App,
+    [
+        new(dialogs.Text.With("aboutApp", app.Name)) { Chosen = () => dialogs.ShowAbout(app) },
+        MenuLine.Separator,
+        new(dialogs.Text.With("quitApp", app.Name)) { Shortcut = Control('q'), Chosen = app.Quit },
+    ]);
+
     private static IEnumerable<MenuLine> Minimized(WindowManager windows) => windows.Minimized.Reverse().Take(MostMinimized)
         .Select(window => new MenuLine(window.Title) { Chosen = () => windows.Raise(window) });
 
     // What can be done with text, in any window that has some to do it with. It works on whatever the keyboard is on.
-    private static IEnumerable<MenuLine> Editing(InterfaceView view, DesktopText text, Clipboard clipboard)
+    public static IEnumerable<MenuLine> Editing(InterfaceView view, DesktopText text, Clipboard clipboard)
     {
         if (!view.HasText)
             return [];

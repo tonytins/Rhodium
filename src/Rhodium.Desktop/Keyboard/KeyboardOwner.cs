@@ -20,6 +20,9 @@ internal enum KeyOwner
     /// <summary>The panel, while the keyboard is on it.</summary>
     Panel,
 
+    /// <summary>What's open beside the windows: a drawer, or what's under a status item.</summary>
+    Drawer,
+
     /// <summary>The windows: which is in front, and where it is.</summary>
     Windows,
 
@@ -34,7 +37,9 @@ internal enum KeyOwner
 /// <param name="IsShortcut">Whether a menu item has it as its shortcut, even one that's turned off.</param>
 /// <param name="IsWanted">Whether what has the keyboard has a use for it that comes before a shortcut.</param>
 /// <param name="IsOnPanel">Whether the keyboard is on the panel.</param>
-internal readonly record struct KeyChoices(bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false);
+/// <param name="IsOnDrawer">Whether it's on what's open beside the windows, rather than the one in front.</param>
+internal readonly record struct KeyChoices(
+    bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false, bool IsOnDrawer = false);
 
 /// <summary>
 /// Decides who gets a key. It's the only place that does, and it gives each press to one of them, so a press never does two
@@ -52,8 +57,9 @@ internal static class KeyboardOwner
         { Key: DesktopKey.Left or DesktopKey.Right or DesktopKey.Up or DesktopKey.Down, Control: true, Alt: true } =>
             KeyOwner.Windows,
         _ when choices.IsOnPanel => KeyOwner.Panel,
-        _ when choices.IsWanted => KeyOwner.Window,
+        { Key: DesktopKey.Character, Character: 'w', Control: true, Shift: false, Alt: false } when choices.IsOnDrawer => KeyOwner.Drawer,
+        _ when choices.IsWanted => choices.IsOnDrawer ? KeyOwner.Drawer : KeyOwner.Window,
         _ when choices.IsShortcut => KeyOwner.Shortcut,
-        _ => KeyOwner.Window,
+        _ => choices.IsOnDrawer ? KeyOwner.Drawer : KeyOwner.Window,
     };
 }

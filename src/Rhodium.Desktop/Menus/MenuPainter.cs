@@ -26,6 +26,15 @@ internal static class MenuPainter
 
         for (var index = 0; index < bar.Menus.Count; index++)
             DrawTitle(painter, look, bar.Menus[index], bar.Titles[index], index == bar.OpenIndex);
+        for (var index = 0; index < bar.Items.Count; index++)
+        {
+            var place = index + bar.Menus.Count;
+            if (!bar.Titles[place].IsEmpty)
+                DrawItem(painter, look, bar.Items[index], bar.Titles[place], bar.Items[index].IsOpened || place == bar.OpenIndex || place == bar.Pushed);
+        }
+
+        if (!bar.ClockArea.IsEmpty)
+            DrawLine(painter, bar.Clock, bar.ClockArea.X, bar.ClockArea with { Height = bar.ClockArea.Height - 1 }, look.Role(ColorRole.Text), isBold: false);
         for (var level = 0; level < bar.Open.Count; level++)
             DrawMenu(painter, look, bar.Open[level], level == 0 ? look.MenuCorners with { Top = 0 } : look.MenuCorners);
     }
@@ -45,6 +54,31 @@ internal static class MenuPainter
 
         var title = TextLines.Break(menu.Title, inside.Width, OpenMenu.TextSize, TextOverflow.Shorten, painter.Typeface)[0];
         DrawLine(painter, title, inside.X, area with { Height = area.Height - 1 }, color, menu.Kind == BarTitle.App);
+    }
+
+    private static void DrawItem(IPainter painter, DesktopLook look, BarMenu item, Rect area, bool isOpen)
+    {
+        var row = area with { Height = area.Height - 1 };
+        if (isOpen)
+            painter.Fill(row, Corners.Square, look.Accent.Paint);
+
+        var color = isOpen ? look.Accent.Text : look.Role(ColorRole.Text);
+        var inside = MenuBar.InsideItem(area);
+        if (item.Kind == BarTitle.Bell)
+        {
+            painter.DrawMask(item.HasNews?.Invoke() == true ? Bell.Filled : Bell.Outline, inside.X, (row.Height - Bell.Height) / 2, color);
+            return;
+        }
+
+        if (item.Picture is { } picture)
+        {
+            painter.DrawPicture(picture, new Rect(inside.X, (row.Height - MenuBar.PictureSize) / 2, MenuBar.PictureSize, MenuBar.PictureSize));
+            var used = MenuBar.PictureSize + MenuBar.PictureGap;
+            inside = inside with { X = inside.X + used, Width = Math.Max(0, inside.Width - used) };
+        }
+
+        if (item.Title.Length > 0)
+            DrawLine(painter, TextLines.Break(item.Title, inside.Width, OpenMenu.TextSize, TextOverflow.Shorten, painter.Typeface)[0], inside.X, row, color, isBold: false);
     }
 
     private static void DrawMark(IPainter painter, string mark, Rect inside, Color color, Paint behind)

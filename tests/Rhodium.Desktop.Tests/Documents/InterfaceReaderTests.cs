@@ -167,7 +167,7 @@ public sealed class InterfaceReaderTests
     [InlineData("""<Style name="a" textColor="reddish"/>""", "textColor=\"reddish\" isn't a colour, such as secondaryText or #203020.")]
     [InlineData("""<Style name="a" fontSize="0"/>""", "fontSize=\"0\" isn't a size, such as title or a number from 1 to 200.")]
     [InlineData("""<Style name="a"/><Style name="a"/>""", "There's more than one style called \"a\".")]
-    [InlineData("""<Window width="1" height="1"/>""", "There's more than one <Window> or <Panel>.")]
+    [InlineData("""<Window width="1" height="1"/>""", "A document is for one thing, so it can't have a <Window> too.")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="Enter"/>""", "keys: \"Enter\" isn't a character, or Escape, Backspace, or Delete.")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="c C"/>""", "keys: C is there twice.")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="c"/><Button name="b" x="0" y="0" width="9" keys="C"/>""", "The key C already presses \"a\".")]
@@ -231,7 +231,7 @@ public sealed class InterfaceReaderTests
     }
 
     [Theory]
-    [InlineData("""<Panel/><Panel/><Shelf name="a"/>""", "There's more than one <Window> or <Panel>.")]
+    [InlineData("""<Panel/><Panel/><Shelf name="a"/>""", "A document is for one thing, so it can't have a <Panel> too.")]
     [InlineData("""<Panel/>""", "A <Panel> needs one <Shelf>.")]
     [InlineData("""<Panel/><Shelf name="a"/><Shelf name="b"/>""", "A <Panel> needs one <Shelf>.")]
     [InlineData("""<Panel/><Shelf/>""", "A <Shelf> needs a name, which is how code uses it.")]
@@ -247,7 +247,7 @@ public sealed class InterfaceReaderTests
 
     [Theory]
     [InlineData("<UIScript/>", "The document has to start with <Interface>, not <UIScript>.")]
-    [InlineData("<Interface/>", "There's no <Window> or <Panel>.")]
+    [InlineData("<Interface/>", "There's no <Window>, <Panel>, <Drawer>, or <StatusItem>.")]
     [InlineData("<Interface><Window width=\"9\" height=\"9\" minWidth=\"10\"/></Interface>", "Its smallest size is bigger than its size.")]
     [InlineData("<Interface version=\"2\"/>", "It's version 2 of the format, and this reads up to 1.")]
     [InlineData("<Interface version=\"0\"/>", "version=\"0\" isn't a version, such as 1.")]
@@ -284,4 +284,33 @@ public sealed class InterfaceReaderTests
     [InlineData("1B66CE0", null)]
     public void ReadsColours(string text, string? expected) =>
         Assert.Equal(expected, Color.TryParse(text, out var color) ? color.ToString() : null);
+
+    [Fact]
+    public void ReadsADrawer()
+    {
+        var left = InterfaceReader.Parse("""<Interface><Drawer width="240" height="500" edge="left"/><Text x="0" y="0" width="10"/></Interface>""").Window;
+        var plain = InterfaceReader.Parse("""<Interface><Drawer width="240"/></Interface>""").Window;
+
+        Assert.Equal((DocumentKind.Drawer, DrawerEdge.Left, 240), (left.Kind, left.Edge, left.Width));
+        Assert.Equal((DocumentKind.Drawer, DrawerEdge.Right), (plain.Kind, plain.Edge));
+    }
+
+    [Theory]
+    [InlineData("""<Drawer/>""", "<Drawer> needs a width.")]
+    [InlineData("""<Drawer width="9" edge="top"/>""", "edge=\"top\" has to be right or left.")]
+    [InlineData("""<Drawer width="9"/><Button name="a" x="0" y="0" width="9" default="true"/>""", "A button in a <Drawer> can't have default or the Escape key, since Escape closes it.")]
+    [InlineData("""<Drawer width="9"/><Button name="a" x="0" y="0" width="9" keys="Escape"/>""", "A button in a <Drawer> can't have default or the Escape key, since Escape closes it.")]
+    [InlineData("""<Drawer width="9"/><Menu title="a"><MenuItem name="b" title="b"/></Menu>""", "A <Drawer> has no menus. They belong to its app's windows.")]
+    [InlineData("""<Drawer width="9"/><Toolbar><Button name="a" text="a"/></Toolbar>""", "A <Drawer> can't have a <Toolbar>, a <Sidebar>, or a <Pane>.")]
+    [InlineData("""<Drawer width="9"/><Shelf name="a"/>""", "A <Shelf> can only be on a <Panel>.")]
+    [InlineData("""<StatusItem name="a"/>""", "A <StatusItem> needs a title or an image, or there'd be nothing to click.")]
+    [InlineData("""<StatusItem title="a"/>""", "A <StatusItem> that opens nothing needs a name, which is how code hears it's clicked.")]
+    [InlineData("""<StatusItem name="a" title="a" width="9" height="9"/>""", "A <StatusItem> only has a size when it opens controls.")]
+    [InlineData("""<StatusItem title="a"/><Text x="0" y="0" width="9"/>""", "A <StatusItem> that opens controls needs a width and a height.")]
+    [InlineData("""<StatusItem title="a" width="9" height="9"/><Text x="0" y="0" width="9"/><Menu title="a"><MenuItem name="b" title="b"/></Menu>""", "A <StatusItem> can open menus or controls, not both.")]
+    [InlineData("""<StatusItem title="a"/><Menu role="file"><MenuItem name="b" title="b"/></Menu>""", "A <StatusItem>'s menus can't have a role.")]
+    [InlineData("""<StatusItem title="a"/><Menu title="a"><MenuItem name="b" title="b" shortcut="Ctrl+B"/></Menu>""", "A <StatusItem>'s menu items can't have a shortcut, since only the window in front has those.")]
+    [InlineData("""<StatusItem name="a" title="a"/><Menu title="a"><MenuItem name="a" title="b"/></Menu>""", "There's more than one thing called \"a\".")]
+    public void RefusesADrawerOrAStatusItemThatWouldntWork(string contents, string reason) =>
+        Assert.Equal(reason, Assert.Throws<InterfaceException>(() => InterfaceReader.Parse($"<Interface>{contents}</Interface>")).Reason);
 }

@@ -35,3 +35,11 @@ appCrashed ^%s crashed^
 appCrashedWhy ^Its code kept failing, so it was closed.^
 appNotOpened ^%s didn't open^
 appNotOpenedWhy ^The shell has the details.^
+
+// The notification history. %s is how many more an app has.
+notifications ^Notifications^
+clear ^Clear^
+noNotifications ^No notifications^
+more ^%s more^
+showFewer ^Show Fewer^
+mostWindows ^%s windows are open, which is the most an app can have.^

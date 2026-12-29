@@ -48,7 +48,7 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
         Run("wallpaper", "sea");
 
         Run();
-        Assert.Equal(7, lines.Count);
+        Assert.Equal(8, lines.Count);
         Assert.Contains("wallpaper     Sea       hills, Sea, none", lines);
 
         lines.Clear();

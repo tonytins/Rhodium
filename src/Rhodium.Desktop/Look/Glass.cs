@@ -14,10 +14,11 @@ public readonly record struct Glass(Color Tint, Color Sheen, Color Edge)
 
     /// <summary>Draws a pane of it, with its shadow.</summary>
     /// <param name="sheenHeight">How far down the light reaches.</param>
-    public void Draw(IPainter painter, Rect area, Corners corners, int sheenHeight, Shadow? shadow = null)
+    /// <param name="rest">Where it will come to rest, when it's sliding.</param>
+    public void Draw(IPainter painter, Rect area, Corners corners, int sheenHeight, Shadow? shadow = null, Rect? rest = null)
     {
         ArgumentNullException.ThrowIfNull(painter);
-        painter.Frost(area, corners, Blur, shadow);
+        painter.Frost(area, corners, Blur, shadow, rest);
         painter.Fill(area, corners, new Paint(Tint));
         var clip = painter.Clip;
         painter.Clip = clip.Intersect(area with { Height = sheenHeight });

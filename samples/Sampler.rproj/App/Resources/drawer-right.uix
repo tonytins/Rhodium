@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- What a drawer can hold. It's as tall as there's room for, so the list stretches. -->
+<Interface version="1">
+  <Drawer width="260" height="500" edge="right"/>
+
+  <String name="heading" table="1" key="drawerHeading"/>
+  <String name="text" table="1" key="drawerText"/>
+  <String name="hint" table="1" key="drawerHint"/>
+  <String name="alert" table="1" key="alert"/>
+
+  <VStack x="14" y="14" right="14">
+    <Text string="heading" style="heading"/>
+    <Text string="text" style="dim" overflow="wrap"/>
+    <TextField name="drawerField" placeholderString="hint"/>
+    <Slider name="drawerLevel" min="0" max="100" value="30"/>
+    <Button name="drawerAlert" string="alert"/>
+  </VStack>
+  <List name="drawerList" x="14" right="14" y="190" bottom="100"/>
+</Interface>

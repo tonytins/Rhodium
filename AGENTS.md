@@ -39,8 +39,8 @@ the docs.
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
-  undo, and the clipboard, `Windows/` the windows and alerts, `Menus/` the menu bar, `Keyboard/` who
-  gets a key, and `Apps/` what Lua can do with them.
+  undo, and the clipboard, `Windows/` the windows and alerts, `Menus/` the menu bar, `Drawers/` what
+  slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, and `Apps/` what Lua can do with them.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
   `Rhodium.Common` never refers to it.
 - `src/Rhodium.Interface` is the formats interfaces are written in: `Documents/`, which reads `.uix`, `Xml/`, which reads the
@@ -49,7 +49,8 @@ the docs.
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
-  `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in `wallpaper/`, and `init.lua`, which runs once before the prompt.
+  `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in
+  `wallpaper/`, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   `airo test` runs.
 - `samples/<Name>.rproj/` is laid out the same, for an app that isn't built in. Sampler shows every control, so a change to one

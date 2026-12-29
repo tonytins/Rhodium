@@ -31,10 +31,13 @@ public sealed class DesktopWindow
     public int Id { get; internal set; }
 
     /// <summary>Whether it's a panel, which stays at the bottom of the screen with no frame, and is never in front.</summary>
-    public bool IsPanel => View.Document.Window.Kind == DocumentKind.Panel;
+    public bool IsPanel => Kind == DocumentKind.Panel;
+
+    /// <summary>What it opens as. Only a window has a frame, and a place among the others.</summary>
+    public DocumentKind Kind => View.Document.Window.Kind;
 
     /// <summary>Whether it can be minimized. An alert is there to be answered.</summary>
-    public bool CanMinimize => !IsAlert && !IsPanel;
+    public bool CanMinimize => !IsAlert && Kind == DocumentKind.Window;
 
     /// <summary>The app it belongs to, or <see langword="null"/> when it's the system's.</summary>
     public DesktopApp? App { get; init; }

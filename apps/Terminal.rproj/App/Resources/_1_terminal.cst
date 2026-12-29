@@ -3,6 +3,9 @@
 // What a new window says, after the system's version.
 hint ^Type "help" for a list of commands.^
 
+// Said when a command finishes in a window that isn't in front.
+finished ^%s finished.^
+
 // Menus.
 newWindow ^New Window^
 shell ^Shell^

@@ -142,7 +142,7 @@ public sealed class AppWindowsTests : IDisposable
     [InlineData("""foundation.desktop.open("Other")""", "foundation.desktop.open needs the system scope")]
     [InlineData("""foundation.ui.alert({ title = "A" }, "B")""", "second argument is the function")]
     [InlineData("""while true do foundation.ui.open("main.uix") end""", "100 windows are open")]
-    [InlineData("""while true do foundation.ui.alert({ title = "A" }) end""", "100 windows are open")]
+    [InlineData("""while true do foundation.ui.alert({ title = "A" }) end""", "100 alerts are open")]
     [InlineData("""local w = foundation.ui.open("main.uix") w:close() w:close() w:text("count")""", "the window is closed")]
     public void AMistakeSaysWhatItIsAndLeavesNothingOpen(string script, string expected)
     {
@@ -212,6 +212,35 @@ public sealed class AppWindowsTests : IDisposable
         var written = Written();
         Assert.Contains("broken", written, StringComparison.Ordinal);
         Assert.EndsWith("Counter crashed: its code failed 3 times within a minute.", written, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AskingForOneWindowTooManyLosesNothing()
+    {
+        Open("""
+            local function open()
+              local window = foundation.ui.open("main.uix")
+              window:on("add", open)
+            end
+            for _ = 1, 100 do open() end
+            """);
+
+        for (var count = 0; count <= Supervisor.FaultsToCrash; count++)
+            Press(DesktopKey.Enter);
+
+        Assert.Equal(AppWindows.MostWindows, windows.Windows.Count);
+        Assert.Single(apps.Running);
+        Assert.Contains("100 windows are open", Assert.Single(appWindows.Notifications.Kept).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnAppWithEveryWindowItCanHaveCanStillAsk()
+    {
+        Assert.True(Open("""
+            for _ = 1, 100 do foundation.ui.open("main.uix") end
+            foundation.ui.alert({ title = "Sure?" })
+            """));
+        Assert.True(windows.Front!.IsAlert);
     }
 
     private const string Ask = """
@@ -548,6 +577,93 @@ public sealed class AppWindowsTests : IDisposable
         Assert.Equal("3", written[1]);
         Assert.Equal(HeldOutput.Capacity + 1, written.Length);
         Assert.Equal("", Written());
+    }
+
+    private const string InTheBar = """<Interface><StatusItem name="lamp" title="Lamp"/></Interface>""";
+
+    [Fact]
+    public void AnAppNotifiesUnderItsOwnName()
+    {
+        Assert.True(Open("""
+            foundation.ui.open("main.uix")
+            foundation.notify("  Done.  ")
+            """));
+
+        var said = Assert.Single(appWindows.Notifications.Kept);
+        Assert.Equal(("Counter", "Done."), (said.App, said.Text));
+        Assert.False(Open("""foundation.notify(" ")"""));
+    }
+
+    [Fact]
+    public void ADrawerOpensOnlyInAnswerToSomeone()
+    {
+        Assert.False(Open("""foundation.ui.open("main.uix")""", """<Interface><Drawer width="200"/></Interface>"""));
+        Assert.Contains("a <Drawer> only opens in answer to something someone did", string.Join('\n', output.All));
+
+        Assert.True(Open("""
+            local window = foundation.ui.open("main.uix")
+            window:on("add", function()
+              local drawer = foundation.ui.open("drawer.uix")
+              drawer:onClose(function() window:setText("count", "closed") return false end)
+            end)
+            """));
+        File.WriteAllText(Path.Combine(root, "Counter.app", "Contents", "Resources", "drawer.uix"), """<Interface><Drawer width="200"/></Interface>""");
+        Press(DesktopKey.Enter);
+        Assert.NotNull(windows.Drawer);
+
+        // The window stays when it goes, and so does the app.
+        Press(DesktopKey.Escape);
+        Assert.Null(windows.Drawer);
+        Assert.Equal("closed", Count());
+        Press(DesktopKey.Tab);
+        Assert.Single(apps.Running);
+    }
+
+    [Fact]
+    public void AnAppHasOneStatusItem()
+    {
+        Assert.False(Open("""
+            foundation.ui.open("main.uix")
+            foundation.ui.open("main.uix")
+            """, InTheBar));
+        Assert.Contains("already has a <StatusItem>", string.Join('\n', output.All));
+        Assert.Empty(windows.StatusItems);
+    }
+
+    [Fact]
+    public void AnAppInTheMenuBarOutlivesItsAlertButNotItsLastWindow()
+    {
+        Assert.True(Open("""
+            foundation.ui.open("main.uix")
+            foundation.ui.alert({ title = "Hello" })
+            """, InTheBar));
+        Press(DesktopKey.Enter);
+        Assert.Empty(windows.Windows);
+        Assert.Single(apps.Running);
+        apps.CloseApp("dev.example.counter", output);
+
+        Assert.True(Open("""
+            foundation.ui.open("item.uix")
+            foundation.ui.open("main.uix")
+            """.Replace("item.uix", "main.uix", StringComparison.Ordinal) + "\n", Counter));
+        Press(DesktopKey.Escape);
+        windows.Close(windows.Front!);
+        windows.Close(windows.Front!);
+        Press(DesktopKey.Escape);
+        Assert.Empty(apps.Running);
+    }
+
+    [Fact]
+    public void AStatusItemThatOpensNothingIsHeard()
+    {
+        Assert.True(Open("""
+            local item = foundation.ui.open("main.uix")
+            item:on("lamp", function() item:setTitle(item:isInFront() and "?" or "Lit") end)
+            """, InTheBar));
+
+        windows.StatusItems[0].ReportMenu("lamp");
+
+        Assert.Equal("Lit", windows.StatusItems[0].Title);
     }
 
     private sealed class Lines : IShellOutput

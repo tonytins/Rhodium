@@ -45,6 +45,11 @@ internal sealed record Palette
     public required Glass MenuBarGlass { get; init; }
     public required Glass PanelGlass { get; init; }
 
+    /// <summary>What drawers and status panels are made of. There are words on it, so less shows through.</summary>
+    public required Glass DrawerGlass { get; init; }
+    public required Color Card { get; init; }
+    public required Color CardEdge { get; init; }
+
     /// <summary>The line under a button that lifts it off the window.</summary>
     public required Color Lip { get; init; }
     public required Face Standard { get; init; }
@@ -91,6 +96,9 @@ internal sealed record Palette
         Veil = new(8, 12, 20, 10),
         MenuBarGlass = new(new(244, 246, 250, 184), White(92), White(148)),
         PanelGlass = new(new(235, 239, 246, 148), White(92), White(148)),
+        DrawerGlass = new(new(244, 246, 250, 228), White(92), White(148)),
+        Card = Hex(0xFFFFFF),
+        CardEdge = Hex(0xB9BDC6),
         Lip = Black(51),
         Standard = Raised(0xFDFDFE, 0xE6E8ED, 0x888C96, 0x1C1C1F, 230),
         Alternate = Raised(0xEAEBEF, 0xD5D8DE, 0x7D818B, 0x1C1C1F, 230),
@@ -135,6 +143,9 @@ internal sealed record Palette
         Veil = new(5, 7, 12, 82),
         MenuBarGlass = new(new(22, 25, 32, 184), White(26), White(38)),
         PanelGlass = new(new(18, 21, 27, 158), White(26), White(38)),
+        DrawerGlass = new(new(22, 25, 32, 228), White(26), White(38)),
+        Card = Hex(0x2A2E37),
+        CardEdge = Hex(0x0F1115),
         Lip = Black(102),
         Standard = Raised(0x3F4450, 0x2F333C, 0x16181E, 0xF1F2F5, 41),
         Alternate = Raised(0x4A4F5C, 0x393D47, 0x13151A, 0xF1F2F5, 41),

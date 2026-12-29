@@ -139,13 +139,19 @@ public static class InterfaceReader
                         if (menus.Count > MostMenus)
                             throw new InterfaceException($"A document can have {MostMenus} menus.", menus[^1].Line);
                         break;
-                    case "Window" or "Panel" when window is not null:
-                        throw new InterfaceException("There's more than one <Window> or <Panel>.", element.Line);
+                    case "Window" or "Panel" or "Drawer" or "StatusItem" when window is not null:
+                        throw new InterfaceException($"A document is for one thing, so it can't have a <{element.Name}> too.", element.Line);
                     case "Window":
                         window = ReadWindow(child);
                         break;
                     case "Panel":
                         window = ReadPanel(child);
+                        break;
+                    case "Drawer":
+                        window = ReadDrawer(child);
+                        break;
+                    case "StatusItem":
+                        window = ReadStatusItem(child);
                         break;
                     case "Toolbar" or "Sidebar":
                         var bar = ReadBar(child);
@@ -166,8 +172,10 @@ public static class InterfaceReader
             CheckEditingShortcuts();
 
             if (window is null)
-                throw new InterfaceException("There's no <Window> or <Panel>.", xml.Root.Line);
+                throw new InterfaceException("There's no <Window>, <Panel>, <Drawer>, or <StatusItem>.", xml.Root.Line);
             CheckShelf(window.Kind, roots, menus);
+            if (window.Kind is DocumentKind.Drawer or DocumentKind.StatusItem)
+                CheckOpening(window, roots, menus);
             return new InterfaceDocument(
                 window, roots, [.. elements.Select(element => element!)], menus, skipped, missingStrings);
         }
@@ -216,6 +224,60 @@ public static class InterfaceReader
             RefusePlace(attributes, "It's as big as its <Shelf>", "width", "height");
             attributes.Finish();
             return new DocumentWindow(0, 0, IsResizable: false, 0, 0) { Kind = DocumentKind.Panel };
+        }
+
+        // It's always as tall as the room it has, so a height is only the one it was drawn at.
+        private DocumentWindow ReadDrawer(int index)
+        {
+            AttributeReader attributes = new(xml.Children[index], skipped);
+            RefuseContents(index);
+            var width = attributes.RequiredNumber("width", minimum: 1);
+            var height = attributes.Number("height", minimum: 1) ?? 1;
+            var edge = attributes.Choice("edge", DrawerEdge.Right, ("right", DrawerEdge.Right), ("left", DrawerEdge.Left));
+            attributes.Finish();
+            return new DocumentWindow(width, height, IsResizable: false, width, 1) { Kind = DocumentKind.Drawer, Edge = edge };
+        }
+
+        private DocumentWindow ReadStatusItem(int index)
+        {
+            AttributeReader attributes = new(xml.Children[index], skipped);
+            RefuseContents(index);
+            StatusFace face = new(UniqueName(attributes), Words(attributes, "title") ?? "", attributes.Text("image"));
+            if (string.IsNullOrWhiteSpace(face.Title) && string.IsNullOrWhiteSpace(face.Image))
+                throw attributes.Problem("A <StatusItem> needs a title or an image, or there'd be nothing to click.");
+            var width = attributes.Number("width", minimum: 1);
+            var height = attributes.Number("height", minimum: 1);
+            attributes.Finish();
+            return new DocumentWindow(width ?? 0, height ?? 0, IsResizable: false, 0, 0) { Kind = DocumentKind.StatusItem, Status = face };
+        }
+
+        // What opens at the side is over someone's work and gone with a click, so it has no frame, no menus of a window's, and no
+        // button that answers a key nobody meant for it.
+        private void CheckOpening(DocumentWindow window, List<InterfaceElement> roots, List<InterfaceMenu> menus)
+        {
+            var isDrawer = window.Kind == DocumentKind.Drawer;
+            var what = isDrawer ? "<Drawer>" : "<StatusItem>";
+            if (roots.Find(root => root is PaneElement or StackElement { Kind: StackKind.Toolbar or StackKind.Sidebar }) is { } frame)
+                throw new InterfaceException($"A {what} can't have a <Toolbar>, a <Sidebar>, or a <Pane>.", frame.Line);
+            if (elements.Find(element => element is ButtonElement button && (button.IsDefault || button.Keys.Contains(new ButtonKey(NamedKey.Escape)))) is { } answer)
+                throw new InterfaceException($"A button in a {what} can't have default or the Escape key, since Escape closes it.", answer.Line);
+            if (isDrawer && menus is [var menu, ..])
+                throw new InterfaceException("A <Drawer> has no menus. They belong to its app's windows.", menu.Line);
+            if (isDrawer)
+                return;
+
+            if (menus is [var first, ..] && roots is [var root, ..])
+                throw new InterfaceException("A <StatusItem> can open menus or controls, not both.", Math.Max(first.Line, root.Line));
+            if (menus.Find(menu => menu.Role is not null) is { } standard)
+                throw new InterfaceException("A <StatusItem>'s menus can't have a role.", standard.Line);
+            if (shortcuts.Count > 0)
+                throw new InterfaceException("A <StatusItem>'s menu items can't have a shortcut, since only the window in front has those.", shortcuts.Values.First());
+            if (roots.Count > 0 && window is not { Width: > 0, Height: > 0 })
+                throw new InterfaceException("A <StatusItem> that opens controls needs a width and a height.", xml.Root.Line);
+            if (roots.Count == 0 && (window.Width > 0 || window.Height > 0))
+                throw new InterfaceException("A <StatusItem> only has a size when it opens controls.", xml.Root.Line);
+            if (roots.Count == 0 && menus.Count == 0 && window.Status?.Name is null)
+                throw new InterfaceException("A <StatusItem> that opens nothing needs a name, which is how code hears it's clicked.", xml.Root.Line);
         }
 
         // A panel is never in front, so its menus could never be seen, and nothing else would have a place on it.
@@ -457,7 +519,7 @@ public static class InterfaceReader
                 "Shelf" when holder == Holder.Window && !isInPane => ReadShelf(index, place, attributes),
                 "Shelf" => throw attributes.Problem("A <Shelf> can only be directly in <Interface>."),
                 "VStack" or "HStack" or "Box" => ReadStack(index, place, attributes, holder),
-                "Window" or "Panel" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
+                "Window" or "Panel" or "Drawer" or "StatusItem" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
                     throw attributes.Problem($"A <{source.Name}> can only be directly in <Interface>."),
                 "Item" => throw attributes.Problem("An <Item> can only be in a <List> or a <Grid>."),
                 _ => throw attributes.Problem($"<{source.Name}> isn't something this can read."),

@@ -221,9 +221,10 @@ public sealed class AppManager
             owner.Gate = run =>
             {
                 var finished = false;
+                owner.WasRefused = false;
                 if (!starting.Run(() => finished = run()))
                     return false;
-                if (!finished && starting.State == ProcessState.Running)
+                if (!finished && !owner.WasRefused && starting.State == ProcessState.Running)
                     Supervisor.ReportFault(starting);
                 return finished;
             };

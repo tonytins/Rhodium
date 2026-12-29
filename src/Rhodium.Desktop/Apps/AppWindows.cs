@@ -1,6 +1,9 @@
+using System.Globalization;
 using Rhodium.Bundles;
 using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Windows;
+using Rhodium.Interface.Documents;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell;
@@ -28,6 +31,9 @@ public sealed class AppWindows(
     /// </summary>
     public Func<string, Picture?>? LoadPicture { get; init; }
 
+    /// <summary>Where what apps have to say goes.</summary>
+    public NotificationCenter Notifications { get; init; } = new();
+
     /// <summary>What an app's <c>/</c> is on this computer, or <see langword="null"/> when they're the same, as in the kernel.</summary>
     public FileRoot? Root { get; init; }
 
@@ -48,6 +54,12 @@ public sealed class AppWindows(
 
     // Looking through the apps in every frame would be for nothing, until a window closes or an app is asked to quit.
     private bool mayHaveFinished;
+
+    /// <summary>
+    /// Whether an app's code is answering something someone did, rather than starting, or hearing from the system. What would get in
+    /// the way of whatever they're doing can only open then.
+    /// </summary>
+    internal bool IsAnswering { get; set; }
 
     internal WindowManager Windows { get; } = windows ?? throw new ArgumentNullException(nameof(windows));
 
@@ -263,15 +275,48 @@ public sealed class AppWindows(
     internal DesktopApp Shown(LuaOwner owner) =>
         apps.Find(app => app.Owner == owner)?.Shown ?? throw new InvalidOperationException($"{owner.Name} has ended.");
 
-    /// <summary>Whether an app has as many windows as it can.</summary>
-    internal bool IsFull(LuaOwner owner) => apps.Find(app => app.Owner == owner) is { Windows.Count: >= MostWindows };
+    /// <summary>Sends what an app has to say, with its name and icon.</summary>
+    internal void Notify(LuaOwner owner, string text)
+    {
+        if (apps.Find(app => app.Owner == owner) is not { } app)
+            return;
+        app.Picture ??= app.Shown.Icon is { } icon ? LoadPicture?.Invoke(icon) : null;
+        Notifications.Send(app.Shown.Name, app.Picture, text);
+    }
+
+    /// <summary>Whether an app has a status item already.</summary>
+    internal bool HasStatusItem(LuaOwner owner) => apps.Find(app => app.Owner == owner)?.HasStatusItem == true;
+
+    /// <summary>
+    /// Whether an app has as many windows, or alerts, as it can. They're counted apart, so an app with every window it can have
+    /// can still ask about one of them.
+    /// </summary>
+    internal bool IsFull(LuaOwner owner, bool alerts) => apps.Find(app => app.Owner == owner) is { } app
+        && app.Windows.Count(window => window.Kind == DocumentKind.Window && window.IsAlert == alerts) >= MostWindows;
+
+    /// <summary>
+    /// Turns down one window too many. When someone asked for it, they're told, and it isn't held against the app: crashing it
+    /// would take all the others along. An app that opens them by itself is failing.
+    /// </summary>
+    internal void RefuseWindow(LuaOwner owner)
+    {
+        if (!IsAnswering || apps.Find(app => app.Owner == owner) is not { } app)
+            return;
+        owner.WasRefused = true;
+        if (app.WasToldOfLimit)
+            return;
+        app.WasToldOfLimit = true;
+        Notify(owner, Dialogs.Text.With("mostWindows", MostWindows.ToString(CultureInfo.InvariantCulture)));
+    }
 
     internal void Add(LuaOwner owner, DesktopWindow window)
     {
         if (apps.Find(app => app.Owner == owner) is { } app)
         {
             app.Windows.Add(window);
-            app.HadWindow = true;
+
+            // An app that lives in the menu bar isn't over when its alert is answered.
+            app.HadWindow |= window.Kind is DocumentKind.Window or DocumentKind.Panel && !(window.IsAlert && app.HasStatusItem);
         }
 
         if (!Windows.IsOpen(window))
@@ -280,7 +325,8 @@ public sealed class AppWindows(
 
     internal void Remove(LuaOwner owner, DesktopWindow window)
     {
-        apps.Find(app => app.Owner == owner)?.Windows.Remove(window);
+        if (apps.Find(app => app.Owner == owner) is { } app && app.Windows.Remove(window))
+            app.WasToldOfLimit = false;
         mayHaveFinished = true;
     }
 
@@ -292,13 +338,22 @@ public sealed class AppWindows(
 
         public List<DesktopWindow> Windows { get; } = [];
 
+        /// <summary>Whether someone has heard that it can't open more, since one last closed.</summary>
+        public bool WasToldOfLimit { get; set; }
+
         /// <summary>Its function that hears what changes on the desktop.</summary>
         public int? Listener { get; set; }
 
+        /// <summary>Its icon, once it has been needed.</summary>
+        public Drawing.Picture? Picture { get; set; }
+
+        /// <summary>Whether it has had something to look at. A drawer, or a status item, comes and goes beside that.</summary>
         public bool HadWindow { get; set; }
+
+        public bool HasStatusItem => Windows.Exists(window => window.Kind == DocumentKind.StatusItem);
 
         public bool IsQuitting { get; set; }
 
-        public bool IsFinished => IsQuitting || (HadWindow && Windows.Count == 0);
+        public bool IsFinished => IsQuitting || (HadWindow && !Windows.Exists(window => window.Kind is DocumentKind.Window or DocumentKind.Panel));
     }
 }

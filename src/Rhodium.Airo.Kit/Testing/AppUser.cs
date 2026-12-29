@@ -45,17 +45,28 @@ internal sealed class AppUser(SimulatedSystem system)
 
     public string Title => Front.Title;
 
-    /// <summary>Clicks a button, or chooses a menu item.</summary>
+    /// <summary>Clicks a button or the app's status item, or chooses a menu item.</summary>
     public void Press(string name)
     {
-        var window = Front;
-        if (window.View.Document.FindMenuEntry(name) is { } entry)
+        if (system.StatusItem is { } item && !Has(name))
         {
-            if (entry is not MenuItem)
-                throw new AppUseException($"\"{name}\" is a menu, not something in one");
-            if (IsMenuItemDisabled(window.View, name))
-                throw new AppUseException($"\"{name}\" is disabled");
-            system.ChooseMenuItem(name);
+            if (item.View.Document.Window.Status?.Name == name)
+            {
+                system.ClickStatusItem(item);
+                return;
+            }
+
+            if (item.View.Document.FindMenuEntry(name) is not null)
+            {
+                ChooseMenuItem(item, name);
+                return;
+            }
+        }
+
+        var window = Front;
+        if (window.View.Document.FindMenuEntry(name) is not null)
+        {
+            ChooseMenuItem(window, name);
             return;
         }
 
@@ -244,6 +255,15 @@ internal sealed class AppUser(SimulatedSystem system)
             throw new AppUseException($"there's no room for \"{item}\" on \"{shelf.Name}\"");
         var (x, y) = Middle(place);
         system.Click(panel.Content.X + x, panel.Content.Y + y);
+    }
+
+    private void ChooseMenuItem(DesktopWindow window, string name)
+    {
+        if (window.View.Document.FindMenuEntry(name) is not MenuItem)
+            throw new AppUseException($"\"{name}\" is a menu, not something in one");
+        if (IsMenuItemDisabled(window.View, name))
+            throw new AppUseException($"\"{name}\" is disabled");
+        system.ChooseMenuItem(window, name);
     }
 
     private static bool TakeFrom(ref string keys, string held)

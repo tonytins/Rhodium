@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A status item that's only a button. -->
+<Interface version="1">
+  <StatusItem name="lampButton" image="circle.png"/>
+</Interface>

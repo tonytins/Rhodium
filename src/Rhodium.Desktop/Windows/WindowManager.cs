@@ -1,4 +1,5 @@
 using Rhodium.Desktop.Look;
+using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Windows;
 
@@ -22,6 +23,7 @@ public sealed class WindowManager
     private readonly List<DesktopWindow> windows = [];
     private readonly List<DesktopWindow> minimized = [];
     private readonly List<DesktopWindow> all = [];
+    private readonly List<DesktopWindow> statusItems = [];
     private int placed;
     private int lastId;
 
@@ -33,6 +35,15 @@ public sealed class WindowManager
 
     /// <summary>What's at the bottom of the screen, over every window, or <see langword="null"/>. It's in neither list.</summary>
     public DesktopWindow? Panel { get; private set; }
+
+    /// <summary>The drawer an app has open, or <see langword="null"/>. It's in neither list.</summary>
+    public DesktopWindow? Drawer { get; private set; }
+
+    /// <summary>What apps have put in the menu bar, oldest first. They're in neither list.</summary>
+    public IReadOnlyList<DesktopWindow> StatusItems => statusItems;
+
+    /// <summary>Goes up whenever there's another status item, or one fewer, or one says something else.</summary>
+    internal int StatusChanges { get; private set; }
 
     /// <summary>Everything that's open, whether or not it shows, in the order it was opened.</summary>
     internal IReadOnlyList<DesktopWindow> All => all;
@@ -55,18 +66,37 @@ public sealed class WindowManager
         if (window.IsPanel && Panel is not null)
             throw new InvalidOperationException($"{Panel.Title} is already the panel.");
 
+        // There's one drawer at a time. The app whose drawer it was hears that it's closing.
+        if (window.Kind == DocumentKind.Drawer && Drawer is { } before)
+        {
+            before.Closing?.Invoke();
+            Close(before);
+        }
+
         window.Id = ++lastId;
         all.Add(window);
-        if (window.IsPanel)
-            (Panel, NeedsDrawing) = (window, true);
-        else
-            BringForward(window);
+        switch (window.Kind)
+        {
+            case DocumentKind.Panel:
+                (Panel, NeedsDrawing) = (window, true);
+                break;
+            case DocumentKind.Drawer:
+                Drawer = window;
+                break;
+            case DocumentKind.StatusItem:
+                statusItems.Add(window);
+                StatusChanges++;
+                break;
+            default:
+                BringForward(window);
+                break;
+        }
     }
 
     /// <summary>Whether a window is open, minimized or not.</summary>
     public bool IsOpen(DesktopWindow window) => all.Contains(window);
 
-    /// <summary>Whether a window is somewhere on the screen.</summary>
+    /// <summary>Whether a window is somewhere on the screen. What opens beside the windows isn't one of them.</summary>
     public bool IsShown(DesktopWindow window) => window == Panel || windows.Contains(window);
 
     /// <summary>
@@ -104,6 +134,8 @@ public sealed class WindowManager
         ArgumentNullException.ThrowIfNull(window);
         if (title != window.Title && minimized.Contains(window))
             MinimizedChanges++;
+        if (title != window.Title && statusItems.Contains(window))
+            StatusChanges++;
         window.SetTitle(title);
     }
 
@@ -163,6 +195,10 @@ public sealed class WindowManager
 
         if (window == Panel)
             Panel = null;
+        else if (window == Drawer)
+            Drawer = null;
+        else if (statusItems.Remove(window))
+            StatusChanges++;
         else if (minimized.Remove(window))
             MinimizedChanges++;
         else
@@ -171,6 +207,9 @@ public sealed class WindowManager
         NeedsDrawing = true;
         window.Closed?.Invoke();
     }
+
+    /// <summary>How many of the windows are behind the alerts at the front, which a drawer goes under.</summary>
+    internal int BehindAlerts => windows.FindLastIndex(window => !window.IsAlert) + 1;
 
     /// <summary>The window at a point on the screen, title bar included, or the panel, which is over them all.</summary>
     public DesktopWindow? At(int x, int y)

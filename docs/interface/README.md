@@ -1,6 +1,6 @@
 # Rhodium's interface format
 
-An interface is an XML file ending in `.uix`: one window's size, menus, styles, and controls. The system lays it out and draws it,
+An interface is an XML file ending in `.uix`: one window's size, menus, styles, and controls, or a drawer's. The system lays it out and draws it,
 and the app's code says what it does. The document never says what's behind a button, and the code never says where one is.
 
 This is the spec, and it covers what Rhodium reads today. It's a draft until 1.0, so it can change with no way to open older
@@ -27,8 +27,8 @@ write a reader for it.
 
 - It's UTF-8, and well-formed XML with no `DOCTYPE`. The five standard entities, such as `&lt;`, work.
 - The root is `<Interface>`. Its `version` is `1`, and stays there while the format is a draft. A newer version is refused.
-- It holds exactly one `<Window>`, or a [`<Panel>`](#panel-and-shelf) in its place. With a window goes up to one `<Toolbar>` and
-  one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
+- It's for one thing: a `<Window>`, or a [`<Panel>`](#panel-and-shelf), a [`<Drawer>`](#drawer), or a
+  [`<StatusItem>`](#statusitem) in its place. With a window goes up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
 - Only stacks, toolbars, sidebars, panes, lists, grids, and menus hold other elements. Text goes in attributes, never between
   tags.
 - Elements are drawn in the order they're written, with later ones on top.
@@ -73,6 +73,59 @@ and there's one at a time. Dock is it.
 
 **From the keyboard,** Ctrl+Alt+Tab goes to it and back. The arrows, Home, End, and a letter move, Enter or Space opens, and
 Escape goes back.
+
+## `<Drawer>`
+
+A tall panel that slides in from the side of the screen, over the windows. It's for something to look at or change and put away.
+
+```xml
+<Interface version="1">
+  <Drawer width="260" edge="left"/>
+  <Text x="14" y="14" right="14" text="Shapes" style="heading"/>
+</Interface>
+```
+
+| Attribute | Required | Value |
+| --- | --- | --- |
+| `width` | Yes | Stays as it is |
+| `edge` | No | `right`, the default, or `left` |
+| `height` | No | The height it was drawn at. It's always as tall as the room under the menu bar |
+
+- **It can't have** a toolbar, a sidebar, panes, menus, a `default` button, or a button with the Escape key.
+- **It only opens in answer to something someone did,** such as pressing a button. Opening one at any other time is an error.
+- **One is open at a time,** in every app together, status items' controls included. Another takes its place.
+- **It closes** with Escape, Ctrl+W, or a click outside, which still does what it would have. Its app is told, and can't refuse.
+- **It has the keyboard while it's open,** and Tab stays inside it. If it has a field, the usual editing keys work there, and only
+  its app's menu is in the menu bar when another app's window is in front.
+
+## `<StatusItem>`
+
+A picture, a word, or both, at the right of the menu bar. An app has one at most.
+
+```xml
+<Interface version="1">
+  <StatusItem name="lamp" title="Lamp" image="lamp.png" width="268" height="60"/>
+  <Slider name="level" x="12" y="12" right="12"/>
+</Interface>
+```
+
+| Attribute | Value |
+| --- | --- |
+| `title`, or `string` | What it says |
+| `image` | A PNG in `Contents/Resources`. It needs this or a title |
+| `name` | What `window:on` calls it. Required when it opens nothing |
+| `width`, `height` | The size of what it opens. Required with controls, and refused without them |
+
+What a click does depends on what else is in the document:
+
+- **Controls** open under it, and close as a drawer does. There can't be a toolbar, a sidebar, panes, a `default` button, or one
+  with the Escape key.
+- **A `<Menu>`** drops down, and several become submenus. They can't have a `role`, or items with a `shortcut`. The system adds a
+  line that quits the app.
+- **Nothing** makes it a button, and its app hears `pressed`.
+
+F10 and then Left reaches it from the keyboard. When there isn't room for every item, some are left out until there is.
+An app with only a status item stays open. One that has had a window ends when its last window closes, and the item goes with it.
 
 ## Where things go
 
@@ -412,7 +465,8 @@ end)
 
 | Function | What it does |
 | --- | --- |
-| `foundation.ui.open(path, options)` | Opens a window. `options.title` is its title |
+| `foundation.ui.open(path, options)` | Opens a window, or whatever the document is for. `options.title` is its title |
+| `foundation.notify(text)` | Shows a [notification](#notifications) |
 | `window:on(name, function)` | Calls the function with an [event](#events) when something is done with a control or a menu item. Each has one, so a second replaces the first |
 | `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off. The ring stays out of sight until the keyboard is used |
 | `window:text(name)` | What text, a button, a field, or an area says |
@@ -428,8 +482,9 @@ end)
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
 | `window:size(name)` | A region's width and height |
 | `window:draw(name, shapes)` | Replaces what's [drawn](#drawing) in a region |
-| `window:setTitle(text)` | Changes its title |
-| `window:onClose(function)` | Calls the function when someone closes the window, which stays open if it returns `false`. Quitting the app and `window:close()` don't ask |
+| `window:setTitle(text)` | Changes its title, or what a status item says |
+| `window:isInFront()` | Whether it's the window in front |
+| `window:onClose(function)` | Calls the function when someone closes the window, which stays open if it returns `false`. Quitting the app and `window:close()` don't ask. A drawer closes whatever it returns |
 | `window:close()` | Closes it. Doing it twice is harmless |
 
 ### Events
@@ -438,7 +493,7 @@ An event is a table with `name`, the control's, and `kind`:
 
 | `kind` | From | When | Also has |
 | --- | --- | --- | --- |
-| `pressed` | Buttons, menu items | It's pressed or chosen | |
+| `pressed` | Buttons, menu items, status items that open nothing | It's pressed or chosen | |
 | `changed` | Fields, areas | Something was typed, pasted, or undone | `text` |
 | `submitted` | Fields, areas with output | Enter was pressed in it | `text` |
 | `key` | Areas with output | A key that's the app's was pressed | `key`, such as `Up` or `Ctrl+C`, and `text` |
@@ -493,7 +548,16 @@ end)
 - **`field`** adds a field that says what it's given, all selected. The function then gets what it says in the end as well.
 - The function is optional, and gets the number of the button. It isn't called if the app quits first.
 - The script carries on while the alert is open.
-- An app can have 100 windows open, alerts included.
+
+### Notifications
+
+`foundation.notify("The download finished.")` shows a card with the app's name and icon for 5 seconds, and keeps it in the history
+that the bell opens. It needs no scope.
+
+- It says up to 200 characters, and shows three lines.
+- Clicks go through it. It's for something worth knowing that needs no answer. For an answer, use an [alert](#alerts).
+- With the history open, it goes straight in.
+- The history keeps the last 50 until a restart. Up to 10 wait their turn to be shown.
 
 ### Words
 
@@ -550,6 +614,8 @@ A command prints in a colour with `foundation.write(text, role)`. Where there ar
 - A name that isn't in the document, or a document that's refused, is an error where it's used.
 - A function has 5 seconds to finish, since the desktop waits for it. One that fails is reported, and three failures within
   a minute close the app.
+- An app can have 100 windows open, and 100 alerts. When someone asks for one window too many, `open` is an error that isn't counted
+  as a failure, and a notification says why.
 - When an app's last window closes, the app ends.
 
 ## Credits

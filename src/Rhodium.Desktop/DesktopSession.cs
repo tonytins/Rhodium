@@ -1,10 +1,14 @@
+using Rhodium.Desktop.Drawers;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Keyboard;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
+using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
+using Rhodium.Interface.Documents;
+using Rhodium.Time;
 
 namespace Rhodium.Desktop;
 
@@ -40,19 +44,31 @@ public sealed class DesktopSession
     private readonly (string Name, Action Open)? desktopApp;
     private readonly MenuBar menus;
     private readonly WindowMouse mouse;
-    private (DesktopWindow? Front, int Minimized) menusAreFor;
+    private readonly NotificationCenter notifications;
+    private readonly OpenDrawer drawer;
+    private readonly Dictionary<DesktopWindow, BarMenu> statusItems = [];
+    private readonly BarMenu bell;
+    private (DesktopWindow? Front, int Minimized, DesktopApp? Beside) menusAreFor;
+    private int itemsAreFor = -1;
+    private int notificationsDrawn;
+    private DateTime? clockShows;
     private DesktopWindow? panelInUse;
     private (int X, int Y) pointer;
     private bool wasButtonDown;
     private bool menusHaveMouse;
+    private bool drawerHasMouse;
+
+    // What was open beside the windows when the mouse went down somewhere else.
+    private DrawerContent? clickedAwayFrom;
     private bool isFirstFrame = true;
 
     /// <param name="desktopApp">
     /// The app the system's menu can always open, so there's something to do when every window is closed.
     /// </param>
+    /// <param name="notifications">What apps have said, and the clock. Left out, there's neither.</param>
     public DesktopSession(
         int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard,
-        (string Name, Action Open)? desktopApp = null)
+        (string Name, Action Open)? desktopApp = null, NotificationCenter? notifications = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
@@ -69,6 +85,15 @@ public sealed class DesktopSession
         this.desktopApp = desktopApp;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
         mouse = new WindowMouse(windows, width, height);
+        drawer = new OpenDrawer(width, height);
+        this.notifications = notifications ?? new NotificationCenter();
+        this.notifications.StartOver();
+        bell = new BarMenu(dialogs.Text["notifications"], BarTitle.Bell, [])
+        {
+            Pressed = ToggleHistory,
+            Opened = () => drawer.Content is HistoryDrawer,
+            HasNews = () => this.notifications.HasUnseen,
+        };
     }
 
     /// <summary>What the desktop looks like now.</summary>
@@ -89,7 +114,18 @@ public sealed class DesktopSession
     /// <summary>Whether someone asked to go back to the prompt.</summary>
     public bool IsFinished { get; private set; }
 
+    /// <summary>What has the keyboard: the window in front, or what an app has open beside it.</summary>
+    public DesktopWindow? Focused => IsOnDrawer && drawer.Content is AppContent { Window: var beside } ? beside : windows.Front;
+
+    /// <summary>Where a status item is in the menu bar. It's empty when there's no room for it.</summary>
+    public Rect PlaceOf(DesktopWindow statusItem) => statusItems.TryGetValue(statusItem, out var item) ? menus.PlaceOf(item) : default;
+
     internal MenuBar Menus => menus;
+
+    internal OpenDrawer Drawer => drawer;
+
+    // An alert is over a drawer, so it's what someone is looking at.
+    private bool IsOnDrawer => drawer.Content is not null && windows.Front is not { IsAlert: true };
 
     // The panel can go at any time, and the keyboard goes back to the window in front when it does.
     private bool IsOnPanel => panelInUse is not null && panelInUse == windows.Panel;
@@ -111,8 +147,14 @@ public sealed class DesktopSession
 
         KeepUp();
         menus.Tick(input.Now);
+        notifications.Tick(input.Now);
+        if (IsFinished)
+            drawer.Close();
+        drawer.Tick(input.Now, look.Appearance.HasMotion);
 
-        var needsDrawing = isFirstFrame || windows.NeedsDrawing || menus.NeedsDrawing;
+        var needsDrawing = isFirstFrame || windows.NeedsDrawing || menus.NeedsDrawing || notificationsDrawn != notifications.Changes;
+        needsDrawing |= drawer.TakeNeedsDrawing();
+        notificationsDrawn = notifications.Changes;
         isFirstFrame = false;
         windows.NeedsDrawing = false;
         menus.NeedsDrawing = false;
@@ -138,11 +180,120 @@ public sealed class DesktopSession
             painter.DrawPicture(wallpaper, screen);
         else
             painter.Fill(screen, Corners.Square, new Paint(look.Backdrop));
-        foreach (var window in windows.Windows)
+
+        // A drawer is over the windows and under the alerts at the front. What's under a status item is part of the menu bar.
+        var isUnderBar = drawer.Content is { Edge: null };
+        var behind = windows.BehindAlerts;
+        for (var index = 0; index <= windows.Windows.Count; index++)
+        {
+            if (index == behind && !isUnderBar)
+                DrawerPainter.Draw(painter, look, drawer);
+            if (index == windows.Windows.Count)
+                break;
+            var window = windows.Windows[index];
             WindowPainter.Draw(painter, look, window, window == windows.Front, mouse.Pushed is var (pushed, button) && pushed == window ? button : null);
+        }
+
         if (windows.Panel is { } panel)
             PanelPainter.Draw(painter, look, panel, IsOnPanel, width);
+        if (isUnderBar)
+            DrawerPainter.Draw(painter, look, drawer);
+        if (notifications.Toast is { } toast)
+            DrawToast(painter, toast);
         MenuPainter.Draw(painter, look, menus, width);
+    }
+
+    // It's only to be read, so a click goes to whatever it's over.
+    private void DrawToast(IPainter painter, Notification toast)
+    {
+        const int Side = 10;
+        const int Top = DesktopLook.MenuBarHeight + 11;
+        Rect area = new(width - Side - CardPainter.Width, Top, CardPainter.Width, CardPainter.HeightOf(toast, hasMore: false, painter.Typeface));
+        painter.DrawShadow(area, look.FrontShadow);
+        CardPainter.Draw(painter, look, area, toast, notifications.Describe(toast), more: null, isDown: false);
+    }
+
+    private void ToggleHistory()
+    {
+        if (drawer.Content is HistoryDrawer)
+            drawer.Close();
+        else
+            drawer.Open(new HistoryDrawer(notifications, dialogs.Text, dialogs.Typeface));
+    }
+
+    private void ToggleStatusPanel(DesktopWindow item)
+    {
+        if (drawer.Content is StatusPanel { Window: var open } && open == item)
+            drawer.Close();
+        else
+            drawer.Open(new StatusPanel(item, EditingIn(item), menus.PlaceOf(statusItems[item])));
+    }
+
+    private MenuLine[] EditingIn(DesktopWindow window) => [.. StandardMenus.Editing(window.View, dialogs.Text, clipboard)];
+
+    // Apps open and close their own drawers, and one can go with its app.
+    private void FollowDrawer()
+    {
+        if (windows.Drawer is { } opened)
+        {
+            if (drawer.Content is not AppDrawer { Window: var known } || known != opened)
+                drawer.Open(new AppDrawer(opened, windows, EditingIn(opened)));
+        }
+        else if (drawer.Content is AppDrawer)
+        {
+            drawer.Close();
+        }
+
+        if (drawer.Content is StatusPanel { Window: var item } && !windows.IsOpen(item))
+            drawer.Close();
+    }
+
+    // Whatever was just done had nothing to do with what's open, unless it closed it or opened another.
+    private void LeaveDrawer(DrawerContent? wasOpen)
+    {
+        FollowDrawer();
+        if (wasOpen is not null && drawer.Content == wasOpen)
+            drawer.Close();
+    }
+
+    private BarMenu ForStatusItem(DesktopWindow item)
+    {
+        var face = item.View.Document.Window.Status!;
+        var picture = face.Image is { } image ? item.View.FindPicture(image) : null;
+
+        // With neither a title nor a picture that could be read, there'd be nothing to see.
+        var title = item.Title.Length > 0 || picture is not null ? item.Title : item.App?.Name ?? "?";
+        var lines = StandardMenus.ForStatusItem(item, dialogs.Text);
+        Action pressed = item.View.Document.Roots.Count > 0 ? () => ToggleStatusPanel(item) : () => item.ReportMenu(face.Name ?? "");
+        return new BarMenu(title, BarTitle.Status, lines)
+        {
+            Picture = picture,
+            Pressed = pressed,
+            Opened = () => drawer.Content is StatusPanel { Window: var open } && open == item,
+        };
+    }
+
+    private void KeepUpItems()
+    {
+        if (itemsAreFor != windows.StatusChanges)
+        {
+            itemsAreFor = windows.StatusChanges;
+            statusItems.Clear();
+            foreach (var item in windows.StatusItems)
+                statusItems[item] = ForStatusItem(item);
+
+            // The newest is nearest the menus, and the first to go when there's no room.
+            menus.ShowItems([.. windows.StatusItems.Reverse().Select(item => statusItems[item]), bell]);
+        }
+
+        // It's only put into words when the minute changes.
+        if (notifications.Now is { } now)
+        {
+            now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute));
+            if (now != clockShows)
+                menus.ShowClock(WallClock.FormatShort(now));
+            clockShows = now;
+        }
     }
 
     // Most of what happens in a window is passed on where it happens. The Edit menu, and code that changes a region's size,
@@ -160,12 +311,14 @@ public sealed class DesktopSession
     private void KeepUp()
     {
         windows.PlaceNew(width, height);
-        var now = (windows.Front, windows.MinimizedChanges);
+        FollowDrawer();
+        KeepUpItems();
+        var now = (windows.Front, windows.MinimizedChanges, IsOnDrawer ? drawer.Content?.App : null);
         if (menus.Menus.Count > 0 && menusAreFor == now)
             return;
 
         menusAreFor = now;
-        menus.Show(StandardMenus.For(windows.Front, windows, dialogs, clipboard, () => IsFinished = true, desktopApp));
+        menus.Show(StandardMenus.For(windows.Front, windows, dialogs, clipboard, () => IsFinished = true, desktopApp, now.Item3));
     }
 
     // Whichever part the button went down on has the mouse until it comes up.
@@ -182,35 +335,66 @@ public sealed class DesktopSession
         {
             LeavePanel();
             menusHaveMouse = menus.IsOpen || y < DesktopLook.MenuBarHeight;
+            drawerHasMouse = !menusHaveMouse && IsDrawerAt(x, y);
+
+            // It closes once the click is over, so that the button that opened it finds it open, and closes it.
+            var isOnAlert = !menusHaveMouse && windows.Front is { IsAlert: true } && windows.At(x, y) is { IsAlert: true };
+            clickedAwayFrom = drawerHasMouse || isOnAlert ? null : drawer.Content;
             if (menusHaveMouse)
                 menus.PointerDown(x, y);
-            else
+            else if (!drawerHasMouse)
                 mouse.Down(x, y, input.Now);
+            else if (drawer.HasArrived)
+                drawer.Content!.PointerDown(x - drawer.Area.X, y - drawer.Area.Y, input.Now);
             return;
         }
 
         // A menu opened from the keyboard keeps the line that's lit until the mouse really moves.
-        if (hasMoved && menus.IsOpen)
+        if (hasMoved && (menus.IsOpen || menusHaveMouse))
             menus.PointerMoved(x, y, input.Now);
+        var inDrawer = drawerHasMouse && drawer.HasArrived ? drawer.Content : null;
         if (cameUp && menusHaveMouse)
             Choose(menus.PointerUp(x, y));
+        else if (cameUp && drawerHasMouse)
+            inDrawer?.PointerUp(x - drawer.Area.X, y - drawer.Area.Y);
         else if (cameUp)
             mouse.Up(x, y);
+        else if (input.IsButtonDown && drawerHasMouse)
+            inDrawer?.PointerMoved(x - drawer.Area.X, y - drawer.Area.Y);
         else if (input.IsButtonDown && !menusHaveMouse)
             mouse.Moved(x, y);
         if (cameUp)
-            menusHaveMouse = false;
+        {
+            LeaveDrawer(clickedAwayFrom);
+            (menusHaveMouse, drawerHasMouse, clickedAwayFrom) = (false, false, null);
+        }
+
         mouse.Over(x, y, isFree: !input.IsButtonDown && !menus.IsOpen);
 
         // While the button is down, the mouse is already doing something with what the wheel would move.
-        if (input.Wheel != 0 && !input.IsButtonDown && !menus.IsOpen)
-            mouse.Wheel(x, y, Math.Clamp(input.Wheel, -MostWheel, MostWheel) * WheelStep);
+        if (input.Wheel == 0 || input.IsButtonDown || menus.IsOpen)
+            return;
+        var distance = Math.Clamp(input.Wheel, -MostWheel, MostWheel) * WheelStep;
+        if (!IsDrawerAt(x, y))
+            mouse.Wheel(x, y, distance);
+        else if (drawer.HasArrived)
+            drawer.Content!.Wheel(x - drawer.Area.X, y - drawer.Area.Y, distance);
+    }
+
+    // The panel is over a drawer, and so are the alerts at the front.
+    private bool IsDrawerAt(int x, int y)
+    {
+        if (drawer.Content is not { } content || !drawer.Area.Contains(x, y))
+            return false;
+        return content.Edge is null || (windows.Panel?.Area.Contains(x, y) != true
+            && !(windows.Front is { IsAlert: true } && windows.At(x, y) is { IsAlert: true }));
     }
 
     private void Press(KeyPress key, TimeSpan now)
     {
         var shortcut = menus.Find(key);
-        switch (KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, windows.Front?.View.Wants(key) == true, IsOnPanel)))
+        var isWanted = IsOnDrawer ? drawer.Content!.Wants(key) : windows.Front?.View.Wants(key) == true;
+        switch (KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer)))
         {
             case KeyOwner.Exit:
                 IsFinished = true;
@@ -225,13 +409,22 @@ public sealed class DesktopSession
                 LeavePanel();
                 break;
             case KeyOwner.PanelToggle:
+                drawer.Close();
                 GoToPanel();
                 break;
             case KeyOwner.Panel:
                 PressOnPanel(key, now);
                 break;
+            case KeyOwner.Drawer when key is { Key: DesktopKey.Escape } or { Character: 'w', Control: true }:
+                drawer.Close();
+                break;
+            case KeyOwner.Drawer:
+                if (drawer.HasArrived)
+                    drawer.Content!.Press(key, now);
+                break;
             case KeyOwner.Windows when key.Key == DesktopKey.Tab:
                 LeavePanel();
+                drawer.Close();
                 windows.Cycle(isBackward: key.Shift);
                 break;
             case KeyOwner.Windows:
@@ -276,10 +469,13 @@ public sealed class DesktopSession
         (panelInUse, windows.NeedsDrawing) = (null, true);
     }
 
-    private static void Choose(MenuLine? line)
+    private void Choose(MenuLine? line)
     {
-        if (line is { CanChoose: true })
-            line.Chosen?.Invoke();
+        if (line is not { CanChoose: true })
+            return;
+        var wasOpen = drawer.Content;
+        line.Chosen?.Invoke();
+        LeaveDrawer(wasOpen);
     }
 
     // With Shift, the arrows change its size instead.

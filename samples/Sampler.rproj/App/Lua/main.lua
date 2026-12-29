@@ -144,8 +144,62 @@ local function setUpDrawing(window)
   end)
 end
 
+-- An app has one status item, whichever of its windows it came from.
+local item
+
+local function showItem(kind)
+  if item then item:close() end
+  item = nil
+  if kind == "none" then return end
+  item = foundation.ui.open("item-" .. kind .. ".uix")
+  if kind == "controls" then
+    item:on("lampLevel", function(event) item:setText("lampSays", math.floor(event.value + 0.5)) end)
+  elseif kind == "menu" then
+    local function light(isOn)
+      item:setChecked("lampOn", isOn)
+      item:setChecked("lampOff", not isOn)
+    end
+    light(false)
+    item:on("lampOn", function() light(true) end)
+    item:on("lampOff", function() light(false) end)
+  else
+    item:on("lampButton", function() foundation.notify("The lamp was pressed.") end)
+  end
+end
+
+local function setUpBeside(window)
+  local drawer
+
+  -- The button that opens it closes it, and so can the system.
+  local function toggle(edge)
+    if drawer then
+      drawer:close()
+      drawer = nil
+      return
+    end
+    drawer = foundation.ui.open("drawer-" .. edge .. ".uix")
+    drawer:onClose(function() drawer = nil end)
+    drawer:setItems("drawerList", shapes)
+    drawer:on("drawerAlert", function() foundation.ui.alert({ title = "Over the drawer" }) end)
+  end
+
+  window:on("leftDrawer", function() toggle("left") end)
+  window:on("rightDrawer", function() toggle("right") end)
+  for button, kind in pairs({ itemControls = "controls", itemMenu = "menu", itemButton = "button", itemNone = "none" }) do
+    window:on(button, function() showItem(kind) end)
+  end
+
+  local sent = 0
+  window:on("notify", function()
+    sent = sent + 1
+    foundation.notify(sent % 3 == 0 and "A longer one, to show where a card stops. It holds three lines, and what's left after them is cut, however much there is to say about it all."
+      or "Notification " .. sent .. ".")
+  end)
+end
+
 local function open()
   local window = foundation.ui.open("main.uix")
+  setUpBeside(window)
   setUpText(window)
   setUpOutput(window)
   setUpValues(window)

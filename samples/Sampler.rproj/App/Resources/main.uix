@@ -24,6 +24,16 @@
   <String name="valuesPage" table="1" key="valuesPage"/>
   <String name="drawingPage" table="1" key="drawingPage"/>
   <String name="windowsPage" table="1" key="windowsPage"/>
+  <String name="besidePage" table="1" key="besidePage"/>
+  <String name="drawers" table="1" key="drawers"/>
+  <String name="right" table="1" key="right"/>
+  <String name="left" table="1" key="left"/>
+  <String name="notifications" table="1" key="notifications"/>
+  <String name="notify" table="1" key="notify"/>
+  <String name="statusItem" table="1" key="statusItem"/>
+  <String name="controls" table="1" key="controls"/>
+  <String name="menu" table="1" key="menu"/>
+  <String name="button" table="1" key="button"/>
   <String name="name" table="1" key="name"/>
   <String name="nameHint" table="1" key="nameHint"/>
   <String name="secret" table="1" key="secret"/>
@@ -74,6 +84,7 @@
       <Item name="values" string="valuesPage" pane="valuesPane"/>
       <Item name="drawing" string="drawingPage" pane="drawingPane"/>
       <Item name="windows" string="windowsPage" pane="windowsPane"/>
+      <Item name="beside" string="besidePage" pane="besidePane"/>
     </List>
   </Sidebar>
 
@@ -118,6 +129,27 @@
       <Button name="dot" string="dot"/>
       <Button name="clear" string="clear"/>
     </HStack>
+  </Pane>
+
+  <Pane name="besidePane">
+    <VStack x="16" y="14" right="16">
+      <Text string="drawers"/>
+      <HStack>
+        <Button name="leftDrawer" string="left"/>
+        <Button name="rightDrawer" string="right"/>
+      </HStack>
+      <Text string="statusItem"/>
+      <HStack>
+        <Button name="itemControls" string="controls"/>
+        <Button name="itemMenu" string="menu"/>
+      </HStack>
+      <HStack>
+        <Button name="itemButton" string="button"/>
+        <Button name="itemNone" string="none"/>
+      </HStack>
+      <Text string="notifications"/>
+      <Button name="notify" string="notify"/>
+    </VStack>
   </Pane>
 
   <Pane name="windowsPane">

@@ -311,8 +311,9 @@ the alternate tone, and `=` as the default.
   has to work on every accent. Behind another window, both are neutral. A long name is shortened.
 - **Alerts and About** put their buttons at the bottom right, the default last. When the other button would lose something,
   the default is the one that keeps it.
-- **Status panels** are glass at 86%, joined to the menu bar as a menu is.
-- **Drawers** are the same glass, with a line and a shadow on the side facing the screen, and standard controls.
+- **Status panels** are glass at 89%, joined to the menu bar as a menu is.
+- **Drawers** are the same glass, which is as clear as it can be with text still
+  readable over a black or white wallpaper. They have a line and a shadow on the side facing the screen, and standard controls.
 - **The bell**, at the right end of the menu bar, opens the notification history. It's an outline, filled in when something
   new has arrived, and takes the accent while the drawer is open. The clock beside it is only a clock.
 - **Notifications** are cards, the same as a toast and in the history: the app's icon and name, the time, and up to three

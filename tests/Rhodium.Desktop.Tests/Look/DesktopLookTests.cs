@@ -52,6 +52,8 @@ public sealed class DesktopLookTests
         {
             AssertOn(look.MenuBarGlass!.Value, look.Role(ColorRole.Text), Contrast.ForText);
             AssertOn(look.PanelGlass!.Value, look.OpenMark, Contrast.ForShapes);
+            foreach (var role in (ColorRole[])[ColorRole.Text, ColorRole.SecondaryText, ColorRole.Good, ColorRole.Warning])
+                AssertOn(look.DrawerGlass!.Value, look.Role(role), Contrast.ForText);
 
             void AssertOn(Glass glass, Color ink, double least)
             {
@@ -62,6 +64,16 @@ public sealed class DesktopLookTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ANotificationReads(bool isDark)
+    {
+        DesktopLook look = new(new Appearance { IsDark = isDark });
+        foreach (var role in (ColorRole[])[ColorRole.Text, ColorRole.SecondaryText])
+            Assert.True(Contrast.Between(look.Role(role), look.Card) >= Contrast.ForText, $"{role}");
+    }
+
     [Fact]
     public void SolidMeansSolidAndSquareMeansSquare()
     {
@@ -69,7 +81,8 @@ public sealed class DesktopLookTests
 
         Assert.Null(look.MenuBarGlass);
         Assert.Null(look.PanelGlass);
-        foreach (var corners in (Corners[])[look.WindowCorners, look.MenuCorners, look.ControlCorners, look.PanelCorners, look.ReadoutCorners])
+        Assert.Null(look.DrawerGlass);
+        foreach (var corners in (Corners[])[look.WindowCorners, look.MenuCorners, look.ControlCorners, look.PanelCorners, look.ReadoutCorners, look.CardCorners])
             Assert.Equal(Corners.Square, corners.Outset(3));
     }
 

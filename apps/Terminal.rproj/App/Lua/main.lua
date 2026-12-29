@@ -38,6 +38,9 @@ local function open(folder)
   -- Lines that were pasted and haven't had their turn.
   local waiting = {}
 
+  -- The command that's running, or ran last.
+  local command
+
   local function typed() return window:text("screen") end
   local function setTyped(text) window:setText("screen", text) end
   local function print(text, role) window:append("screen", text .. "\n", role) end
@@ -59,7 +62,7 @@ local function open(folder)
   -- Enters a line at the prompt, and gives whether it's running. A line that isn't leaves a new prompt.
   local function enter(line)
     print(line)
-    local command = commandIn(line)
+    command = commandIn(line)
     if not command then
       prompt()
       return false
@@ -95,6 +98,9 @@ local function open(folder)
     onClear = function() window:clear("screen") end,
     onDone = function(wasStopped)
       if wasStopped then waiting = {} end
+      if not wasStopped and #waiting == 0 and not window:isInFront() then
+        foundation.notify(word("finished", command))
+      end
       prompt()
       run({})
     end,

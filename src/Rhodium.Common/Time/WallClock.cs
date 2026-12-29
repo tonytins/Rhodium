@@ -204,10 +204,13 @@ public sealed class WallClock
 
     /// <summary>The day and time, such as <c>Tue 3:45 PM</c>.</summary>
     /// <remarks>Written out by hand rather than with a format string, so it doesn't depend on culture data.</remarks>
-    public static string FormatShort(DateTime time)
+    public static string FormatShort(DateTime time) => $"{DayName(time)} {FormatTime(time)}";
+
+    /// <summary>The time alone, such as <c>3:45 PM</c>.</summary>
+    public static string FormatTime(DateTime time)
     {
         var hour = time.Hour % 12 == 0 ? 12 : time.Hour % 12;
-        return string.Create(CultureInfo.InvariantCulture, $"{Days[(int)time.DayOfWeek]} {hour}:{time.Minute:00} {(time.Hour < 12 ? "AM" : "PM")}");
+        return string.Create(CultureInfo.InvariantCulture, $"{hour}:{time.Minute:00} {(time.Hour < 12 ? "AM" : "PM")}");
     }
 
     /// <summary>The short name of the day, such as <c>Tue</c>.</summary>

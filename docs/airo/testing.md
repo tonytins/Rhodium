@@ -89,12 +89,13 @@ A case also fails when:
 
 ## Using the app
 
-Everything is done to the window in front, so once an app opens another, that's the one in use. A shelf is found wherever it is.
+Everything is done to the window in front, so once an app opens another, that's the one in use. So is a
+drawer, or what's under a status item, while it's open. A shelf is found wherever it is.
 Call these with a colon. Names are the ones in the `.uix`.
 
 | Call | What it does |
 | --- | --- |
-| `app:press(name)` | Clicks a button, or chooses a menu item |
+| `app:press(name)` | Clicks a button or a status item, or chooses a menu item, a status item's included |
 | `app:key(keys)` | Presses a key: a character, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, or `F10`, with `Ctrl+`, `Alt+`, or `Shift+` before it, such as `Ctrl+W` |
 | `app:type(text)` | Types, wherever the keyboard is. A line break is Enter |
 | `app:fill(name, text)` | Clicks a field or an area, and types in place of what it says. The toolbar's field needs `app:key("Enter")` after it |
@@ -116,6 +117,7 @@ Call these with a colon. Names are the ones in the `.uix`.
 | `app:has(name)` | Whether the window has something with that name, and isn't hiding it in another pane |
 | `app:title()` | The window's title |
 | `app:windows()` | How many windows are open, alerts and minimized ones included |
+| `app:notifications()` | What apps have said with `foundation.notify`, newest first, as a table |
 | `app:printed()` | What the app and the system have written so far, as a table of lines |
 
 **In an alert,** a button goes by what it says, as in `app:press("Start Over")`. The words are `heading` and `message`, and its field is `field`.

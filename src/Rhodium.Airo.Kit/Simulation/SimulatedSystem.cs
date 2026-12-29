@@ -53,7 +53,8 @@ internal sealed class SimulatedSystem : IDisposable
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
         appWindows.Opener = shell.Apps;
         shell.Sessions.Output = printed;
-        session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
+        session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance { HasMotion = false }), dialogs, new Clipboard(),
+            notifications: appWindows.Notifications);
 
         if (shell.Apps.OpenApp(app, disk.Root.ToScript(paths.User), printed))
             process = shell.Apps.Running[0].Process;
@@ -69,8 +70,14 @@ internal sealed class SimulatedSystem : IDisposable
     /// <summary>What the app and the system have written, a line each.</summary>
     public IReadOnlyList<string> Printed => printed.All;
 
-    /// <summary>The window that has the keyboard.</summary>
-    public DesktopWindow? Front => windows.Front;
+    /// <summary>The window that has the keyboard, or the drawer or status panel that does.</summary>
+    public DesktopWindow? Front => session.Focused;
+
+    /// <summary>The app's status item, or <see langword="null"/>.</summary>
+    public DesktopWindow? StatusItem => windows.StatusItems.FirstOrDefault();
+
+    /// <summary>What apps have said, newest first.</summary>
+    public IReadOnlyList<string> Notifications => [.. appWindows.Notifications.Kept.Select(notification => notification.Text)];
 
     /// <summary>What's at the bottom of the screen, or <see langword="null"/>.</summary>
     public DesktopWindow? Panel => windows.Panel;
@@ -126,11 +133,18 @@ internal sealed class SimulatedSystem : IDisposable
     /// <summary>Presses a key, with whatever is held down with it.</summary>
     public void Press(KeyPress key) => Update(isButtonDown: false, key);
 
-    /// <summary>Chooses one of the front window's own menu items.</summary>
-    public void ChooseMenuItem(string name)
+    /// <summary>Chooses one of a window's own menu items, or a status item's.</summary>
+    public void ChooseMenuItem(DesktopWindow window, string name)
     {
-        Front?.ReportMenu(name);
+        window.ReportMenu(name);
         Update();
+    }
+
+    /// <summary>Clicks a status item in the menu bar.</summary>
+    public void ClickStatusItem(DesktopWindow item)
+    {
+        var place = session.PlaceOf(item);
+        Click(place.X + (place.Width / 2), place.Y + (place.Height / 2));
     }
 
     /// <summary>Runs a line at the prompt.</summary>

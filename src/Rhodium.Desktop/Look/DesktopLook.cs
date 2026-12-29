@@ -97,6 +97,17 @@ public sealed class DesktopLook
     /// <summary>What a panel is made of, when it isn't solid.</summary>
     public Glass? PanelGlass => Appearance.HasTransparency ? palette.PanelGlass : null;
 
+    /// <summary>What a drawer or a status panel is made of, when it isn't solid.</summary>
+    public Glass? DrawerGlass => Appearance.HasTransparency ? palette.DrawerGlass : null;
+
+    /// <summary>What's behind a drawer's controls when it's solid.</summary>
+    public Color Drawer => palette.Chrome;
+
+    /// <summary>What a notification is on.</summary>
+    public Color Card => palette.Card;
+
+    public Color CardEdge => palette.CardEdge;
+
     /// <summary>What's under the icons of a panel.</summary>
     public Paint Panel => new(palette.Chrome) { FirstRow = palette.PanelEdge };
 
@@ -153,11 +164,16 @@ public sealed class DesktopLook
 
     public Corners PanelCorners => Rounded(16);
 
+    public Corners CardCorners => Rounded(6);
+
     public Corners ReadoutCorners => Rounded(3);
 
     public Shadow FrontShadow { get; } = new(Blur: 10, Drop: 12, Inset: 5, Strength: 110);
 
     public Shadow PanelShadow { get; } = new(Blur: 8, Drop: 7, Inset: 3, Strength: 90);
+
+    /// <summary>It's all around, and a drawer's other sides are off the screen or under the menu bar.</summary>
+    public Shadow DrawerShadow { get; } = new(Blur: 6, Drop: 0, Inset: 0, Strength: 110);
 
     public Shadow BehindShadow { get; } = new(Blur: 6, Drop: 6, Inset: 3, Strength: 60);
 

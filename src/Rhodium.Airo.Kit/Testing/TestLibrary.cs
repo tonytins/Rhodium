@@ -123,6 +123,7 @@ internal static class TestLibrary
             state.PushInteger(system.WindowCount);
             return 1;
         });
+        Add("notifications", state => PushLines(state, system.Notifications));
         Add("printed", state => PushLines(state, system.Printed));
         Add("command", state => PushLines(state, system.Run(Text(state, 1))));
         Does("write", state =>

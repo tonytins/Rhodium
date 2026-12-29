@@ -442,8 +442,8 @@ public sealed class DesktopSessionTests
             <Menu title="Shapes"><Menu title="More"><MenuItem name="square" title="Square"/></Menu></Menu>
             """);
 
-        // Round past Window, which comes after the app's own menus, and into the submenu.
-        Update(keys: [Key(DesktopKey.F10), Key(DesktopKey.Left), Key(DesktopKey.Left), Key(DesktopKey.Right)]);
+        // Round past the bell and Window, which come after the app's own menus, and into the submenu.
+        Update(keys: [Key(DesktopKey.F10), Key(DesktopKey.Left), Key(DesktopKey.Left), Key(DesktopKey.Left), Key(DesktopKey.Right)]);
         Assert.Equal(2, session.Menus.Open.Count);
 
         Update(keys: Key(DesktopKey.Escape));
@@ -606,7 +606,7 @@ public sealed class DesktopSessionTests
     {
         OpenFor(App("A"), """<Menu title="Shapes"><MenuItem name="square" title="Square"/></Menu>""");
         Update();
-        var title = session.Menus.Titles[^2];
+        var title = session.Menus.Titles[^3];
 
         Update(title.X + 2, 5, isDown: true);
         var row = session.Menus.Open[0].RowAt(0);

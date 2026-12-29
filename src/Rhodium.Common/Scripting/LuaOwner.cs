@@ -223,6 +223,12 @@ public sealed class LuaOwner : IDisposable
     }
 
     /// <summary>
+    /// Whether the run under way was refused something it asked for on someone's behalf, such as one window too many. A run
+    /// that ends that way hit a limit, and doesn't count as the code failing.
+    /// </summary>
+    public bool WasRefused { get; set; }
+
+    /// <summary>
     /// What every run of the code goes through, its startup, an event, a timer, or a command, such as an app's process,
     /// which may decline to run it; or <see langword="null"/> to run it straight away. It's given the run, and gives
     /// back whether it finished, as <see cref="Run"/> does.

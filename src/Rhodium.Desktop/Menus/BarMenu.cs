@@ -1,3 +1,4 @@
+using Rhodium.Desktop.Drawing;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Menus;
@@ -12,10 +13,33 @@ internal enum BarTitle
 
     /// <summary>The system's mark.</summary>
     System,
+
+    /// <summary>An app's status item, at the right.</summary>
+    Status,
+
+    /// <summary>The bell, at the right end.</summary>
+    Bell,
 }
 
 /// <summary>A menu in the menu bar.</summary>
-internal sealed record BarMenu(string Title, BarTitle Kind, IReadOnlyList<MenuLine> Lines);
+/// <param name="Lines">What drops down from it, or nothing for one that's a button.</param>
+internal sealed record BarMenu(string Title, BarTitle Kind, IReadOnlyList<MenuLine> Lines)
+{
+    /// <summary>What a click does, for one with nothing to drop down.</summary>
+    public Action? Pressed { get; init; }
+
+    /// <summary>Says whether what it opens is open now.</summary>
+    public Func<bool>? Opened { get; init; }
+
+    /// <summary>Says whether there's something new behind it.</summary>
+    public Func<bool>? HasNews { get; init; }
+
+    public Picture? Picture { get; init; }
+
+    public bool IsButton => Lines.Count == 0;
+
+    public bool IsOpened => Opened?.Invoke() == true;
+}
 
 /// <summary>A line in an open menu. It carries what choosing it does, so the menu never needs to know which one it is.</summary>
 internal sealed record MenuLine(string Title)

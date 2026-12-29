@@ -214,6 +214,23 @@ public sealed class FramePainterTests
         }
     }
 
+    // What's part of the way there shows the same blur it will at rest, less what hasn't come in yet.
+    [Fact]
+    public void GlassThatsSlidingShowsWhatsWhereItIs()
+    {
+        painter.Fill(new Rect(0, 0, 45, Size), Corners.Square, new Paint(Color.Black));
+        var before = pixels.ToArray();
+        Rect rest = new(30, 0, 30, Size);
+        painter.Frost(rest, Corners.Square, 4, shadow: null);
+        var there = pixels.ToArray();
+        before.CopyTo(pixels, 0);
+
+        painter.Frost(rest.Offset(12, 0), Corners.Square, 4, shadow: null, rest);
+
+        for (var x = 0; x < Size; x++)
+            Assert.Equal(x < 42 ? before[(20 * Size) + x] : there[(20 * Size) + x], At(x, 20));
+    }
+
     [Fact]
     public void AShadowDoesntShowThroughItsOwnGlass()
     {

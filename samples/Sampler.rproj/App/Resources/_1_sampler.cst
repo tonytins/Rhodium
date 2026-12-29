@@ -4,6 +4,25 @@ outputPage ^Output^
 valuesPage ^Values^
 drawingPage ^Drawing^
 windowsPage ^Windows^
+besidePage ^Beside^
+drawers ^Drawers^
+left ^Left^
+right ^Right^
+statusItem ^Status item^
+controls ^Controls^
+menu ^Menu^
+button ^Button^
+notifications ^Notifications^
+notify ^Send One^
+lamp ^Lamp^
+brightness ^Brightness^
+lampOn ^Turn On^
+lampOff ^Turn Off^
+lampMore ^More^
+drawerHeading ^A drawer^
+drawerText ^Escape closes it, and so does a click anywhere else.^
+drawerHint ^Type something^
+alert ^Open an Alert^
 name ^Name^
 secret ^Secret^
 notes ^Notes^

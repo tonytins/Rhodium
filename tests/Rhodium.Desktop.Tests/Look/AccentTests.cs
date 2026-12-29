@@ -1,3 +1,4 @@
+using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Interface;
 using Rhodium.Interface.Documents;
@@ -45,13 +46,17 @@ public sealed class AccentTests
         foreach (var color in Chosen())
         {
             DesktopLook look = new(new Appearance { IsDark = isDark, Accent = color });
-            foreach (var behind in (Color[])[look.Role(ColorRole.Panel), look.Box, look.Sidebar, look.Pane, look.TitleBar.Top])
+            foreach (var behind in (Color[])[look.Role(ColorRole.Panel), look.Box, look.Sidebar, look.Pane, look.TitleBar.Top, look.Card, .. OnDrawer(look)])
             {
                 var ratio = Contrast.Between(look.Accent.Middle, behind);
                 Assert.True(ratio >= Contrast.ForShapes, $"{color} on {behind} is {ratio:0.00} to 1.");
             }
         }
     }
+
+    // The lightest and darkest a drawer's glass can come out, over any wallpaper.
+    private static IEnumerable<Color> OnDrawer(DesktopLook look) =>
+        [Paint.Over(Color.Black, look.DrawerGlass!.Value.Tint), Paint.Over(Color.White, look.DrawerGlass!.Value.Tint)];
 
     [Fact]
     public void BlueComesOutAsTheMockupHasIt()

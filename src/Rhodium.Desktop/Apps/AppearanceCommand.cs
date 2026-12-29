@@ -56,6 +56,7 @@ public sealed class AppearanceCommand(Wallpapers wallpapers) : IShellCommand
         Either("corners", Current.HasSquareCorners, "square", "round", isSquare => Current with { HasSquareCorners = isSquare }),
         Either("transparency", Current.HasTransparency, "on", "off", isOn => Current with { HasTransparency = isOn }),
         Either("menubar", Current.HasGlassMenuBar, "glass", "solid", isGlass => Current with { HasGlassMenuBar = isGlass }),
+        Either("motion", Current.HasMotion, "on", "off", isOn => Current with { HasMotion = isOn }),
     ];
 
     private static Setting Either(string name, bool now, string yes, string no, Func<bool, Appearance> with) =>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A status item with controls under it. -->
+<Interface version="1">
+  <StatusItem name="lampItem" string="lamp" image="circle.png" width="268" height="88"/>
+
+  <String name="lamp" table="1" key="lamp"/>
+  <String name="brightness" table="1" key="brightness"/>
+
+  <VStack x="12" y="12" right="12">
+    <HStack><Text string="brightness"/><Text name="lampSays" text="40" alignment="right" style="dim"/></HStack>
+    <Slider name="lampLevel" min="0" max="100" value="40"/>
+  </VStack>
+</Interface>

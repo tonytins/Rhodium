@@ -19,6 +19,7 @@ namespace Rhodium.Desktop.Apps;
 /// </code>
 /// <para>What else a window can do is in <see cref="AppWindow"/>.</para>
 /// <code>
+/// foundation.notify("The download finished.")
 /// foundation.ui.alert({ title = "Delete Notes?", text = "It can't be undone.", buttons = { "Delete", "Cancel" }, cancel = 2 },
 ///   function(button) if button == 1 then ... end end)
 /// </code>
@@ -42,19 +43,25 @@ internal static class UiLibrary
         state.PushCSharpFunction(lua => ShowAlert(lua, owner, host));
         state.SetField(-2, "alert");
         state.SetField(-2, "ui");
+        state.PushCSharpFunction(lua =>
+        {
+            var text = LuaText.Decode(lua.L_CheckString(1));
+            if (string.IsNullOrWhiteSpace(text))
+                return LuaArguments.Fail(lua, "foundation.notify needs something to say");
+            host.Notify(owner, text);
+            return 0;
+        });
+        state.SetField(-2, "notify");
         state.Pop(1);
     }
 
     private static int OpenWindow(ILuaState lua, LuaOwner owner, Bundle app, AppWindows host, StringTables tables)
     {
-        if (host.IsFull(owner))
-            return Full(lua, "open");
-
         var path = LuaText.Decode(lua.L_CheckString(1));
         if (!SystemDirectory.IsValidPath(path))
             return LuaArguments.Fail(lua, $"foundation.ui.open needs a file in Contents/Resources, such as \"main.uix\", not \"{path}\"");
 
-        var title = app.Name;
+        string? title = null;
         if (lua.Type(2) == LuaType.LUA_TTABLE)
         {
             if (lua.GetField(2, "title") == LuaType.LUA_TSTRING)
@@ -88,6 +95,17 @@ internal static class UiLibrary
         foreach (var problem in tables.Problems.Skip(knownProblems))
             host.Log($"{app.Name}: {problem}");
 
+        if (document.Window.Kind == DocumentKind.Window && host.IsFull(owner, alerts: false))
+        {
+            host.RefuseWindow(owner);
+            return LuaArguments.Fail(lua, $"foundation.ui.open: {AppWindows.MostWindows} windows are open, which is the most an app can have");
+        }
+
+        // One that lands on someone's work, and takes the keyboard, isn't an app's to spring on them.
+        if (document.Window.Kind == DocumentKind.Drawer && !host.IsAnswering)
+            return LuaArguments.Fail(lua, $"{path}: a <Drawer> only opens in answer to something someone did, such as pressing a button");
+        if (document.Window.Kind == DocumentKind.StatusItem && host.HasStatusItem(owner))
+            return LuaArguments.Fail(lua, $"{path}: {app.Name} already has a <StatusItem>, and an app has one");
         if (document.Window.Kind == DocumentKind.Panel)
         {
             // It's over every window, so it's for an app that's trusted with the system.
@@ -97,14 +115,14 @@ internal static class UiLibrary
                 return LuaArguments.Fail(lua, $"{path}: {already.Title} already has the panel, and there's only one");
         }
 
-        new AppWindow(owner, host, app, title, document, path).PushTable(lua);
+        new AppWindow(owner, host, app, title ?? document.Window.Status?.Title ?? app.Name, document, path).PushTable(lua);
         return 1;
     }
 
     private static int ShowAlert(ILuaState lua, LuaOwner owner, AppWindows host)
     {
-        if (host.IsFull(owner))
-            return Full(lua, "alert");
+        if (host.IsFull(owner, alerts: true))
+            return LuaArguments.Fail(lua, $"foundation.ui.alert: {AppWindows.MostWindows} alerts are open, which is the most an app can have");
         if (lua.Type(1) != LuaType.LUA_TTABLE)
             return LuaArguments.Fail(lua, "foundation.ui.alert needs a table, such as { title = \"Delete Notes?\" }");
         if (!lua.IsNoneOrNil(2) && lua.Type(2) != LuaType.LUA_TFUNCTION)
@@ -153,6 +171,7 @@ internal static class UiLibrary
             if (reference is not { } function)
                 return;
 
+            host.IsAnswering = true;
             owner.Call(function, state =>
             {
                 state.PushInteger(answer + 1);
@@ -161,6 +180,7 @@ internal static class UiLibrary
                 state.PushString(LuaText.Encode(typed));
                 return 2;
             }, host.Output, directory, ScriptStop.After(AppWindows.HandlerLimit));
+            host.IsAnswering = false;
             if (!owner.IsDisposed)
                 owner.Interpreter.State.L_Unref(LuaDef.LUA_REGISTRYINDEX, function);
         }, Field(lua, "field"));
@@ -207,7 +227,4 @@ internal static class UiLibrary
         lua.Pop(1);
         return buttons;
     }
-
-    private static int Full(ILuaState lua, string function) =>
-        LuaArguments.Fail(lua, $"foundation.ui.{function}: {AppWindows.MostWindows} windows are open, which is the most an app can have");
 }

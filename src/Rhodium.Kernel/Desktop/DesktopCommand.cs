@@ -102,7 +102,7 @@ internal sealed class DesktopCommand(
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard,
-            (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp));
+            (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp), appWindows.Notifications);
         session.Show(session.Look, wallpapers.For(session.Look, canvas.Width, canvas.Height));
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");

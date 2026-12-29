@@ -23,7 +23,25 @@ public enum DocumentKind
 
     /// <summary><c>&lt;Panel&gt;</c>, a strip at the bottom of the screen that's as big as the shelf on it.</summary>
     Panel,
+
+    /// <summary><c>&lt;Drawer&gt;</c>, which slides in from a side of the screen and is as tall as there's room for.</summary>
+    Drawer,
+
+    /// <summary><c>&lt;StatusItem&gt;</c>, at the right of the menu bar. What's in the document opens under it.</summary>
+    StatusItem,
 }
+
+/// <summary>Which side of the screen a drawer comes from.</summary>
+public enum DrawerEdge
+{
+    Right,
+    Left,
+}
+
+/// <summary>What a status item is in the menu bar, before anything opens under it.</summary>
+/// <param name="Name">What code hears when it's clicked, for one that opens nothing itself.</param>
+/// <param name="Image">A picture in the app's resources, or <see langword="null"/>.</param>
+public sealed record StatusFace(string? Name, string Title, string? Image);
 
 /// <summary>The window an interface is for. Its size is what's inside it, without the title bar.</summary>
 /// <param name="MinWidth">The narrowest it can be made.</param>
@@ -32,6 +50,12 @@ public sealed record DocumentWindow(int Width, int Height, bool IsResizable, int
 {
     /// <summary>What it is, since not everything with a size is a window.</summary>
     public DocumentKind Kind { get; init; }
+
+    /// <summary>Where a drawer comes from.</summary>
+    public DrawerEdge Edge { get; init; }
+
+    /// <summary>What a status item shows in the menu bar, or <see langword="null"/> for anything else.</summary>
+    public StatusFace? Status { get; init; }
 }
 
 /// <summary>An interface as its document describes it: complete, checked, and never changed after it's read.</summary>

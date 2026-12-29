@@ -162,7 +162,10 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `KeyboardOwner` | Who gets a key |
 | `MenuBar` | Which menus are open, which line is lit, and which was chosen |
 | `StandardMenus` | What's in the menu bar for the window in front |
-| `WindowManager` | Which windows are open or minimized, their order, where they are, which wait on an alert, and the panel |
+| `NotificationCenter` | Which notification shows, for how long, and which are kept |
+| `OpenDrawer` | Which drawer is open, or which status item's controls, how far it has slid, and when it has arrived |
+| `HistoryDrawer` | What the notification history shows, and how far it's scrolled |
+| `WindowManager` | Which windows are open or minimized, their order, where they are, which wait on an alert, the panel, the drawer, and status items |
 | `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
@@ -172,17 +175,18 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
 **A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open;
-the desktop's own keys; the panel, while the keyboard is on it; a menu's shortcut; then the window in front. In the window, the
+the desktop's own keys; the panel, while the keyboard is on it; what's open at the side, unless an alert is in front; a menu's shortcut; then the window in front. In the window, the
 control with the keyboard comes first, then the buttons.
 
 | Key | Does |
 | --- | --- |
-| F10 | Opens the menu bar |
+| F10 | Opens the menu bar. Left from there goes to the bell and the status items |
 | Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back |
 | Ctrl+Alt+arrow | Moves the window in front. With Shift, resizes it |
 | Ctrl+Alt+Tab | Goes to the Dock, or back |
 | Ctrl+M | Minimizes the window in front |
-| Ctrl+W, Ctrl+Q | Closes the window, or quits its app |
+| Ctrl+W, Ctrl+Q | Closes the window, or quits its app. A drawer that's open closes first |
+| Escape | Closes what's open at the side |
 
 - **A frame** takes what the mouse and keyboard did, updates, then draws if anything looks different. Drawing changes nothing.
   With nothing new, the processor sleeps until the next interrupt.
@@ -194,7 +198,7 @@ control with the keyboard comes first, then the buttons.
   can't be read is reported on the serial port and left out.
 - **The wheel** scrolls whatever is under the pointer, in any window, and leaves the order of the windows alone.
 - **Glass** is what's behind it, blurred, with a tint strong enough that what's on it reads over any wallpaper. `Frosting` keeps each
-  blur and works it out again only when what's behind changes.
+  blur and works it out again only when what's behind changes. A drawer's is worked out once, for where it comes to rest.
 - **A change to the look** made in a window shows with the next frame. A wallpaper is read then, or as the desktop opens, which takes
   about half a second, and is kept at the size of the screen.
 - **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
@@ -209,6 +213,13 @@ control with the keyboard comes first, then the buttons.
   ends. That only counts for an app in `/mnt/system`. When it crashes, its error is at the prompt and there's no alert.
 - **A window that's minimized** is still open: its app hears nothing of it, and what changes in it shows once it's back. Dock and the
   Window menu both bring it back, so it can be reached if Dock can't run.
+- **A drawer, or what's under a status item,** is one thing at a time, over the windows and under alerts and the menu bar. A click
+  outside closes it once the click is over, so the button that opened it can close it. The notification history is one, drawn by
+  the system, since the format has no scrolling page yet.
+- **A notification** goes through `NotificationCenter`, whoever sent it. The kernel makes one for as long as it runs, so the history
+  outlasts a visit to the prompt.
+- **One window too many** is refused and said once. It isn't held against the app when someone asked for it, since crashing the
+  app would take the other hundred along. An app that opens them by itself still crashes.
 - **An app opens another** by asking. It happens between frames, so neither one's code runs inside the other's, and an alert says
   when it can't.
 - **An alert** holds up its own app's windows and no others. The system's hold up nothing.

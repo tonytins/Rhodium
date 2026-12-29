@@ -2,6 +2,7 @@ using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Strings;
 using Rhodium.Kernel.Desktop;
@@ -103,7 +104,8 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         WindowManager windows = new();
         DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
         Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
-        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings) { LoadPicture = PngLoader.Load };
+        NotificationCenter notifications = new(() => system.WallClock.Now);
+        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings) { LoadPicture = PngLoader.Load, Notifications = notifications };
         Clipboard clipboard = new();
         Wallpapers wallpapers = new(paths.Wallpapers, PngLoader.Load);
         AppearanceCommand appearance = new(wallpapers);

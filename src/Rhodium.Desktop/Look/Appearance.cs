@@ -22,6 +22,9 @@ public sealed record Appearance
     /// <summary>Whether the menu bar is glass too, where there's any.</summary>
     public bool HasGlassMenuBar { get; init; }
 
+    /// <summary>Whether drawers slide. Without it, they're there at once.</summary>
+    public bool HasMotion { get; init; } = true;
+
     /// <summary>The name of the picture behind the windows, or <see langword="null"/> for a plain colour.</summary>
     public string? Wallpaper { get; init; } = "Charger";
 }

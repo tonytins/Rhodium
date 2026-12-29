@@ -25,8 +25,18 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     private const int TitleRoom = 9;
     private const int MostTitleWidth = 180;
 
+    // The right end is closer together, and what's in it isn't a word.
+    private const int ItemRoom = 7;
+    private const int BellRoom = 11;
+    private const int ClockRoom = 5;
+
+    /// <summary>How far across a status item's picture is, and the room between it and its title.</summary>
+    public const int PictureSize = 16;
+    public const int PictureGap = 5;
+
     private readonly List<OpenMenu> open = [];
     private Rect[] titles = [];
+    private int pressing = -1;
     private bool wasOpenOnPress;
     private int restingOn = -1;
     private OpenMenu? restingIn;
@@ -34,10 +44,19 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
 
     public IReadOnlyList<BarMenu> Menus { get; private set; } = [];
 
+    /// <summary>What's at the right, from left to right: status items, then the bell. Places are counted on from the menus.</summary>
+    public IReadOnlyList<BarMenu> Items { get; private set; } = [];
+
+    /// <summary>The time, in words, or empty when nobody knows it.</summary>
+    public string Clock { get; private set; } = "";
+
+    /// <summary>Where the time goes. It isn't something to click.</summary>
+    public Rect ClockArea { get; private set; }
+
     /// <summary>The open menu and its submenus, from the bar out.</summary>
     public IReadOnlyList<OpenMenu> Open => open;
 
-    /// <summary>Which menu is open, or -1.</summary>
+    /// <summary>Which menu is open, or which button the keyboard is on, or -1.</summary>
     public int OpenIndex { get; private set; } = -1;
 
     public bool IsOpen => OpenIndex >= 0;
@@ -45,7 +64,10 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     /// <summary>Whether something changed how it looks since this was last cleared.</summary>
     public bool NeedsDrawing { get; set; } = true;
 
-    /// <summary>Where each title is.</summary>
+    /// <summary>The button that the mouse went down on and is still on, or -1.</summary>
+    public int Pushed { get; private set; } = -1;
+
+    /// <summary>Where each title is, the ones at the right included. One there was no room for is empty.</summary>
     public IReadOnlyList<Rect> Titles => titles;
 
     /// <summary>Puts other menus in the bar, closing any that's open.</summary>
@@ -53,9 +75,47 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     {
         Close();
         Menus = menus;
-        titles = new Rect[menus.Count];
+        Arrange();
+    }
+
+    /// <summary>Puts other things at the right, closing any that's open.</summary>
+    public void ShowItems(IReadOnlyList<BarMenu> items)
+    {
+        if (OpenIndex >= Menus.Count || pressing >= Menus.Count)
+            Close();
+        Items = items;
+        Arrange();
+    }
+
+    /// <summary>Changes the time. A menu that's open stays open.</summary>
+    public void ShowClock(string clock)
+    {
+        if (clock == Clock)
+            return;
+        Clock = clock;
+        Arrange();
+    }
+
+    /// <summary>Where something in the bar is, or empty when it isn't there.</summary>
+    public Rect PlaceOf(BarMenu item)
+    {
+        for (var index = 0; index < Items.Count; index++)
+        {
+            if (Items[index] == item)
+                return titles[Menus.Count + index];
+        }
+
+        return default;
+    }
+
+    private BarMenu At(int index) => index < Menus.Count ? Menus[index] : Items[index - Menus.Count];
+
+    private void Arrange()
+    {
+        var menus = Menus;
+        titles = new Rect[menus.Count + Items.Count];
         var x = SideRoom;
-        for (var index = 0; index < titles.Length; index++)
+        for (var index = 0; index < menus.Count; index++)
         {
             var width = menus[index].Kind == BarTitle.System
                 ? DesktopLook.SystemMarkSize
@@ -64,27 +124,58 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
             x = titles[index].Right;
         }
 
+        // From the right end in, so what there's no room for is what's nearest the menus.
+        var right = screen.Right;
+        ClockArea = default;
+        for (var index = Items.Count - 1; index >= 0; index--)
+        {
+            var width = Items[index].Kind == BarTitle.Bell ? Bell.Width + ItemRoom + BellRoom : WidthOf(Items[index]) + (ItemRoom * 2);
+            if (right - width < x)
+                break;
+            right -= width;
+            titles[menus.Count + index] = new Rect(right, 0, width, DesktopLook.MenuBarHeight);
+            if (Items[index].Kind != BarTitle.Bell || Clock.Length == 0)
+                continue;
+
+            var clock = typeface.Measure(Clock, OpenMenu.TextSize) + 1 + (ClockRoom * 2);
+            if (right - clock < x)
+                break;
+            right -= clock;
+            ClockArea = new Rect(right + ClockRoom, 0, clock - (ClockRoom * 2), DesktopLook.MenuBarHeight);
+        }
+
         NeedsDrawing = true;
+    }
+
+    private int WidthOf(BarMenu item)
+    {
+        var words = item.Title.Length == 0 ? 0 : Math.Min(MostTitleWidth, typeface.Measure(item.Title, OpenMenu.TextSize) + 1);
+        return item.Picture is null ? words : PictureSize + (words == 0 ? 0 : words + PictureGap);
     }
 
     /// <summary>Where a title's words go.</summary>
     public static Rect Inside(Rect title) => title.Inset(TitleRoom, 0);
 
+    /// <summary>Where what's in something at the right goes.</summary>
+    public static Rect InsideItem(Rect title) => title.Inset(ItemRoom, 0);
+
     /// <summary>The line with a shortcut, whether or not it's turned off.</summary>
     public MenuLine? Find(KeyPress key)
     {
-        if (key.Key != DesktopKey.Character || !(key.Control || key.Alt))
-            return null;
-
-        Shortcut shortcut = new(char.ToLowerInvariant(key.Character), key.Control, key.Shift, key.Alt);
         foreach (var menu in Menus)
         {
-            if (FindIn(menu.Lines, shortcut, isOff: false) is { } found)
+            if (FindIn(menu.Lines, key) is { } found)
                 return found;
         }
 
         return null;
     }
+
+    /// <summary>The line with a shortcut in some of a menu's lines, whether or not it's turned off.</summary>
+    public static MenuLine? FindIn(IReadOnlyList<MenuLine> lines, KeyPress key) =>
+        key.Key == DesktopKey.Character && (key.Control || key.Alt)
+            ? FindIn(lines, new Shortcut(char.ToLowerInvariant(key.Character), key.Control, key.Shift, key.Alt), isOff: false)
+            : null;
 
     // What's in a submenu that's turned off is turned off too.
     private static MenuLine? FindIn(IReadOnlyList<MenuLine> lines, Shortcut shortcut, bool isOff)
@@ -102,8 +193,8 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
 
     public void Close()
     {
-        NeedsDrawing |= IsOpen;
-        OpenIndex = -1;
+        NeedsDrawing |= IsOpen || pressing >= 0;
+        OpenIndex = pressing = Pushed = -1;
         open.Clear();
         StopResting();
     }
@@ -116,7 +207,13 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     {
         wasOpenOnPress = IsOpen;
         var title = TitleAt(x, y);
-        if (title >= 0 && title != OpenIndex)
+        if (title >= 0 && At(title).IsButton)
+        {
+            Close();
+            pressing = Pushed = title;
+            NeedsDrawing = true;
+        }
+        else if (title >= 0 && title != OpenIndex)
         {
             wasOpenOnPress = false;
             OpenAt(title, isLit: false);
@@ -130,13 +227,21 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     /// <summary>The mouse moved while a menu is open, whether or not its button is down.</summary>
     public void PointerMoved(int x, int y, TimeSpan now)
     {
-        if (!IsOpen)
+        var title = TitleAt(x, y);
+        if (pressing >= 0)
+        {
+            var pushed = title == pressing ? title : -1;
+            NeedsDrawing |= pushed != Pushed;
+            Pushed = pushed;
+        }
+
+        // With no menu open, there's only a button that the keyboard is on.
+        if (open.Count == 0)
             return;
 
-        var title = TitleAt(x, y);
         if (title >= 0)
         {
-            if (title != OpenIndex)
+            if (title != OpenIndex && !At(title).IsButton)
                 OpenAt(title, isLit: false);
             return;
         }
@@ -172,7 +277,14 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     /// <returns>The line that was chosen.</returns>
     public MenuLine? PointerUp(int x, int y)
     {
-        if (!IsOpen)
+        if (pressing >= 0)
+        {
+            var button = pressing;
+            Close();
+            return TitleAt(x, y) == button ? Press(button) : null;
+        }
+
+        if (open.Count == 0)
             return null;
 
         if (TitleAt(x, y) >= 0)
@@ -218,6 +330,9 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
 
         StopResting();
         NeedsDrawing = true;
+        if (open.Count == 0)
+            return PressOnButton(key);
+
         var menu = open[^1];
         switch (key.Key)
         {
@@ -231,13 +346,13 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
                 OpenSubmenu(isLit: true);
                 break;
             case DesktopKey.Right:
-                OpenAt((OpenIndex + 1) % Menus.Count, isLit: true);
+                OpenAt(Next(1), isLit: true);
                 break;
             case DesktopKey.Left or DesktopKey.Escape when open.Count > 1:
                 CloseAfter(open.Count - 2);
                 break;
             case DesktopKey.Left:
-                OpenAt((OpenIndex + Menus.Count - 1) % Menus.Count, isLit: true);
+                OpenAt(Next(-1), isLit: true);
                 break;
             case DesktopKey.Escape or DesktopKey.F10:
                 Close();
@@ -252,6 +367,39 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
         }
 
         return null;
+    }
+
+    // The keyboard is on something with nothing to drop down.
+    private MenuLine? PressOnButton(KeyPress key)
+    {
+        switch (key.Key)
+        {
+            case DesktopKey.Left or DesktopKey.Right:
+                OpenAt(Next(key.Key == DesktopKey.Left ? -1 : 1), isLit: true);
+                return null;
+            case DesktopKey.Enter or DesktopKey.Down:
+            case DesktopKey.Character when key.Character == ' ':
+                var button = OpenIndex;
+                Close();
+                return Press(button);
+            case DesktopKey.Escape or DesktopKey.F10:
+                Close();
+                return null;
+            default:
+                return null;
+        }
+    }
+
+    private MenuLine Press(int button) => new(At(button).Title) { Chosen = At(button).Pressed };
+
+    // The next one along that there was room for, going around past the end.
+    private int Next(int step)
+    {
+        var next = OpenIndex;
+        do
+            next = (next + step + titles.Length) % titles.Length;
+        while (titles[next].IsEmpty && next != OpenIndex);
+        return next;
     }
 
     private MenuLine? Choose(bool isLit)
@@ -271,14 +419,16 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     private void OpenAt(int index, bool isLit)
     {
         Close();
-        if (index >= Menus.Count)
+        if (index >= titles.Length)
             return;
 
         OpenIndex = index;
-        open.Add(OpenMenu.Under(titles[index], Menus[index].Lines, typeface, screen));
+        NeedsDrawing = true;
+        if (At(index).IsButton)
+            return;
+        open.Add(OpenMenu.Under(titles[index], At(index).Lines, typeface, screen));
         if (isLit)
             open[0].Move(1);
-        NeedsDrawing = true;
     }
 
     private void OpenSubmenu(bool isLit)

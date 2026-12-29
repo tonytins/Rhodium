@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A status item with a menu under it. The system adds the last line. -->
+<Interface version="1">
+  <StatusItem string="lamp"/>
+
+  <String name="lamp" table="1" key="lamp"/>
+  <String name="on" table="1" key="lampOn"/>
+  <String name="off" table="1" key="lampOff"/>
+
+  <Menu string="lamp">
+    <MenuItem name="lampOn" string="on"/>
+    <MenuItem name="lampOff" string="off"/>
+  </Menu>
+</Interface>

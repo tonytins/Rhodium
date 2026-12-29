@@ -24,6 +24,7 @@ namespace Rhodium.Desktop.Apps;
 /// window:append("log", { { text = "ls: ", role = "warning" }, { text = "there's no folder there\n" } })
 /// window:clear("log")
 /// window:setTitle("Sheep")
+/// window:isInFront()                           -- whether it has the keyboard
 /// window:onClose(function() return false end)   -- stays open
 /// </code>
 /// </remarks>
@@ -95,6 +96,11 @@ internal sealed class AppWindow
         {
             host.Windows.Rename(window, call.Text(2));
             return 0;
+        });
+        Add(lua, "isInFront", (state, _) =>
+        {
+            state.PushBoolean(host.Windows.Front == window);
+            return 1;
         });
         Add(lua, "onClose", (state, call) =>
         {
@@ -188,8 +194,10 @@ internal sealed class AppWindow
 
     private int On(ILuaState lua, LuaArguments call)
     {
-        var name = MenuEntry(call) is MenuItem item ? item.Name : Find<InterfaceElement>(call).Name!;
-        if (MenuEntry(call) is null && (!CanUse(View.Document.Find(name)!) || View.Document.Find(name) is ProgressBarElement))
+        // A status item that opens nothing is a button itself.
+        var isItem = View.Document.Window.Status?.Name == call.Text(2);
+        var name = isItem ? call.Text(2) : MenuEntry(call) is MenuItem item ? item.Name : Find<InterfaceElement>(call).Name!;
+        if (!isItem && MenuEntry(call) is null && (!CanUse(View.Document.Find(name)!) || View.Document.Find(name) is ProgressBarElement))
             return call.Fail($"never hears from \"{name}\" in {path}");
         if (lua.Type(3) != LuaType.LUA_TFUNCTION)
             return call.Fail($"needs a function for \"{name}\"");
@@ -460,11 +468,14 @@ internal sealed class AppWindow
         if (isClosed || owner.IsDisposed || !handlers.TryGetValue(happened.Name, out var reference))
             return;
 
+        // A region changes size without anyone touching it.
+        host.IsAnswering = happened.Kind != ViewEventKind.Resized;
         owner.Call(reference, lua =>
         {
             PushEvent(lua, happened);
             return 1;
         }, host.Output, workingDirectory, ScriptStop.After(AppWindows.HandlerLimit));
+        host.IsAnswering = false;
     }
 
     // One that fails doesn't keep its window open, or a mistake would leave no way to close it.

@@ -177,11 +177,12 @@ public sealed class FramePainter : IPainter
         }
     }
 
-    public void Frost(Rect area, Corners corners, int blur, Shadow? shadow)
+    public void Frost(Rect area, Corners corners, int blur, Shadow? shadow, Rect? rest = null)
     {
         // What's behind is read before the shadow goes on, or it would darken the glass from inside.
-        var seen = area.Intersect(clip);
-        var frosted = seen.IsEmpty ? null : frosting.Of(pixels, width, seen, blur);
+        var whole = (rest ?? area).Intersect(clip);
+        var seen = area.Intersect(whole);
+        var frosted = seen.IsEmpty ? null : frosting.Of(pixels, width, whole, blur);
         if (shadow is not null)
             DrawShadow(area, shadow);
         if (frosted is null)
@@ -189,7 +190,7 @@ public sealed class FramePainter : IPainter
 
         KeepCorners(area, corners);
         for (var y = seen.Y; y < seen.Bottom; y++)
-            frosted.AsSpan((y - seen.Y) * seen.Width, seen.Width).CopyTo(pixels.AsSpan((y * width) + seen.X, seen.Width));
+            frosted.AsSpan(((y - whole.Y) * whole.Width) + seen.X - whole.X, seen.Width).CopyTo(pixels.AsSpan((y * width) + seen.X, seen.Width));
         RoundCorners();
     }
 

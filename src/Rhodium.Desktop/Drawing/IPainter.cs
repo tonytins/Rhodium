@@ -26,7 +26,11 @@ public interface IPainter
 
     /// <summary>Blurs what's behind an area, with its corners rounded, and draws a shadow around it that doesn't show through.</summary>
     /// <param name="blur">How far the blur reaches.</param>
-    void Frost(Rect area, Corners corners, int blur, Shadow? shadow);
+    /// <param name="rest">
+    /// Where something that's sliding will come to rest, or <see langword="null"/> when it isn't. What's behind that is blurred once, for
+    /// every step of the way there.
+    /// </param>
+    void Frost(Rect area, Corners corners, int blur, Shadow? shadow, Rect? rest = null);
 
     /// <summary>Draws a line, a pixel wide, just inside an area.</summary>
     void Outline(Rect area, Corners corners, Color color);
