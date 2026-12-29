@@ -7,10 +7,13 @@ namespace Rhodium.Desktop.Menus;
 
 /// <summary>
 /// Puts the menu bar together: the system's menu, the app's own, then the standard ones with what the front window's document
-/// adds to them. Every window has a way to be closed here, and every app a way to be quit.
+/// adds to them, then the windows that are minimized. Every window has a way to be closed here, and every app a way to be quit.
 /// </summary>
 internal static class StandardMenus
 {
+    // Newest first. The panel has the rest, and opening an app brings back everything of its own.
+    private const int MostMinimized = 20;
+
     /// <param name="front">The window in front, or <see langword="null"/>.</param>
     /// <param name="leave">Goes back to the prompt.</param>
     /// <param name="desktopApp">The app that's always a menu away, or <see langword="null"/>.</param>
@@ -25,7 +28,11 @@ internal static class StandardMenus
         system.Add(new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = leave });
         List<BarMenu> menus = [new("Rh", BarTitle.System, system)];
         if (front is null)
+        {
+            if (windows.Minimized.Count > 0)
+                menus.Add(new(text["window"], BarTitle.Plain, [.. Minimized(windows)]));
             return menus;
+        }
 
         if (front.App is { } app)
         {
@@ -51,6 +58,19 @@ internal static class StandardMenus
                 menus.Add(new(menu.Title, BarTitle.Plain, Lines(front, menu.Entries)));
         }
 
+        List<MenuLine> window =
+        [
+            new(text["minimize"])
+            {
+                Shortcut = Control('m'),
+                Chosen = () => windows.Minimize(front),
+                Disabled = () => !front.CanMinimize,
+            },
+        ];
+        if (windows.Minimized.Count > 0)
+            window.AddRange([MenuLine.Separator, .. Minimized(windows)]);
+        menus.Add(new(text["window"], BarTitle.Plain, window));
+
         AddStandard(MenuRole.Help, "help");
         return menus;
 
@@ -62,6 +82,9 @@ internal static class StandardMenus
                 menus.Add(new(text[title], BarTitle.Plain, lines));
         }
     }
+
+    private static IEnumerable<MenuLine> Minimized(WindowManager windows) => windows.Minimized.Reverse().Take(MostMinimized)
+        .Select(window => new MenuLine(window.Title) { Chosen = () => windows.Raise(window) });
 
     // What can be done with text, in any window that has some to do it with. It works on whatever the keyboard is on.
     private static IEnumerable<MenuLine> Editing(InterfaceView view, DesktopText text, Clipboard clipboard)

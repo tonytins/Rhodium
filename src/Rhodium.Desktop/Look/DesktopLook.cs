@@ -38,8 +38,8 @@ public sealed class DesktopLook
     /// <summary>How far across the corner that resizes a window is.</summary>
     public const int GripSize = 16;
 
-    /// <summary>What a click has to land on to close a window, across from its left, which is easier to hit than the button is.</summary>
-    public const int CloseTargetWidth = 28;
+    /// <summary>How much of the title bar's left is for a window's own buttons.</summary>
+    public const int WindowButtonsWidth = 45;
 
     /// <summary>How far across a window's own buttons are.</summary>
     public const int WindowButtonSize = 11;
@@ -75,6 +75,8 @@ public sealed class DesktopLook
 
     public Face CloseButton => palette.CloseButton;
 
+    public Face MinimizeButton => palette.MinimizeButton;
+
     /// <summary>A window's own button when the window is behind another.</summary>
     public Face WindowButtonBehind => palette.WindowButtonBehind;
 
@@ -88,6 +90,12 @@ public sealed class DesktopLook
         new(palette.Chrome) { Stripe = Appearance.HasPinstripes ? palette.Pinstripe : default };
 
     public Paint MenuBar => palette.TitleBar;
+
+    /// <summary>What's under the icons of a panel.</summary>
+    public Paint Panel => new(palette.Chrome) { FirstRow = palette.PanelEdge };
+
+    /// <summary>The mark under what's open on a shelf.</summary>
+    public Color OpenMark => palette.Text;
 
     public Color Sidebar => palette.Sidebar;
 
@@ -132,9 +140,13 @@ public sealed class DesktopLook
 
     public Corners ControlCorners => Corners.All(4);
 
+    public Corners PanelCorners => Corners.All(16);
+
     public Corners ReadoutCorners => Corners.All(3);
 
     public Shadow FrontShadow { get; } = new(Blur: 10, Drop: 12, Inset: 5, Strength: 110);
+
+    public Shadow PanelShadow { get; } = new(Blur: 8, Drop: 7, Inset: 3, Strength: 90);
 
     public Shadow BehindShadow { get; } = new(Blur: 6, Drop: 6, Inset: 3, Strength: 60);
 

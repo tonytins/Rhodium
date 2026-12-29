@@ -1,10 +1,18 @@
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
+using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Windows;
 
-/// <summary>A window: an interface with a frame, a title, and a button that closes it.</summary>
+/// <summary>A button of a window's own, at the left of its title bar.</summary>
+internal enum WindowButton
+{
+    Close,
+    Minimize,
+}
+
+/// <summary>A window: an interface with a frame, a title, and buttons that close and minimize it.</summary>
 public sealed class DesktopWindow
 {
     public DesktopWindow(string title, InterfaceView view)
@@ -18,6 +26,15 @@ public sealed class DesktopWindow
     public string Title { get; private set; }
 
     public InterfaceView View { get; }
+
+    /// <summary>What the window manager knows it by, for code outside the desktop to name it with. No two are ever the same.</summary>
+    public int Id { get; internal set; }
+
+    /// <summary>Whether it's a panel, which stays at the bottom of the screen with no frame, and is never in front.</summary>
+    public bool IsPanel => View.Document.Window.Kind == DocumentKind.Panel;
+
+    /// <summary>Whether it can be minimized. An alert is there to be answered.</summary>
+    public bool CanMinimize => !IsAlert && !IsPanel;
 
     /// <summary>The app it belongs to, or <see langword="null"/> when it's the system's.</summary>
     public DesktopApp? App { get; init; }
@@ -54,23 +71,40 @@ public sealed class DesktopWindow
     public Rect Content => new(Area.X + SidebarWidth, Area.Y + BarHeight, View.Width, View.Height);
 
     /// <summary>The button that closes it, at the left of its title bar.</summary>
-    public Rect CloseButton => new(
-        Area.X + 9,
-        Area.Y + ((BarHeight - DesktopLook.WindowButtonSize) / 2),
-        DesktopLook.WindowButtonSize,
-        DesktopLook.WindowButtonSize);
+    public Rect CloseButton => ButtonAfter(0);
+
+    /// <summary>The button that minimizes it, beside the one that closes it. It's empty when it can't be.</summary>
+    public Rect MinimizeButton => CanMinimize ? ButtonAfter(1) : default;
 
     /// <summary>What a click has to land on to close it, which is easier to hit than the button is.</summary>
-    public Rect CloseTarget => new(Area.X, Area.Y, DesktopLook.CloseTargetWidth, BarHeight);
+    public Rect CloseTarget => new(Area.X, Area.Y, CloseButton.Right + (ButtonGap / 2) - Area.X, BarHeight);
+
+    /// <inheritdoc cref="CloseTarget"/>
+    public Rect MinimizeTarget =>
+        CanMinimize ? new(CloseTarget.Right, Area.Y, DesktopLook.WindowButtonsWidth - CloseTarget.Width, BarHeight) : default;
 
     /// <summary>What resizes it, in its bottom right corner. It's empty when the window keeps its size.</summary>
     public Rect Grip => View.Document.Window.IsResizable
         ? new(Area.Right - DesktopLook.GripSize, Area.Bottom - DesktopLook.GripSize, DesktopLook.GripSize, DesktopLook.GripSize)
         : default;
 
+    private const int ButtonGap = 6;
+
     private int BarHeight => InterfaceLayout.TitleBarHeight(View.Document);
 
     private int SidebarWidth => View.Document.Sidebar?.Width ?? 0;
+
+    /// <summary>Which of its own buttons a point is on.</summary>
+    internal WindowButton? ButtonAt(int x, int y) =>
+        CloseTarget.Contains(x, y) ? WindowButton.Close
+        : MinimizeTarget.Contains(x, y) ? WindowButton.Minimize
+        : null;
+
+    private Rect ButtonAfter(int others) => new(
+        Area.X + 9 + (others * (DesktopLook.WindowButtonSize + ButtonGap)),
+        Area.Y + ((BarHeight - DesktopLook.WindowButtonSize) / 2),
+        DesktopLook.WindowButtonSize,
+        DesktopLook.WindowButtonSize);
 
     /// <summary>Passes on what has happened in its view since the last time.</summary>
     internal void Report()
@@ -79,8 +113,8 @@ public sealed class DesktopWindow
             Reported?.Invoke(happened);
     }
 
-    /// <summary>Changes its title.</summary>
-    public void SetTitle(string title)
+    /// <summary>Changes its title. <see cref="WindowManager.Rename"/> does it for a window that's open.</summary>
+    internal void SetTitle(string title)
     {
         ArgumentNullException.ThrowIfNull(title);
         View.NeedsDrawing |= title != Title;

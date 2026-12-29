@@ -15,10 +15,24 @@ public sealed record SkippedAttribute(string Element, string Attribute, int Line
     public override string ToString() => $"line {Line}: <{Element}> has no {Attribute}, so it was skipped.";
 }
 
+/// <summary>What an interface opens as.</summary>
+public enum DocumentKind
+{
+    /// <summary><c>&lt;Window&gt;</c>.</summary>
+    Window,
+
+    /// <summary><c>&lt;Panel&gt;</c>, a strip at the bottom of the screen that's as big as the shelf on it.</summary>
+    Panel,
+}
+
 /// <summary>The window an interface is for. Its size is what's inside it, without the title bar.</summary>
 /// <param name="MinWidth">The narrowest it can be made.</param>
 /// <param name="MinHeight">The shortest it can be made.</param>
-public sealed record DocumentWindow(int Width, int Height, bool IsResizable, int MinWidth, int MinHeight);
+public sealed record DocumentWindow(int Width, int Height, bool IsResizable, int MinWidth, int MinHeight)
+{
+    /// <summary>What it is, since not everything with a size is a window.</summary>
+    public DocumentKind Kind { get; init; }
+}
 
 /// <summary>An interface as its document describes it: complete, checked, and never changed after it's read.</summary>
 public sealed class InterfaceDocument

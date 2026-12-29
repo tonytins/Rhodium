@@ -80,6 +80,9 @@ public sealed class Supervisor(Func<TimeSpan> clock)
     public TimeSpan? NextStart(string identifier) =>
         kept.TryGetValue(identifier, out var app) && FindApp(identifier) is null ? app.Next : null;
 
+    /// <summary>Whether an app is one that's started again whenever it ends.</summary>
+    public bool IsKept(string identifier) => kept.ContainsKey(identifier);
+
     /// <summary>Starts a process for an app, running its startup in it.</summary>
     /// <param name="policy">
     /// <see cref="RestartPolicy.Always"/> keeps the app: from now on it's started again whenever it ends, until

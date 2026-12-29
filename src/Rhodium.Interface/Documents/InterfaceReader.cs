@@ -34,6 +34,7 @@ public static class InterfaceReader
         new('q', Control: true, Shift: false, Alt: false),
         new('q', Control: true, Shift: true, Alt: false),
         new('w', Control: true, Shift: false, Alt: false),
+        new('m', Control: true, Shift: false, Alt: false),
     ];
 
     // Text that can be typed or copied brings the Edit menu's own.
@@ -138,10 +139,13 @@ public static class InterfaceReader
                         if (menus.Count > MostMenus)
                             throw new InterfaceException($"A document can have {MostMenus} menus.", menus[^1].Line);
                         break;
-                    case "Window" when window is not null:
-                        throw new InterfaceException("There's more than one <Window>.", element.Line);
+                    case "Window" or "Panel" when window is not null:
+                        throw new InterfaceException("There's more than one <Window> or <Panel>.", element.Line);
                     case "Window":
                         window = ReadWindow(child);
+                        break;
+                    case "Panel":
+                        window = ReadPanel(child);
                         break;
                     case "Toolbar" or "Sidebar":
                         var bar = ReadBar(child);
@@ -162,7 +166,8 @@ public static class InterfaceReader
             CheckEditingShortcuts();
 
             if (window is null)
-                throw new InterfaceException("There's no <Window>.", xml.Root.Line);
+                throw new InterfaceException("There's no <Window> or <Panel>.", xml.Root.Line);
+            CheckShelf(window.Kind, roots, menus);
             return new InterfaceDocument(
                 window, roots, [.. elements.Select(element => element!)], menus, skipped, missingStrings);
         }
@@ -201,6 +206,34 @@ public static class InterfaceReader
                 throw attributes.Problem("Its smallest size is bigger than its size.");
             attributes.Finish();
             return window;
+        }
+
+        // It's as big as its shelf, so it has nothing to say about itself.
+        private DocumentWindow ReadPanel(int index)
+        {
+            AttributeReader attributes = new(xml.Children[index], skipped);
+            RefuseContents(index);
+            RefusePlace(attributes, "It's as big as its <Shelf>", "width", "height");
+            attributes.Finish();
+            return new DocumentWindow(0, 0, IsResizable: false, 0, 0) { Kind = DocumentKind.Panel };
+        }
+
+        // A panel is never in front, so its menus could never be seen, and nothing else would have a place on it.
+        private void CheckShelf(DocumentKind kind, List<InterfaceElement> roots, List<InterfaceMenu> menus)
+        {
+            if (kind != DocumentKind.Panel)
+            {
+                if (roots.Find(root => root is ShelfElement) is { } stray)
+                    throw new InterfaceException("A <Shelf> can only be on a <Panel>.", stray.Line);
+                return;
+            }
+
+            if (roots.Find(root => root is not ShelfElement) is { } other)
+                throw new InterfaceException("A <Panel> only has a <Shelf> on it.", other.Line);
+            if (menus is [var menu, ..])
+                throw new InterfaceException("A <Panel> has no menus, since it's never in front.", menu.Line);
+            if (roots.Count != 1)
+                throw new InterfaceException("A <Panel> needs one <Shelf>.", roots.Count > 1 ? roots[1].Line : xml.Root.Line);
         }
 
         private void ReadString(int index)
@@ -421,15 +454,17 @@ public static class InterfaceReader
                 "List" or "Grid" => ReadItems(index, place, attributes),
                 "Slider" or "ProgressBar" => ReadRange(index, place, attributes),
                 "Region" => ReadRegion(index, place, attributes),
+                "Shelf" when holder == Holder.Window && !isInPane => ReadShelf(index, place, attributes),
+                "Shelf" => throw attributes.Problem("A <Shelf> can only be directly in <Interface>."),
                 "VStack" or "HStack" or "Box" => ReadStack(index, place, attributes, holder),
-                "Window" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
+                "Window" or "Panel" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
                     throw attributes.Problem($"A <{source.Name}> can only be directly in <Interface>."),
                 "Item" => throw attributes.Problem("An <Item> can only be in a <List> or a <Grid>."),
                 _ => throw attributes.Problem($"<{source.Name}> isn't something this can read."),
             };
 
             element = Place(element with { Name = UniqueName(attributes) }, attributes, holder);
-            if (element is TextEntryElement or ItemsElement or SliderElement or RegionElement && element.Name is null)
+            if (element is TextEntryElement or ItemsElement or SliderElement or RegionElement or ShelfElement && element.Name is null)
                 throw attributes.Problem($"A <{source.Name}> needs a name, which is how code uses it.");
             if (element is RegionElement { Height: null } and not { Y: not null, Bottom: not null })
                 throw attributes.Problem("A <Region> needs a height, since what's drawn in it doesn't give it one.");
@@ -456,6 +491,12 @@ public static class InterfaceReader
 
         private static InterfaceElement Place(InterfaceElement element, AttributeReader attributes, Holder holder)
         {
+            if (element is ShelfElement)
+            {
+                RefusePlace(attributes, "Its panel places it", "width", "height");
+                return element;
+            }
+
             element = element with { Width = attributes.Number("width", 0), Height = attributes.Number("height", 0) };
             if (element is StackElement && element.Height is not null)
                 throw attributes.Problem("A stack is as tall as what it holds, so it can't have a height.");
@@ -643,6 +684,12 @@ public static class InterfaceReader
         {
             RefuseContents(index);
             return new RegionElement { Line = attributes.Line, Index = place, HasFrame = attributes.Flag("frame", otherwise: true) };
+        }
+
+        private ShelfElement ReadShelf(int index, int place, AttributeReader attributes)
+        {
+            RefuseContents(index);
+            return new ShelfElement { Line = attributes.Line, Index = place };
         }
 
         private void CheckButton(ButtonElement button, AttributeReader attributes)

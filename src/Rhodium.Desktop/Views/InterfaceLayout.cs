@@ -48,9 +48,9 @@ internal sealed class InterfaceLayout
         areas = new Rect?[document.Elements.Count];
     }
 
-    /// <summary>How tall a window's title bar is.</summary>
+    /// <summary>How tall a window's title bar is. What isn't a window has none.</summary>
     public static int TitleBarHeight(InterfaceDocument document) =>
-        document.Toolbar is null ? DesktopLook.TitleBarHeight : DesktopLook.ToolbarHeight;
+        document.Window.Kind != DocumentKind.Window ? 0 : document.Toolbar is null ? DesktopLook.TitleBarHeight : DesktopLook.ToolbarHeight;
 
     /// <summary>Where each element goes, by its index, or <see langword="null"/> while it isn't shown.</summary>
     /// <param name="contents">What the elements hold now, since that can change.</param>
@@ -61,7 +61,7 @@ internal sealed class InterfaceLayout
         if (document.Sidebar is { Width: { } sidebarWidth } sidebar)
             layout.PlaceSidebar(sidebar, sidebarWidth, TitleBarHeight(document), height);
         if (document.Toolbar is { } toolbar)
-            layout.PlaceToolbar(toolbar, document.Sidebar is null ? DesktopLook.CloseTargetWidth : ToolbarPadding, width - ToolbarPadding);
+            layout.PlaceToolbar(toolbar, document.Sidebar is null ? DesktopLook.WindowButtonsWidth : ToolbarPadding, width - ToolbarPadding);
         layout.PlaceRoots(document.Roots, width, height);
         return layout.areas;
     }
@@ -70,7 +70,11 @@ internal sealed class InterfaceLayout
     {
         foreach (var element in roots)
         {
-            if (element is not PaneElement pane)
+            if (element is ShelfElement)
+            {
+                areas[element.Index] = new Rect(0, 0, width, height);
+            }
+            else if (element is not PaneElement pane)
             {
                 PlaceRoot(element, width, height);
             }

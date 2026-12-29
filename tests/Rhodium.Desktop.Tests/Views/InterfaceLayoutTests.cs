@@ -129,12 +129,12 @@ public sealed class InterfaceLayoutTests
             </Toolbar>
             """);
 
-        Assert.Equal(new Rect(28, -33, 30, 27), Area(view, "back"));
-        Assert.Equal(new Rect(57, -33, 30, 27), Area(view, "on"));
+        Assert.Equal(new Rect(45, -33, 30, 27), Area(view, "back"));
+        Assert.Equal(new Rect(74, -33, 30, 27), Area(view, "on"));
 
         // Its letters are 6 across, with 8 at each side and one for the edge.
         Assert.Equal(new Rect(363, -33, 29, 27), Area(view, "go"));
-        Assert.Equal(new Rect(95, -33, 260, 27), Area(view, "path"));
+        Assert.Equal(new Rect(112, -33, 243, 27), Area(view, "path"));
         Assert.True(view.TitleRoom.IsEmpty);
         Assert.Equal("path", view.ControlAt(200, -20)?.Name);
     }
@@ -145,7 +145,7 @@ public sealed class InterfaceLayoutTests
         var view = View("""<Toolbar><Button name="a" symbol="list"/></Toolbar>""");
 
         Assert.Equal(362, Area(view, "a").X);
-        Assert.Equal(new Rect(28, -38, 326, 38), view.TitleRoom);
+        Assert.Equal(new Rect(45, -38, 309, 38), view.TitleRoom);
 
         view.Resize(20, 100);
         Assert.Equal(0, view.TitleRoom.Width);

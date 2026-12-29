@@ -89,8 +89,8 @@ A case also fails when:
 
 ## Using the app
 
-Everything is done to the window in front, so once an app opens another, that's the one in use. Call these with a colon.
-Names are the ones in the `.uix`.
+Everything is done to the window in front, so once an app opens another, that's the one in use. A shelf is found wherever it is.
+Call these with a colon. Names are the ones in the `.uix`.
 
 | Call | What it does |
 | --- | --- |
@@ -99,7 +99,7 @@ Names are the ones in the `.uix`.
 | `app:type(text)` | Types, wherever the keyboard is. A line break is Enter |
 | `app:fill(name, text)` | Clicks a field or an area, and types in place of what it says. The toolbar's field needs `app:key("Enter")` after it |
 | `app:choose(name, item)` | Clicks an item in a list or a grid, by its name or what it says, scrolling to it first |
-| `app:open(name, item)` | Double-clicks one |
+| `app:open(name, item)` | Double-clicks one, or clicks one on a shelf |
 | `app:slide(name, value)` | Drags a slider as near to a value as it goes. Give it a `step`, or test its ends, to know exactly where that is |
 | `app:wait()` | Waits for the commands that windows are running, for up to 10 seconds |
 | `app:click(name, x, y)` | Clicks a point in a region, from its top left corner |
@@ -110,12 +110,12 @@ Names are the ones in the `.uix`.
 | `app:output(name)` | What an area with output shows, before what's typed |
 | `app:checked(name)` | Whether a button or menu item is checked |
 | `app:disabled(name)` | Whether a control or menu item is disabled, or is in a menu that is |
-| `app:items(name)` | What each item in a list or a grid says, as a table |
+| `app:items(name)` | What each item in a list, a grid, or a shelf says, as a table |
 | `app:chosen(name)` | What the chosen item says, or `nil` |
 | `app:value(name)` | What a slider or a progress bar is at |
 | `app:has(name)` | Whether the window has something with that name, and isn't hiding it in another pane |
 | `app:title()` | The window's title |
-| `app:windows()` | How many windows are open, alerts included |
+| `app:windows()` | How many windows are open, alerts and minimized ones included |
 | `app:printed()` | What the app and the system have written so far, as a table of lines |
 
 **In an alert,** a button goes by what it says, as in `app:press("Start Over")`. The words are `heading` and `message`, and its field is `field`.

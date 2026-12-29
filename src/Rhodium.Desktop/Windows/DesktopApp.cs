@@ -5,6 +5,9 @@ public sealed class DesktopApp(string name)
 {
     public string Name { get; } = name ?? throw new ArgumentNullException(nameof(name));
 
+    /// <summary>Where its icon is, or <see langword="null"/> when it has none.</summary>
+    public string? Icon { get; init; }
+
     public string? Version { get; init; }
 
     public string? Description { get; init; }

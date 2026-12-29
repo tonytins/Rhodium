@@ -42,6 +42,7 @@ public sealed class AppWindowsTests : IDisposable
         dialogs = TestDialogs.For(windows);
         appWindows = new AppWindows(windows, dialogs, held, log.Add);
         apps = new AppManager(root, new RuntimeCommands(_ => false), supervisor, addToApp: appWindows.AddTo);
+        appWindows.Opener = apps;
         session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
     }
 
@@ -58,13 +59,13 @@ public sealed class AppWindowsTests : IDisposable
         return apps.OpenApp("Counter", root, output);
     }
 
-    private void Write(string name, string script, string document = Counter, string needs = "")
+    private void Write(string name, string script, string document = Counter, string needs = "", string more = "", string? folder = null)
     {
-        var contents = Path.Combine(root, $"{name}.app", "Contents");
+        var contents = Path.Combine(folder ?? root, $"{name}.app", "Contents");
         Directory.CreateDirectory(Path.Combine(contents, "Lua"));
         Directory.CreateDirectory(Path.Combine(contents, "Resources"));
         File.WriteAllText(Path.Combine(contents, "Info.xml"),
-            $"""<App version="1"><Info identifier="dev.example.{name.ToLowerInvariant()}" name="{name}" needs="{needs}"/></App>""");
+            $"""<App version="1"><Info identifier="dev.example.{name.ToLowerInvariant()}" name="{name}" needs="{needs}" {more}/></App>""");
         File.WriteAllText(Path.Combine(contents, "Lua", "main.lua"), script);
         File.WriteAllText(Path.Combine(contents, "Resources", "main.uix"), document);
     }
@@ -72,7 +73,7 @@ public sealed class AppWindowsTests : IDisposable
     private void Press(DesktopKey key, char character = '\0')
     {
         session.Update(new DesktopInput(0, 0, false, [new KeyPress(key, character)], TimeSpan.Zero));
-        appWindows.Tick(apps);
+        appWindows.Tick();
     }
 
     private string Written()
@@ -165,7 +166,7 @@ public sealed class AppWindowsTests : IDisposable
         Assert.Single(apps.Running);
 
         windows.Close(windows.Front!);
-        appWindows.Tick(apps);
+        appWindows.Tick();
         Assert.Empty(apps.Running);
     }
 
@@ -174,7 +175,7 @@ public sealed class AppWindowsTests : IDisposable
     {
         Open("local waiting = true");
 
-        appWindows.Tick(apps);
+        appWindows.Tick();
 
         Assert.Single(apps.Running);
     }
@@ -350,7 +351,7 @@ public sealed class AppWindowsTests : IDisposable
 
         session.Update(new DesktopInput(0, 0, false, [new KeyPress(DesktopKey.Character, 'q', Control: true)], TimeSpan.Zero));
         Assert.Single(apps.Running);
-        appWindows.Tick(apps);
+        appWindows.Tick();
 
         Assert.Empty(apps.Running);
         Assert.Empty(windows.Windows);
@@ -367,10 +368,126 @@ public sealed class AppWindowsTests : IDisposable
         Assert.Equal(2, windows.Windows.Count);
 
         windows.Close(window);
-        appWindows.Tick(apps);
+        appWindows.Tick();
 
         Assert.Empty(apps.Running);
         Assert.Empty(windows.Windows);
+    }
+
+    private const string Dock = """
+        local window = foundation.ui.open("main.uix")
+        local function refresh()
+          local items = {}
+          for _, app in ipairs(foundation.desktop.apps()) do items[#items + 1] = { text = app.name, open = app.open } end
+          for _, one in ipairs(foundation.desktop.minimized()) do
+            items[#items + 1] = { name = tostring(one.id), text = one.title, window = true, group = "windows" }
+          end
+          window:setItems("shelf", items)
+        end
+        foundation.desktop.onChange(refresh)
+        window:on("shelf", function(event) print(foundation.desktop.restore(tonumber(event.item))) end)
+        refresh()
+        """;
+
+    private const string Shelf = """<Interface><Panel/><Shelf name="shelf"/></Interface>""";
+
+    private IReadOnlyList<ShelfItem> OnShelf() =>
+        windows.Panel!.View.ItemsOf((ShelfElement)windows.Panel.View.Document.Find("shelf")!);
+
+    [Fact]
+    public void AnAppWithThePanelHearsWhatOpensAndWhatsMinimized()
+    {
+        Write("Dock", Dock, Shelf, "system");
+        Write("Counter", """foundation.ui.open("main.uix", { title = "Sheep" })""");
+        Assert.True(apps.OpenApp("Dock", root, output));
+        appWindows.Tick();
+        Assert.Equal(["Counter", "Dock*"], OnShelf().Select(Say));
+
+        apps.OpenApp("Counter", root, output);
+        appWindows.Tick();
+        windows.Minimize(windows.Front!);
+        Assert.Equal(["Counter*", "Dock*"], OnShelf().Select(Say));
+        appWindows.Tick();
+        Assert.Equal(["Counter*", "Dock*", "Sheep"], OnShelf().Select(Say));
+
+        // One that's minimized can still change its title.
+        windows.Rename(windows.Minimized[0], "Ewes");
+        appWindows.Tick();
+        Assert.Equal("Ewes", OnShelf()[^1].Text);
+
+        session.Update(new DesktopInput(0, 0, false,
+            [new(DesktopKey.Tab, Control: true, Alt: true), new(DesktopKey.End), new(DesktopKey.Enter)], TimeSpan.Zero));
+        appWindows.Tick();
+        Assert.Equal("Ewes", windows.Front!.Title);
+        Assert.Equal(["Counter*", "Dock*"], OnShelf().Select(Say));
+        Assert.Equal("true", Written());
+
+        static string Say(ShelfItem item) => item.Text + (item.IsOpen ? "*" : "");
+    }
+
+    [Fact]
+    public void OnlyAnAppTrustedWithTheSystemHasThePanelAndOnlyOne()
+    {
+        Write("Plain", """foundation.ui.open("main.uix")""", Shelf);
+        Write("First", """foundation.ui.open("main.uix")""", Shelf, "system");
+        Write("Second", """foundation.ui.open("main.uix")""", Shelf, "system");
+
+        Assert.False(apps.OpenApp("Plain", root, output));
+        Assert.True(apps.OpenApp("First", root, output));
+        Assert.False(apps.OpenApp("Second", root, output));
+
+        Assert.Contains(output.All, line => line.Contains("First already has the panel, and there's only one", StringComparison.Ordinal));
+        Assert.Equal("First", windows.Panel!.Title);
+    }
+
+    [Fact]
+    public void TheSystemsKeptAppsComeBackHoweverTheyEnd()
+    {
+        Write("Dock", Dock, Shelf, "system", "kept=\"true\"");
+
+        appWindows.OpenKept();
+        appWindows.OpenKept();
+        var first = windows.Panel;
+        Assert.NotNull(first);
+
+        apps.CloseApp("Dock", output, EndingKind.Killed);
+        Assert.Null(windows.Panel);
+        appWindows.Tick();
+
+        Assert.NotNull(windows.Panel);
+        Assert.NotSame(first, windows.Panel);
+        Assert.Empty(windows.Windows);
+    }
+
+    [Fact]
+    public void AnAppOfSomeonesOwnCantKeepItselfRunning()
+    {
+        var users = Path.Combine(root, "user");
+        Write("Clingy", """foundation.ui.open("main.uix")""", more: "kept=\"true\"", folder: users);
+        AppWindows other = new(windows, dialogs, held, log.Add);
+        AppManager manager = new(root, new RuntimeCommands(_ => false), new Supervisor(() => TimeSpan.Zero), userAppsDirectory: users, addToApp: other.AddTo);
+        other.Opener = manager;
+
+        other.OpenKept();
+
+        Assert.Single(manager.Available());
+        Assert.Empty(manager.Running);
+    }
+
+    [Fact]
+    public void OpeningAnAppAgainBringsBackEverythingItMinimized()
+    {
+        Open("""foundation.ui.open("main.uix", { title = "One" }) foundation.ui.open("main.uix", { title = "Two" })""");
+        windows.Minimize(windows.Front!);
+        appWindows.OpenOrRaise("Counter", root, output);
+        Assert.Equal("One", windows.Front!.Title);
+        Assert.Single(windows.Minimized);
+
+        windows.Minimize(windows.Front!);
+        appWindows.OpenOrRaise("Counter", root, output);
+
+        Assert.Empty(windows.Minimized);
+        Assert.Equal(["Two", "One"], windows.Windows.Select(window => window.Title));
     }
 
     [Fact]

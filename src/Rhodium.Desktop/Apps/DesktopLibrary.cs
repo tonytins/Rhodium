@@ -6,7 +6,7 @@ using Rhodium.Shell;
 namespace Rhodium.Desktop.Apps;
 
 /// <summary>
-/// <c>foundation.desktop</c>: how an app that shows others, such as one for files, opens them. It needs the <c>system</c> scope.
+/// <c>foundation.desktop</c>: how an app that shows others, such as one for files, finds and opens them. It needs the <c>system</c> scope.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
@@ -14,6 +14,11 @@ namespace Rhodium.Desktop.Apps;
 /// once the function that asked has finished, and the system says so if it can't.</description></item>
 /// <item><description><c>describe(path)</c>: what a bundle says about itself, <c>{name, icon, version, description}</c>, or
 /// <c>nil</c> and why. <c>icon</c> is a full path.</description></item>
+/// <item><description><c>apps()</c>: the system's apps, then the user's, each as <c>describe</c> has it, with <c>path</c>,
+/// <c>identifier</c>, and <c>open</c>.</description></item>
+/// <item><description><c>minimized()</c>: the windows that are, oldest first, each <c>{id, title, icon}</c>.</description></item>
+/// <item><description><c>restore(id)</c>: brings one back, and gives whether it was still there.</description></item>
+/// <item><description><c>onChange(function)</c>: calls it after either list changes.</description></item>
 /// </list>
 /// </remarks>
 internal static class DesktopLibrary
@@ -46,6 +51,58 @@ internal static class DesktopLibrary
                 return 2;
             }
         });
+        Add("apps", lua =>
+        {
+            lua.NewTable();
+            var count = 0;
+            foreach (var listing in host.Opener.Available())
+            {
+                if (listing.Bundle is not { } bundle)
+                    continue;
+                Push(lua, bundle, host.Root);
+                Set(lua, "path", FileRoot.Script(host.Root, listing.Path));
+                Set(lua, "identifier", bundle.Identifier);
+                lua.PushBoolean(host.Opener.IsOpen(bundle.Identifier));
+                lua.SetField(-2, "open");
+                lua.RawSetI(-2, ++count);
+            }
+
+            return 1;
+        });
+        Add("minimized", lua =>
+        {
+            lua.NewTable();
+            var count = 0;
+            foreach (var window in host.Windows.Minimized)
+            {
+                lua.NewTable();
+                lua.PushInteger(window.Id);
+                lua.SetField(-2, "id");
+                Set(lua, "title", window.Title);
+                Set(lua, "icon", window.App?.Icon is { } icon ? FileRoot.Script(host.Root, icon) : null);
+                lua.RawSetI(-2, ++count);
+            }
+
+            return 1;
+        });
+        Add("restore", lua =>
+        {
+            var id = lua.L_CheckInteger(1);
+            var window = host.Windows.Minimized.FirstOrDefault(window => window.Id == id);
+            if (window is not null)
+                host.Windows.Raise(window);
+            lua.PushBoolean(window is not null);
+            return 1;
+        });
+        Add("onChange", lua =>
+        {
+            if (lua.Type(1) != LuaType.LUA_TFUNCTION)
+                return LuaArguments.Fail(lua, "foundation.desktop.onChange needs a function");
+            lua.PushValue(1);
+            if (host.Listen(owner, lua.L_Ref(LuaDef.LUA_REGISTRYINDEX)) is { } before)
+                lua.L_Unref(LuaDef.LUA_REGISTRYINDEX, before);
+            return 0;
+        });
         state.SetField(-2, "desktop");
         state.Pop(1);
 
@@ -64,17 +121,18 @@ internal static class DesktopLibrary
     private static void Push(ILuaState lua, Bundle bundle, FileRoot? root)
     {
         lua.NewTable();
-        Set("name", bundle.Name);
-        Set("icon", bundle.Icon is { } icon ? FileRoot.Script(root, icon) : null);
-        Set("version", bundle.Version);
-        Set("description", bundle.Description);
+        Set(lua, "name", bundle.Name);
+        Set(lua, "icon", bundle.Icon is { } icon ? FileRoot.Script(root, icon) : null);
+        Set(lua, "version", bundle.Version);
+        Set(lua, "description", bundle.Description);
+    }
 
-        void Set(string name, string? value)
-        {
-            if (value is null)
-                return;
-            lua.PushString(LuaText.Encode(value));
-            lua.SetField(-2, name);
-        }
+    // A field with nothing in it is left out, which Lua reads as nil.
+    private static void Set(ILuaState lua, string name, string? value)
+    {
+        if (value is null)
+            return;
+        lua.PushString(LuaText.Encode(value));
+        lua.SetField(-2, name);
     }
 }

@@ -5,10 +5,12 @@
 file ^File^
 edit ^Edit^
 view ^View^
+window ^Window^
 help ^Help^
 
 // Their own items.
 closeWindow ^Close Window^
+minimize ^Minimize^
 undo ^Undo^
 redo ^Redo^
 cut ^Cut^

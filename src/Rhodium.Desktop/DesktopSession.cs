@@ -39,7 +39,8 @@ public sealed class DesktopSession
     private readonly (string Name, Action Open)? desktopApp;
     private readonly MenuBar menus;
     private readonly WindowMouse mouse;
-    private DesktopWindow? menusAreFor;
+    private (DesktopWindow? Front, int Minimized) menusAreFor;
+    private DesktopWindow? panelInUse;
     private (int X, int Y) pointer;
     private bool wasButtonDown;
     private bool menusHaveMouse;
@@ -74,6 +75,9 @@ public sealed class DesktopSession
 
     internal MenuBar Menus => menus;
 
+    // The panel can go at any time, and the keyboard goes back to the window in front when it does.
+    private bool IsOnPanel => panelInUse is not null && panelInUse == windows.Panel;
+
     /// <summary>Takes what happened since the last frame.</summary>
     /// <returns>Whether the desktop looks different, and needs drawing.</returns>
     public bool Update(DesktopInput input)
@@ -96,9 +100,12 @@ public sealed class DesktopSession
         isFirstFrame = false;
         windows.NeedsDrawing = false;
         menus.NeedsDrawing = false;
-        foreach (var window in windows.Windows)
+        foreach (var window in windows.All)
         {
+            // What changes in a window that's minimized shows once it's back.
             window.View.Tick(input.Now);
+            if (!windows.IsShown(window))
+                continue;
             needsDrawing |= window.View.NeedsDrawing;
             window.View.NeedsDrawing = false;
         }
@@ -112,7 +119,9 @@ public sealed class DesktopSession
         ArgumentNullException.ThrowIfNull(painter);
         painter.Fill(new Rect(0, 0, width, height), Corners.Square, new Paint(look.Backdrop));
         foreach (var window in windows.Windows)
-            WindowPainter.Draw(painter, look, window, window == windows.Front, window == mouse.Closing);
+            WindowPainter.Draw(painter, look, window, window == windows.Front, mouse.Pushed is var (pushed, button) && pushed == window ? button : null);
+        if (windows.Panel is { } panel)
+            PanelPainter.Draw(painter, look, panel, IsOnPanel, width);
         MenuPainter.Draw(painter, look, menus, width);
     }
 
@@ -120,10 +129,10 @@ public sealed class DesktopSession
     // work on a view directly. Hearing of it can close windows, so what's left is looked at again each time.
     private void ReportWhatsLeft()
     {
-        for (var index = windows.Windows.Count - 1; index >= 0; index--)
+        for (var index = windows.All.Count - 1; index >= 0; index--)
         {
-            if (index < windows.Windows.Count)
-                windows.Windows[index].Report();
+            if (index < windows.All.Count)
+                windows.All[index].Report();
         }
     }
 
@@ -131,11 +140,12 @@ public sealed class DesktopSession
     private void KeepUp()
     {
         windows.PlaceNew(width, height);
-        if (menus.Menus.Count > 0 && menusAreFor == windows.Front)
+        var now = (windows.Front, windows.MinimizedChanges);
+        if (menus.Menus.Count > 0 && menusAreFor == now)
             return;
 
-        menusAreFor = windows.Front;
-        menus.Show(StandardMenus.For(menusAreFor, windows, dialogs, clipboard, () => IsFinished = true, desktopApp));
+        menusAreFor = now;
+        menus.Show(StandardMenus.For(windows.Front, windows, dialogs, clipboard, () => IsFinished = true, desktopApp));
     }
 
     // Whichever part the button went down on has the mouse until it comes up.
@@ -150,6 +160,7 @@ public sealed class DesktopSession
 
         if (wentDown)
         {
+            LeavePanel();
             menusHaveMouse = menus.IsOpen || y < DesktopLook.MenuBarHeight;
             if (menusHaveMouse)
                 menus.PointerDown(x, y);
@@ -169,6 +180,7 @@ public sealed class DesktopSession
             mouse.Moved(x, y);
         if (cameUp)
             menusHaveMouse = false;
+        mouse.Over(x, y, isFree: !input.IsButtonDown && !menus.IsOpen);
 
         // While the button is down, the mouse is already doing something with what the wheel would move.
         if (input.Wheel != 0 && !input.IsButtonDown && !menus.IsOpen)
@@ -178,7 +190,7 @@ public sealed class DesktopSession
     private void Press(KeyPress key, TimeSpan now)
     {
         var shortcut = menus.Find(key);
-        switch (KeyboardOwner.Of(key, menus.IsOpen, shortcut is not null, windows.Front?.View.Wants(key) == true))
+        switch (KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, windows.Front?.View.Wants(key) == true, IsOnPanel)))
         {
             case KeyOwner.Exit:
                 IsFinished = true;
@@ -189,7 +201,17 @@ public sealed class DesktopSession
             case KeyOwner.MenuBar:
                 menus.OpenFirst();
                 break;
+            case KeyOwner.PanelToggle when IsOnPanel:
+                LeavePanel();
+                break;
+            case KeyOwner.PanelToggle:
+                GoToPanel();
+                break;
+            case KeyOwner.Panel:
+                PressOnPanel(key, now);
+                break;
             case KeyOwner.Windows when key.Key == DesktopKey.Tab:
+                LeavePanel();
                 windows.Cycle(isBackward: key.Shift);
                 break;
             case KeyOwner.Windows:
@@ -207,6 +229,31 @@ public sealed class DesktopSession
 
                 break;
         }
+    }
+
+    private void GoToPanel()
+    {
+        if (windows.Panel is { } panel && panel.View.Document.Roots is [var shelf, ..] && panel.View.Focus(shelf))
+            (panelInUse, windows.NeedsDrawing) = (panel, true);
+    }
+
+    // Opening something is what it's for, so the keyboard goes back to the windows afterwards, as it does with Escape.
+    private void PressOnPanel(KeyPress key, TimeSpan now)
+    {
+        if (windows.Panel is not { } panel)
+            return;
+        panel.View.Press(key, now);
+        panel.Report();
+        if (key.Key is DesktopKey.Escape or DesktopKey.Enter || key is { Key: DesktopKey.Character, Character: ' ' })
+            LeavePanel();
+    }
+
+    private void LeavePanel()
+    {
+        if (panelInUse is null)
+            return;
+        panelInUse.View.Unfocus();
+        (panelInUse, windows.NeedsDrawing) = (null, true);
     }
 
     private static void Choose(MenuLine? line)

@@ -167,7 +167,7 @@ public sealed class InterfaceReaderTests
     [InlineData("""<Style name="a" textColor="reddish"/>""", "textColor=\"reddish\" isn't a colour, such as secondaryText or #203020.")]
     [InlineData("""<Style name="a" fontSize="0"/>""", "fontSize=\"0\" isn't a size, such as title or a number from 1 to 200.")]
     [InlineData("""<Style name="a"/><Style name="a"/>""", "There's more than one style called \"a\".")]
-    [InlineData("""<Window width="1" height="1"/>""", "There's more than one <Window>.")]
+    [InlineData("""<Window width="1" height="1"/>""", "There's more than one <Window> or <Panel>.")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="Enter"/>""", "keys: \"Enter\" isn't a character, or Escape, Backspace, or Delete.")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="c C"/>""", "keys: C is there twice.")]
     [InlineData("""<Button name="a" x="0" y="0" width="9" keys="c"/><Button name="b" x="0" y="0" width="9" keys="C"/>""", "The key C already presses \"a\".")]
@@ -220,9 +220,34 @@ public sealed class InterfaceReaderTests
         Assert.Equal(3, exception.Line);
     }
 
+    [Fact]
+    public void ReadsAPanelWithItsShelf()
+    {
+        var document = InterfaceReader.Parse("""<Interface><Panel/><Shelf name="apps"/></Interface>""");
+
+        Assert.Equal(DocumentKind.Panel, document.Window.Kind);
+        Assert.IsType<ShelfElement>(document.Find("apps"));
+        Assert.Equal(DocumentKind.Window, Read("").Window.Kind);
+    }
+
+    [Theory]
+    [InlineData("""<Panel/><Panel/><Shelf name="a"/>""", "There's more than one <Window> or <Panel>.")]
+    [InlineData("""<Panel/>""", "A <Panel> needs one <Shelf>.")]
+    [InlineData("""<Panel/><Shelf name="a"/><Shelf name="b"/>""", "A <Panel> needs one <Shelf>.")]
+    [InlineData("""<Panel/><Shelf/>""", "A <Shelf> needs a name, which is how code uses it.")]
+    [InlineData("""<Panel width="9"/><Shelf name="a"/>""", "It's as big as its <Shelf>, so it can't have width.")]
+    [InlineData("""<Panel/><Shelf name="a" x="9"/>""", "Its panel places it, so it can't have x.")]
+    [InlineData("""<Panel/><Shelf name="a"><Item text="b"/></Shelf>""", "<Shelf> can't hold anything.")]
+    [InlineData("""<Panel/><Shelf name="a"/><Text x="0" y="0" width="9"/>""", "A <Panel> only has a <Shelf> on it.")]
+    [InlineData("""<Panel/><Shelf name="a"/><Menu title="b"><MenuItem name="c" title="C"/></Menu>""", "A <Panel> has no menus, since it's never in front.")]
+    [InlineData("""<Window width="9" height="9"/><Shelf name="a"/>""", "A <Shelf> can only be on a <Panel>.")]
+    [InlineData("""<Window width="9" height="9"/><VStack x="0" y="0" width="9"><Shelf name="a"/></VStack>""", "A <Shelf> can only be directly in <Interface>.")]
+    public void RefusesAPanelThatIsntJustAShelf(string contents, string reason) =>
+        Assert.Equal(reason, Assert.Throws<InterfaceException>(() => InterfaceReader.Parse($"<Interface>{contents}</Interface>")).Reason);
+
     [Theory]
     [InlineData("<UIScript/>", "The document has to start with <Interface>, not <UIScript>.")]
-    [InlineData("<Interface/>", "There's no <Window>.")]
+    [InlineData("<Interface/>", "There's no <Window> or <Panel>.")]
     [InlineData("<Interface><Window width=\"9\" height=\"9\" minWidth=\"10\"/></Interface>", "Its smallest size is bigger than its size.")]
     [InlineData("<Interface version=\"2\"/>", "It's version 2 of the format, and this reads up to 1.")]
     [InlineData("<Interface version=\"0\"/>", "version=\"0\" isn't a version, such as 1.")]

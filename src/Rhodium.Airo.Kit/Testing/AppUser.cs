@@ -101,6 +101,14 @@ internal sealed class AppUser(SimulatedSystem system)
     /// <param name="item">What it says, or its name.</param>
     public void Choose(string name, string item, bool opens)
     {
+        if (Shelf(name) is var (panel, shelf))
+        {
+            if (!opens)
+                throw new AppUseException($"\"{name}\" is a shelf, which only opens things");
+            OpenOnShelf(panel, shelf, item);
+            return;
+        }
+
         var window = Front;
         var list = List(window, name);
         var index = window.View.ItemsOf(list).ToList().FindIndex(candidate => candidate.Name == item || candidate.Text == item);
@@ -198,9 +206,12 @@ internal sealed class AppUser(SimulatedSystem system)
             : window.View.IsDisabled(Existing(window, name));
     }
 
-    /// <summary>What each thing in a list or a grid says.</summary>
+    /// <summary>What each thing in a list, a grid, or a shelf says.</summary>
     public IReadOnlyList<string> Items(string name)
     {
+        if (Shelf(name) is var (panel, shelf))
+            return [.. panel.View.ItemsOf(shelf).Select(item => item.Text)];
+
         var window = Front;
         return [.. window.View.ItemsOf(List(window, name)).Select(item => item.Text)];
     }
@@ -218,6 +229,21 @@ internal sealed class AppUser(SimulatedSystem system)
     {
         var window = Front;
         return window.View.ValueOf(Existing(window, name) as RangeElement ?? throw new AppUseException($"\"{name}\" isn't a slider or a progress bar"));
+    }
+
+    // The one thing that isn't in the window in front.
+    private (DesktopWindow Panel, ShelfElement Shelf)? Shelf(string name) =>
+        system.Panel is { } panel && panel.View.Document.Find(name) is ShelfElement shelf ? (panel, shelf) : null;
+
+    private void OpenOnShelf(DesktopWindow panel, ShelfElement shelf, string item)
+    {
+        var index = panel.View.ItemsOf(shelf).ToList().FindIndex(candidate => candidate.Text == item);
+        if (index < 0)
+            throw new AppUseException($"there's no \"{item}\" on \"{shelf.Name}\"");
+        if (panel.View.PlaceOf(shelf, index) is not { } place)
+            throw new AppUseException($"there's no room for \"{item}\" on \"{shelf.Name}\"");
+        var (x, y) = Middle(place);
+        system.Click(panel.Content.X + x, panel.Content.Y + y);
     }
 
     private static bool TakeFrom(ref string keys, string held)

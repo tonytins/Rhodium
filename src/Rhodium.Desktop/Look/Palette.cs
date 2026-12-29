@@ -49,6 +49,10 @@ internal sealed record Palette
     public required Face Checked { get; init; }
     public required Face Disabled { get; init; }
     public required Face CloseButton { get; init; }
+    public required Face MinimizeButton { get; init; }
+
+    /// <summary>The light along the top of a panel.</summary>
+    public required Color PanelEdge { get; init; }
     public required Face WindowButtonBehind { get; init; }
 
     public static Palette Light { get; } = new()
@@ -87,6 +91,8 @@ internal sealed record Palette
         Checked = Raised(0x50545E, 0x353941, 0x24272E, 0xFFFFFF, 56),
         Disabled = Raised(0xF1F2F5, 0xE4E6EA, 0xB7BAC2, 0x666873, 51),
         CloseButton = Raised(0xFF8B82, 0xCF3B32, 0x9C3630, 0x3A0B08, 90),
+        MinimizeButton = Raised(0xFFD86B, 0xD69A20, 0x96690F, 0x3A2600, 90),
+        PanelEdge = White(184),
         WindowButtonBehind = Raised(0xD4D7DD, 0xAEB2BB, 0x7E828C, 0x1C1C1F, 56),
     };
 
@@ -126,6 +132,8 @@ internal sealed record Palette
         Checked = Raised(0xD8DBE1, 0xBEC3CD, 0x7E8492, 0x15171C, 56),
         Disabled = Raised(0x2B2E36, 0x252830, 0x3B3F49, 0x8B8F9C, 10),
         CloseButton = Raised(0xFF8B82, 0xCF3B32, 0x6E2520, 0x3A0B08, 90),
+        MinimizeButton = Raised(0xFFD86B, 0xD69A20, 0x6B4A08, 0x3A2600, 90),
+        PanelEdge = White(38),
         WindowButtonBehind = Raised(0x5C616D, 0x3E424C, 0x24272D, 0xF1F2F5, 56),
     };
 

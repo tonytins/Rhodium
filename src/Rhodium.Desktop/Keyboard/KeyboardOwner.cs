@@ -14,6 +14,12 @@ internal enum KeyOwner
     /// <summary>The menu bar, which it opens.</summary>
     MenuBar,
 
+    /// <summary>The panel, which it puts the keyboard on or takes it off.</summary>
+    PanelToggle,
+
+    /// <summary>The panel, while the keyboard is on it.</summary>
+    Panel,
+
     /// <summary>The windows: which is in front, and where it is.</summary>
     Windows,
 
@@ -24,24 +30,30 @@ internal enum KeyOwner
     Window,
 }
 
+/// <summary>What there is that could have a key.</summary>
+/// <param name="IsShortcut">Whether a menu item has it as its shortcut, even one that's turned off.</param>
+/// <param name="IsWanted">Whether what has the keyboard has a use for it that comes before a shortcut.</param>
+/// <param name="IsOnPanel">Whether the keyboard is on the panel.</param>
+internal readonly record struct KeyChoices(bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false);
+
 /// <summary>
 /// Decides who gets a key. It's the only place that does, and it gives each press to one of them, so a press never does two
 /// things.
 /// </summary>
 internal static class KeyboardOwner
 {
-    /// <param name="isShortcut">Whether a menu item has it as its shortcut, even one that's turned off.</param>
-    /// <param name="isWanted">Whether what has the keyboard has a use for it that comes before a shortcut.</param>
-    public static KeyOwner Of(KeyPress key, bool isMenuOpen, bool isShortcut, bool isWanted = false) => key switch
+    public static KeyOwner Of(KeyPress key, KeyChoices choices) => key switch
     {
         { Key: DesktopKey.Character, Character: 'q', Control: true, Shift: true, Alt: false } => KeyOwner.Exit,
-        _ when isMenuOpen => KeyOwner.Menu,
+        _ when choices.IsMenuOpen => KeyOwner.Menu,
         { Key: DesktopKey.F10 } => KeyOwner.MenuBar,
+        { Key: DesktopKey.Tab, Alt: true, Control: true } => KeyOwner.PanelToggle,
         { Key: DesktopKey.Tab, Alt: true, Control: false } => KeyOwner.Windows,
         { Key: DesktopKey.Left or DesktopKey.Right or DesktopKey.Up or DesktopKey.Down, Control: true, Alt: true } =>
             KeyOwner.Windows,
-        _ when isWanted => KeyOwner.Window,
-        _ when isShortcut => KeyOwner.Shortcut,
+        _ when choices.IsOnPanel => KeyOwner.Panel,
+        _ when choices.IsWanted => KeyOwner.Window,
+        _ when choices.IsShortcut => KeyOwner.Shortcut,
         _ => KeyOwner.Window,
     };
 }

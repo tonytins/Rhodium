@@ -12,7 +12,7 @@ public sealed class KeyboardOwnerTests
     [InlineData(true, false)]
     [InlineData(true, true)]
     public void TheWayOutComesFirst(bool isMenuOpen, bool isShortcut) =>
-        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, isMenuOpen, isShortcut));
+        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, new(isMenuOpen, isShortcut)));
 
     [Fact]
     public void AnOpenMenuHasEverythingElse()
@@ -20,17 +20,17 @@ public sealed class KeyboardOwnerTests
         foreach (var key in Enum.GetValues<DesktopKey>())
         {
             foreach (var isHeld in (bool[])[false, true])
-                Assert.Equal(KeyOwner.Menu, KeyboardOwner.Of(new KeyPress(key, 'a', isHeld, isHeld, isHeld), true, true));
+                Assert.Equal(KeyOwner.Menu, KeyboardOwner.Of(new KeyPress(key, 'a', isHeld, isHeld, isHeld), new(true, true)));
         }
     }
 
     [Fact]
     public void TheDesktopsKeysAreItsOwn()
     {
-        Assert.Equal(KeyOwner.MenuBar, KeyboardOwner.Of(new KeyPress(DesktopKey.F10), false, false));
-        Assert.Equal(KeyOwner.Windows, KeyboardOwner.Of(new KeyPress(DesktopKey.Tab, Alt: true), false, false));
-        Assert.Equal(KeyOwner.Windows, KeyboardOwner.Of(new KeyPress(DesktopKey.Up, Control: true, Alt: true), false, false));
-        Assert.Equal(KeyOwner.Shortcut, KeyboardOwner.Of(new KeyPress(DesktopKey.Character, 'n', Control: true), false, true));
+        Assert.Equal(KeyOwner.MenuBar, KeyboardOwner.Of(new KeyPress(DesktopKey.F10), new(false, false)));
+        Assert.Equal(KeyOwner.Windows, KeyboardOwner.Of(new KeyPress(DesktopKey.Tab, Alt: true), new(false, false)));
+        Assert.Equal(KeyOwner.Windows, KeyboardOwner.Of(new KeyPress(DesktopKey.Up, Control: true, Alt: true), new(false, false)));
+        Assert.Equal(KeyOwner.Shortcut, KeyboardOwner.Of(new KeyPress(DesktopKey.Character, 'n', Control: true), new(false, true)));
     }
 
     [Fact]
@@ -38,15 +38,15 @@ public sealed class KeyboardOwnerTests
     {
         KeyPress key = new(DesktopKey.Character, 'c', Control: true);
 
-        Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(key, false, true, isWanted: true));
-        Assert.Equal(KeyOwner.Menu, KeyboardOwner.Of(key, true, true, isWanted: true));
-        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, false, true, isWanted: true));
+        Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(key, new(false, true, IsWanted: true)));
+        Assert.Equal(KeyOwner.Menu, KeyboardOwner.Of(key, new(true, true, IsWanted: true)));
+        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, new(false, true, IsWanted: true)));
     }
 
     [Fact]
     public void WhateverIsLeftIsTheWindows()
     {
         foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key != DesktopKey.F10))
-            Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(new KeyPress(key, 'a'), false, false));
+            Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(new KeyPress(key, 'a'), new(false, false)));
     }
 }

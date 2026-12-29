@@ -108,6 +108,19 @@ public sealed class AppManager
         return listings;
     }
 
+    /// <summary>The path of every folder <see cref="Available"/> would look in, without reading any, to tell cheaply whether that's changed.</summary>
+    public IReadOnlyList<string> Folders()
+    {
+        List<string> folders = [];
+        foreach (var directory in (string?[])[appsDirectory, userAppsDirectory])
+        {
+            if (directory is not null && Directory.Exists(directory))
+                folders.AddRange(Directory.GetDirectories(directory).Where(folder => folder.EndsWith(Bundle.Extension, StringComparison.OrdinalIgnoreCase)));
+        }
+
+        return folders;
+    }
+
     private static List<Listing> List(string directory, bool isUser)
     {
         List<Listing> listings = [];

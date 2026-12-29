@@ -88,6 +88,15 @@ internal static class UiLibrary
         foreach (var problem in tables.Problems.Skip(knownProblems))
             host.Log($"{app.Name}: {problem}");
 
+        if (document.Window.Kind == DocumentKind.Panel)
+        {
+            // It's over every window, so it's for an app that's trusted with the system.
+            if ((app.Needs & ScriptScopes.System) == 0)
+                return LuaArguments.Fail(lua, FoundationLibrary.UndeclaredMessage("ui.open with a <Panel>", ScriptScopes.System));
+            if (host.Windows.Panel is { } already)
+                return LuaArguments.Fail(lua, $"{path}: {already.Title} already has the panel, and there's only one");
+        }
+
         new AppWindow(owner, host, app, title, document, path).PushTable(lua);
         return 1;
     }

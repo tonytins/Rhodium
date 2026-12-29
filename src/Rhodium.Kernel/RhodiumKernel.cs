@@ -106,9 +106,10 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         Clipboard clipboard = new();
         AppearanceCommand appearance = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
+        appWindows.Opener = opened.Apps;
         opened.Register(appearance);
         opened.Sessions.Output = held;
-        opened.Register(new DesktopCommand(opened.Apps, windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths.DesktopApp,
+        opened.Register(new DesktopCommand(windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths.DesktopApp,
             () => appearance.Current, () => isHalted));
         return opened;
     }

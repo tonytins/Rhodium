@@ -27,8 +27,8 @@ write a reader for it.
 
 - It's UTF-8, and well-formed XML with no `DOCTYPE`. The five standard entities, such as `&lt;`, work.
 - The root is `<Interface>`. Its `version` is `1`, and stays there while the format is a draft. A newer version is refused.
-- It holds exactly one `<Window>`, up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and
-  `<Pane>`s, up to 8 `<Menu>`s, and what goes in the window, in any order.
+- It holds exactly one `<Window>`, or a [`<Panel>`](#panel-and-shelf) in its place. With a window goes up to one `<Toolbar>` and
+  one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
 - Only stacks, toolbars, sidebars, panes, lists, grids, and menus hold other elements. Text goes in attributes, never between
   tags.
 - Elements are drawn in the order they're written, with later ones on top.
@@ -52,6 +52,27 @@ A refusal gives the line and the reason. A reader never shows part of a document
 | `minWidth`, `minHeight` | No | The smallest it can be made. Left out, it can only grow |
 
 The title comes from the code that opens it, or is the app's name.
+
+## `<Panel>` and `<Shelf>`
+
+A panel is a strip along the bottom of the screen that stays over every window. It's for one app that needs the `system` scope,
+and there's one at a time. Dock is it.
+
+```xml
+<Interface version="1">
+  <Panel/>
+  <Shelf name="shelf"/>
+</Interface>
+```
+
+- **It holds exactly one `<Shelf>`,** which needs a `name` and has nothing else. Styles and strings can be there too.
+- **A shelf is a row of icons** that each open something. Code says [what's on it](#from-lua), and it's as wide as they are. Past the
+  width of the screen the icons shrink, from 42 pixels to 20, and then the last ones are left out.
+- **What's on it is named** when the mouse or the keyboard is on it.
+- New windows open above it, and it's never the window in front.
+
+**From the keyboard,** Ctrl+Alt+Tab goes to it and back. The arrows, Home, End, and a letter move, Enter or Space opens, and
+Escape goes back.
 
 ## Where things go
 
@@ -303,12 +324,13 @@ A menu in the menu bar, which shows the menus of the window in front.
 | `role` | `<Menu>`, in the bar only | `file`, `edit`, `view`, or `help`. It adds to that standard menu, and there can be one of each |
 | `title`, or `string` | Both | Required, unless a menu has a `role`, which gives it one |
 | `name` | Both | Required on a `<MenuItem>`: what code hears when it's chosen. On a submenu, it lets code turn it off |
-| `shortcut` | `<MenuItem>` | Keys that choose it, such as `Ctrl+N` or `Ctrl+Shift+4`: Ctrl, Alt, or both, with Shift or not, then a letter or a digit. Two items can't share one, and `Ctrl+W`, `Ctrl+Q`, and `Ctrl+Shift+Q` are the system's |
+| `shortcut` | `<MenuItem>` | Keys that choose it, such as `Ctrl+N` or `Ctrl+Shift+4`: Ctrl, Alt, or both, with Shift or not, then a letter or a digit. Two items can't share one, and `Ctrl+W`, `Ctrl+M`, `Ctrl+Q`, and `Ctrl+Shift+Q` are the system's |
 
 - A menu holds from 1 to 30 items, separators, and submenus. A `<MenuSeparator>` has no attributes.
-- **The order in the bar** is the system's menu, the app's, File, Edit, View, the app's others as they're written, then Help.
-- **The system adds** the app's own menu, with About and Quit, Close Window at the end of File, and what
-  [fields and areas](#textfield-and-textarea) need at the start of Edit.
+- **The order in the bar** is the system's menu, the app's, File, Edit, View, the app's others as they're written, Window,
+  then Help.
+- **The system adds** the app's own menu, with About and Quit, Close Window at the end of File, what
+  [fields and areas](#textfield-and-textarea) need at the start of Edit, and Window, which minimizes this one and brings back others.
 
 **From the keyboard,** F10 opens the menu bar. The arrows move, Enter or Space chooses, a letter goes to the next item that
 starts with it, and Escape closes one menu at a time.
@@ -400,7 +422,7 @@ end)
 | `window:setChecked(name, on)` | Checks a button or a menu item, or doesn't. Checking a button that's for a pane shows it, and that one can't be unchecked |
 | `window:setDisabled(name, off)` | Turns a control, a menu item, or a submenu off with `true` |
 | `window:items(name)` | What a list or a grid holds, as `setItems` takes it |
-| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, or `icon` if it has them. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards |
+| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, or `icon` if it has them. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards. On a shelf there's no `detail`, `open` puts a mark under one, `window` shows it as a small window, and a line goes between one `group` and the next |
 | `window:chosen(name)` | The chosen item's place, counting from 1, and its name. Nothing when none is |
 | `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen |
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
@@ -424,7 +446,7 @@ An event is a table with `name`, the control's, and `kind`:
 | `changed` | Sliders | It moved, at each step on the way | `value` |
 | `settled` | Sliders | It was let go, somewhere new | `value` |
 | `chosen` | Lists, grids | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
-| `opened` | Lists, grids | An item was double-clicked, or had Enter pressed on it | `index`, `item` |
+| `opened` | Lists, grids, shelves | An item was double-clicked, or had Enter pressed on it. On a shelf, one click does it | `index`, `item` |
 | `pressed`, `moved`, `released` | Regions | The mouse went down in it, moved while it was down, and came up | `x`, `y`, which can be outside it |
 | `resized` | Regions | The window gave it another size | `width`, `height` |
 
@@ -488,8 +510,12 @@ These need the `system` scope.
 
 | Function | What it does |
 | --- | --- |
-| `foundation.desktop.open(app)` | Opens an app, by its name or its bundle's path, or brings its windows forward. It happens once the function that asked has finished, and the system says so if the app won't open |
+| `foundation.desktop.open(app)` | Opens an app, by its name or its bundle's path, or brings its windows forward, which brings them back when they're all minimized. It happens once the function that asked has finished, and the system says so if the app won't open |
 | `foundation.desktop.describe(path)` | What a bundle says about itself: a table with `name`, and `icon`, a full path, `version`, and `description` if it has them. Or `nil` and why |
+| `foundation.desktop.apps()` | The apps there are, as a table. Each has `name`, `path`, `identifier`, `icon` if it has one, and `open`, whether it's running |
+| `foundation.desktop.minimized()` | The windows that are minimized, oldest first. Each has `id`, `title`, and `icon` if its app has one |
+| `foundation.desktop.restore(id)` | Brings one back, and gives whether it was still there |
+| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed. An app that's added or deleted can take 5 seconds to count |
 
 ### Commands
 

@@ -31,7 +31,17 @@ public sealed class AppWindows(
     /// <summary>What an app's <c>/</c> is on this computer, or <see langword="null"/> when they're the same, as in the kernel.</summary>
     public FileRoot? Root { get; init; }
 
+    // How often to look for apps that were added or deleted while the desktop shows, which nothing else notices.
+    private static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(5);
+
     private readonly List<App> apps = [];
+    private AppManager? opener;
+
+    // What apps that show other apps have been told of, against how things are now.
+    private int appChanges;
+    private (int Apps, int Minimized) told;
+    private string folders = "";
+    private TimeSpan nextLook;
 
     // Apps to open once no app's code is running, with the folder each was asked for from.
     private readonly Queue<(string App, string Directory)> asked = [];
@@ -51,6 +61,21 @@ public sealed class AppWindows(
 
     internal Action<string> Log { get; } = log ?? throw new ArgumentNullException(nameof(log));
 
+    /// <summary>What opens the apps. It has to be made first with <see cref="AddTo"/>, so it's given afterwards, once.</summary>
+    public AppManager Opener
+    {
+        internal get => opener ?? throw new InvalidOperationException("Nothing opens apps yet.");
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (opener is not null)
+                throw new InvalidOperationException("Something already opens the apps.");
+            opener = value;
+            value.Supervisor.Started += _ => appChanges++;
+            value.Supervisor.Ended += _ => appChanges++;
+        }
+    }
+
     /// <summary>Gives an app <c>foundation.ui</c>. It's what <see cref="AppManager"/> calls as each app opens.</summary>
     public void AddTo(LuaOwner owner, Bundle bundle)
     {
@@ -61,6 +86,7 @@ public sealed class AppWindows(
         {
             Version = bundle.Version,
             Description = bundle.Description,
+            Icon = bundle.Icon,
             Quit = () => app.IsQuitting = mayHaveFinished = true,
         };
         apps.Add(app);
@@ -86,19 +112,35 @@ public sealed class AppWindows(
         asked.Enqueue((app, directory));
     }
 
+    /// <summary>
+    /// Opens the system's apps that are always kept running, such as the one with the panel, unless they are already. The supervisor
+    /// starts each again whenever it ends.
+    /// </summary>
+    public void OpenKept()
+    {
+        foreach (var listing in Opener.Available())
+        {
+            // An app of someone's own can't make itself impossible to quit.
+            if (listing is not { IsUser: false, Bundle: { IsKept: true } bundle } || Opener.Supervisor.IsKept(bundle.Identifier))
+                continue;
+            Opener.OpenApp(listing.Path, "/", Output, explainNeeds: false, RestartPolicy.Always);
+        }
+    }
+
     /// <summary>Opens an app, or brings its windows forward when it's open already.</summary>
     /// <param name="output">Where the app writes as it starts, and why it can't.</param>
     /// <returns>Whether it's open.</returns>
-    public bool OpenOrRaise(AppManager manager, string app, string directory, IShellOutput output)
+    public bool OpenOrRaise(string app, string directory, IShellOutput output)
     {
-        ArgumentNullException.ThrowIfNull(manager);
-        if (manager.FindOpen(app, directory) is not { } open)
-            return manager.OpenApp(app, directory, output);
+        if (Opener.FindOpen(app, directory) is not { } open)
+            return Opener.OpenApp(app, directory, output);
         Raise(open.Owner);
         return true;
     }
 
-    /// <summary>Brings an app's windows to the front, in the order they already have.</summary>
+    /// <summary>
+    /// Brings an app's windows to the front, in the order they already have. When they're all minimized, they all come back.
+    /// </summary>
     /// <returns>Whether it had any.</returns>
     public bool Raise(LuaOwner owner)
     {
@@ -106,7 +148,8 @@ public sealed class AppWindows(
         if (app is null || app.Windows.Count == 0)
             return false;
 
-        foreach (var window in Windows.Windows.Where(app.Windows.Contains).ToArray())
+        var shown = Windows.Windows.Where(app.Windows.Contains).ToArray();
+        foreach (var window in shown.Length > 0 ? shown : [.. Windows.Minimized.Where(app.Windows.Contains)])
             Windows.Raise(window);
         return true;
     }
@@ -116,16 +159,15 @@ public sealed class AppWindows(
     /// ones that were asked for. It's for between frames, when none of their code is running, since a window can be closed by the
     /// code that's answering it.
     /// </summary>
-    public void Tick(AppManager manager)
+    public void Tick()
     {
-        ArgumentNullException.ThrowIfNull(manager);
-        EndFinished(manager.Supervisor);
+        EndFinished(Opener.Supervisor);
 
         // Only those asked for by now: one that asks for another as it opens gets it in the next frame.
         for (var left = asked.Count; left > 0; left--)
         {
             var (app, directory) = asked.Dequeue();
-            if (OpenOrRaise(manager, app, directory, Output))
+            if (OpenOrRaise(app, directory, Output))
                 continue;
 
             // The reason was written, but nobody can read that from here.
@@ -134,6 +176,46 @@ public sealed class AppWindows(
             if (name.EndsWith(Bundle.Extension, StringComparison.OrdinalIgnoreCase))
                 name = name[..^Bundle.Extension.Length];
             Dialogs.ShowAlert(null, text.With("appNotOpened", name), text["appNotOpenedWhy"], [text["ok"]], cancel: 0);
+        }
+
+        TellOfChanges();
+    }
+
+    /// <summary>Keeps the function an app wants called when what's open, minimized, or installed changes.</summary>
+    /// <returns>The one it had before, which is no longer needed.</returns>
+    internal int? Listen(LuaOwner owner, int function)
+    {
+        if (apps.Find(app => app.Owner == owner) is not { } app)
+            return null;
+        var before = app.Listener;
+        app.Listener = function;
+        return before;
+    }
+
+    // At most once a frame, however much has changed.
+    private void TellOfChanges()
+    {
+        if (!apps.Exists(app => app.Listener is not null))
+            return;
+
+        var now = Opener.Supervisor.Now;
+        if (now >= nextLook)
+        {
+            nextLook = now + BetweenLooks;
+            var found = string.Join('\n', Opener.Folders());
+            if (found != folders)
+                appChanges++;
+            folders = found;
+        }
+
+        var changes = (appChanges, Windows.MinimizedChanges);
+        if (changes == told)
+            return;
+        told = changes;
+        foreach (var app in apps.ToArray())
+        {
+            if (app.Listener is { } function && !app.Owner.IsDisposed)
+                app.Owner.Call(function, _ => 0, Output, app.Owner.Interpreter.WorkingDirectory ?? "/", ScriptStop.After(HandlerLimit));
         }
     }
 
@@ -171,6 +253,8 @@ public sealed class AppWindows(
             return;
 
         Output.WriteLine(ending.Reason);
+        if (process.Policy == RestartPolicy.Always)
+            return; // It's back by the next frame, so there's nothing for anyone to do.
         var text = Dialogs.Text;
         Dialogs.ShowAlert(null, text.With("appCrashed", process.Name), text["appCrashedWhy"], [text["ok"]], cancel: 0);
     }
@@ -190,7 +274,7 @@ public sealed class AppWindows(
             app.HadWindow = true;
         }
 
-        if (!Windows.Windows.Contains(window))
+        if (!Windows.IsOpen(window))
             Windows.Open(window);
     }
 
@@ -207,6 +291,9 @@ public sealed class AppWindows(
         public DesktopApp Shown { get; set; } = null!;
 
         public List<DesktopWindow> Windows { get; } = [];
+
+        /// <summary>Its function that hears what changes on the desktop.</summary>
+        public int? Listener { get; set; }
 
         public bool HadWindow { get; set; }
 

@@ -67,6 +67,17 @@ internal readonly struct LuaArguments(ILuaState lua, string what)
         return text;
     }
 
+    /// <summary>Whether a field of the table on top of the stack is <c>true</c>. It isn't when it's missing.</summary>
+    public bool FlagField(string name)
+    {
+        var type = lua.GetField(-1, name);
+        var value = type == LuaType.LUA_TBOOLEAN && lua.ToBoolean(-1);
+        lua.Pop(1);
+        if (type is not (LuaType.LUA_TBOOLEAN or LuaType.LUA_TNIL))
+            Fail($"needs {name} to be true or false");
+        return value;
+    }
+
     /// <summary>A whole number of pixels in a field of the table on top of the stack.</summary>
     public int PixelsField(string name, int otherwise = 0)
     {

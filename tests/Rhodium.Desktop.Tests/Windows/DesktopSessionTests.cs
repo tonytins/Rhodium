@@ -3,6 +3,7 @@ using Rhodium.Desktop;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
+using Rhodium.Desktop.Views.Controls;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
 
@@ -33,6 +34,16 @@ public sealed class DesktopSessionTests
         };
         windows.Open(window);
         return window;
+    }
+
+    // A panel with things on it, as Dock has.
+    private DesktopWindow OpenPanel(params string[] items)
+    {
+        InterfaceView view = new(InterfaceReader.Parse("""<Interface><Panel/><Shelf name="shelf"/></Interface>"""), new FakeTypeface());
+        view.SetItems((ShelfElement)view.Document.Find("shelf")!, [.. items.Select(item => new ShelfItem(item, item))]);
+        DesktopWindow panel = new("Panel", view) { Reported = happened => events.Add($"Panel: {happened.Item}") };
+        windows.Open(panel);
+        return panel;
     }
 
     private bool Update(int x = 0, int y = 0, bool isDown = false, params KeyPress[] keys) =>
@@ -160,6 +171,145 @@ public sealed class DesktopSessionTests
         Update(keys: Letter('w'));
         Assert.Empty(windows.Windows);
         Assert.False(session.IsFinished);
+    }
+
+    [Fact]
+    public void AMinimizedWindowIsStillOpenAndComesBackWhereItWas()
+    {
+        var first = Open("First");
+        var second = Open("Second");
+        Update();
+        var area = second.Area;
+
+        Click(second.MinimizeButton.X + 3, second.MinimizeButton.Y + 3);
+        Assert.Equal([first], windows.Windows);
+        Assert.Equal([second], windows.Minimized);
+        Assert.Equal(first, windows.Front);
+
+        windows.Raise(second);
+        Update();
+        Assert.Equal(second, windows.Front);
+        Assert.Equal(area, second.Area);
+        Assert.Empty(windows.Minimized);
+        Assert.Empty(events);
+    }
+
+    [Fact]
+    public void WithEveryWindowMinimizedTheKeyboardAndTheMenusBringThemBack()
+    {
+        var first = Open("First");
+        var second = Open("Second");
+        Update(keys: [Letter('m'), Letter('m')]);
+        Assert.Null(windows.Front);
+
+        Update(keys: new KeyPress(DesktopKey.Tab, Alt: true));
+        Assert.Equal(first, windows.Front);
+
+        // Minimize, then Second, in the Window menu.
+        Update();
+        var line = session.Menus.Menus.Single(menu => menu.Title == "Window").Lines[^1];
+        Assert.Equal("Second", line.Title);
+        line.Chosen!();
+        Assert.Equal(second, windows.Front);
+
+        Update(keys: [Letter('m'), Letter('m')]);
+        Assert.Equal(["Rh", "Window"], session.Menus.Menus.Select(menu => menu.Title));
+        Assert.Equal(["First", "Second"], session.Menus.Menus[1].Lines.Select(line => line.Title));
+    }
+
+    [Fact]
+    public void AnAlertAndWhatWaitsOnItCantBeMinimized()
+    {
+        DesktopApp app = new("App") { Quit = () => { } };
+        DesktopWindow window = new("Window", Plain()) { App = app };
+        DesktopWindow alert = new("Alert", Plain()) { App = app, IsAlert = true };
+        windows.Open(window);
+        windows.Open(alert);
+
+        Assert.False(windows.Minimize(alert));
+        Assert.False(windows.Minimize(window));
+        Assert.True(alert.MinimizeButton.IsEmpty);
+        Assert.Equal([window, alert], windows.Windows);
+
+        static InterfaceView Plain() => new(InterfaceReader.Parse("""<Interface><Window width="99" height="99"/></Interface>"""), new FakeTypeface());
+    }
+
+    [Fact]
+    public void ThePanelStaysOverWindowsWithoutBeingInFront()
+    {
+        var panel = OpenPanel("One", "Two");
+        var window = Open("Window");
+        Update();
+        Assert.InRange(panel.Area.X + panel.Area.Right, 999, 1001);
+        Assert.Equal(791, panel.Area.Bottom);
+        Assert.True(window.Area.Bottom < panel.Area.Y);
+
+        windows.Move(window, panel.Area.X - 20, panel.Area.Y - 20, 1000, 800);
+        Click(panel.Area.X + 12, panel.Area.Y + 10);
+
+        Assert.Equal(["Panel: One"], events);
+        Assert.Equal(window, windows.Front);
+        Assert.DoesNotContain(panel, windows.Windows);
+    }
+
+    [Fact]
+    public void SomethingCanLeaveThePanelJustBeforeItsDrawn()
+    {
+        var panel = OpenPanel("One", "Two");
+        Update(keys: [new(DesktopKey.Tab, Control: true, Alt: true), new(DesktopKey.End)]);
+
+        panel.View.SetItems((ShelfElement)panel.View.Document.Roots[0], [new ShelfItem("One", "One")]);
+        session.Draw(new RecordingPainter());
+        panel.View.SetItems((ShelfElement)panel.View.Document.Roots[0], []);
+        session.Draw(new RecordingPainter());
+
+        Update();
+        Assert.True(panel.Area.IsEmpty);
+    }
+
+    [Fact]
+    public void TheKeyboardGoesToThePanelAndBack()
+    {
+        OpenPanel("One", "Two");
+        Open("Window");
+        KeyPress toggle = new(DesktopKey.Tab, Control: true, Alt: true);
+
+        Update(keys: [toggle, new(DesktopKey.Right), new(DesktopKey.Enter), new(DesktopKey.Enter)]);
+        Assert.Equal(["Panel: Two", "Window: go"], events);
+
+        events.Clear();
+        Update(keys: [toggle, new(DesktopKey.Escape), new(DesktopKey.Enter), toggle, toggle, new(DesktopKey.Enter)]);
+        Assert.Equal(["Window: go", "Window: go"], events);
+    }
+
+    [Fact]
+    public void WhenThePanelGoesTheWindowHasTheKeyboardAgain()
+    {
+        var panel = OpenPanel("One");
+        Open("Window");
+        Update(keys: new KeyPress(DesktopKey.Tab, Control: true, Alt: true));
+
+        windows.Close(panel);
+        Update(keys: new KeyPress(DesktopKey.Enter));
+
+        Assert.Null(windows.Panel);
+        Assert.Equal(["Window: go"], events);
+        Assert.Equal(panel.Title, OpenPanel("Again").Title);
+    }
+
+    [Fact]
+    public void ThePanelNamesWhatTheMouseIsOver()
+    {
+        var panel = OpenPanel("One", "Two");
+        Update();
+        RecordingPainter painter = new();
+
+        Assert.True(Update(panel.Area.X + 12, panel.Area.Y + 10));
+        Assert.False(Update(panel.Area.X + 13, panel.Area.Y + 10));
+        session.Draw(painter);
+        Assert.Contains(painter.Texts, drawn => drawn.Text == "One" && drawn.Y < panel.Area.Y);
+
+        Assert.True(Update(2, 400));
     }
 
     [Fact]
@@ -291,10 +441,9 @@ public sealed class DesktopSessionTests
             <Button name="stop" x="0" y="0" width="50" keys="Escape"/>
             <Menu title="Shapes"><Menu title="More"><MenuItem name="square" title="Square"/></Menu></Menu>
             """);
-        Update(keys: [Key(DesktopKey.F10), Key(DesktopKey.Left), Key(DesktopKey.Right), Key(DesktopKey.Left), Key(DesktopKey.Right)]);
 
-        // To the last menu, and into its submenu.
-        Update(keys: [Key(DesktopKey.Left), Key(DesktopKey.Right)]);
+        // Round past Window, which comes after the app's own menus, and into the submenu.
+        Update(keys: [Key(DesktopKey.F10), Key(DesktopKey.Left), Key(DesktopKey.Left), Key(DesktopKey.Right)]);
         Assert.Equal(2, session.Menus.Open.Count);
 
         Update(keys: Key(DesktopKey.Escape));
@@ -457,7 +606,7 @@ public sealed class DesktopSessionTests
     {
         OpenFor(App("A"), """<Menu title="Shapes"><MenuItem name="square" title="Square"/></Menu>""");
         Update();
-        var title = session.Menus.Titles[^1];
+        var title = session.Menus.Titles[^2];
 
         Update(title.X + 2, 5, isDown: true);
         var row = session.Menus.Open[0].RowAt(0);

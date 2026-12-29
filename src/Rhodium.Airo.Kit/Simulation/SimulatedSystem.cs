@@ -51,6 +51,7 @@ internal sealed class SimulatedSystem : IDisposable
         Dialogs dialogs = new(windows, new RoughTypeface(), text, version.Number);
         appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings) { LoadPicture = path => BlankPicture(path, log), Root = disk.Root };
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
+        appWindows.Opener = shell.Apps;
         shell.Sessions.Output = printed;
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
 
@@ -71,7 +72,11 @@ internal sealed class SimulatedSystem : IDisposable
     /// <summary>The window that has the keyboard.</summary>
     public DesktopWindow? Front => windows.Front;
 
-    public int WindowCount => windows.Windows.Count;
+    /// <summary>What's at the bottom of the screen, or <see langword="null"/>.</summary>
+    public DesktopWindow? Panel => windows.Panel;
+
+    /// <summary>How many windows are open, minimized ones included, without the panel.</summary>
+    public int WindowCount => windows.Windows.Count + windows.Minimized.Count;
 
     /// <summary>Starts a system with a project's app added to it, and opens the app.</summary>
     /// <param name="log">Told what the system noticed about the app's documents, such as an attribute it skipped.</param>
@@ -184,7 +189,7 @@ internal sealed class SimulatedSystem : IDisposable
         {
             now += Frame;
             session.Update(new DesktopInput(pointer.X, pointer.Y, isButtonDown, frame == 0 ? keys : [], now));
-            appWindows.Tick(shell.Apps);
+            appWindows.Tick();
             shell.Sessions.Tick();
         }
     }

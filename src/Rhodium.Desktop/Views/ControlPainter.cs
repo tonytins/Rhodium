@@ -309,7 +309,7 @@ internal readonly struct ControlPainter(
         if (view.PictureOf(item) is { } picture)
             painter.DrawPicture(picture, icon);
         else
-            DrawTile(item.Text, icon);
+            Tile.Draw(painter, look, item.Text, icon.Inset(3));
 
         var name = TextLines.Break(item.Text, cell.Width - 10, Size, TextOverflow.Shorten, painter.Typeface)[0];
         var width = painter.Typeface.Measure(name, Size);
@@ -318,23 +318,6 @@ internal readonly struct ControlPainter(
             painter.Fill(label, look.ReadoutCorners, new Paint(isFront ? look.Selection.Paint.Middle : look.SelectionBehind.Paint.Bottom));
         var color = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
         painter.DrawText(name, label.X + 5, label.Y + ((NameHeight - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, color);
-    }
-
-    // Something with no icon gets a plain tile with its first letter.
-    private void DrawTile(string name, Rect icon)
-    {
-        const int Size = 22;
-        var tile = icon.Inset(3);
-        painter.Fill(tile, Corners.All(8), new Paint(look.Standard.Edge));
-        painter.Fill(tile.Inset(1), Corners.All(7), look.Standard.Paint);
-        var letter = name[..(char.IsHighSurrogate(name[0]) && name.Length > 1 ? 2 : 1)].ToUpperInvariant();
-        painter.DrawText(
-            letter,
-            tile.X + ((tile.Width - painter.Typeface.Measure(letter, Size)) / 2),
-            tile.Y + ((tile.Height - painter.Typeface.LineHeight(Size)) / 2),
-            Size,
-            isBold: false,
-            look.Standard.Text);
     }
 
     private void DrawScrollBar(ScrollBar bar)

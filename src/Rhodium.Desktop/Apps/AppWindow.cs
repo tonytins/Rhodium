@@ -71,7 +71,7 @@ internal sealed class AppWindow
         Add(lua, "focus", (_, call) =>
         {
             var element = Find<InterfaceElement>(call);
-            if (!CanUse(element) || element is ProgressBarElement or RegionElement)
+            if (!CanUse(element) || element is ProgressBarElement or RegionElement or ShelfElement)
                 return call.Fail($"can't give \"{element.Name}\" the keyboard");
             View.Focus(element);
             return 0;
@@ -93,7 +93,7 @@ internal sealed class AppWindow
 
         Add(lua, "setTitle", (_, call) =>
         {
-            window.SetTitle(call.Text(2));
+            host.Windows.Rename(window, call.Text(2));
             return 0;
         });
         Add(lua, "onClose", (state, call) =>
@@ -125,7 +125,7 @@ internal sealed class AppWindow
             var value = call.Boolean(3);
             if (MenuEntry(call) is not null)
                 View.SetMenuDisabled(call.Text(2), value);
-            else if (Find<InterfaceElement>(call) is var element && CanUse(element))
+            else if (Find<InterfaceElement>(call) is var element && CanUse(element) && element is not ShelfElement)
                 View.SetDisabled(element, value);
             else
                 call.Fail($"can't turn off \"{element.Name}\" in {path}");
@@ -271,6 +271,9 @@ internal sealed class AppWindow
 
     private int SetItems(ILuaState lua, LuaArguments call)
     {
+        if (View.Document.Find(call.Text(2)) is ShelfElement shelf)
+            return SetShelfItems(lua, call, shelf);
+
         var list = FindItems(call);
         List<InterfaceItem> items = [];
         HashSet<string> names = new(StringComparer.Ordinal);
@@ -290,16 +293,40 @@ internal sealed class AppWindow
             var name = call.TextField("name");
             if (name is not null && !names.Add(name))
                 call.Fail($"has more than one item called \"{name}\"");
-            var icon = call.TextField("icon");
-            if (icon is not null && !SystemDirectory.IsValidPath(icon) && !IsElsewhere(icon))
-                call.Fail($"needs icons in Contents/Resources, such as \"folder.png\", or, with the files scope, a full path, not \"{icon}\"");
-            items.Add(new InterfaceItem(name, text!, call.TextField("detail") ?? "", icon));
+            items.Add(new InterfaceItem(name, text!, call.TextField("detail") ?? "", Icon(call)));
         });
 
         if (View.ItemsOf(list).Any(item => item.Pane is not null))
             return call.Fail($"can't replace what's in \"{list.Name}\", since it chooses the pane");
         View.SetItems(list, items);
         return 0;
+    }
+
+    private int SetShelfItems(ILuaState lua, LuaArguments call, ShelfElement shelf)
+    {
+        List<ShelfItem> items = [];
+        call.Each(3, MostThings, "items", index =>
+        {
+            if (lua.Type(-1) != LuaType.LUA_TTABLE || call.TextField("text") is not { Length: > 0 } text)
+                call.Fail($"needs item {index} to be a table with text in it");
+            else
+                items.Add(new ShelfItem(call.TextField("name"), text, Icon(call))
+                {
+                    IsOpen = call.FlagField("open"),
+                    IsWindow = call.FlagField("window"),
+                    Group = call.TextField("group"),
+                });
+        });
+        View.SetItems(shelf, items);
+        return 0;
+    }
+
+    private string? Icon(LuaArguments call)
+    {
+        var icon = call.TextField("icon");
+        if (icon is not null && !SystemDirectory.IsValidPath(icon) && !IsElsewhere(icon))
+            call.Fail($"needs icons in Contents/Resources, such as \"folder.png\", or, with the files scope, a full path, not \"{icon}\"");
+        return icon;
     }
 
     // Goes by the item's place, or by its name. Without either, nothing is chosen.

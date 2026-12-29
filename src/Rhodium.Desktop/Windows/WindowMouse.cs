@@ -3,7 +3,7 @@ using Rhodium.Desktop.Look;
 namespace Rhodium.Desktop.Windows;
 
 /// <summary>
-/// What the mouse does to windows: raising, closing, moving, and resizing them, and pressing what's in them. What it went
+/// What the mouse does to windows: raising, closing, minimizing, moving, and resizing them, and pressing what's in them. What it went
 /// down on has it until its button comes up, wherever it goes in between.
 /// </summary>
 internal sealed class WindowMouse(WindowManager windows, int screenWidth, int screenHeight)
@@ -12,7 +12,7 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
     {
         None,
         Content,
-        Close,
+        Button,
         Move,
         Resize,
     }
@@ -21,13 +21,24 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
     private DesktopWindow? window;
     private (int X, int Y) held;
 
-    /// <summary>The window whose close button is held down with the mouse on it.</summary>
-    public DesktopWindow? Closing { get; private set; }
+    private WindowButton button;
+    private bool isOnButton;
+
+    /// <summary>The button of a window's own that's held down with the mouse on it.</summary>
+    public (DesktopWindow Window, WindowButton Button)? Pushed => isOnButton && window is not null ? (window, button) : null;
 
     public void Down(int x, int y, TimeSpan now)
     {
         if (windows.At(x, y) is not { } found)
             return;
+
+        // The panel has no frame, and leaves the order of the windows alone.
+        if (found.IsPanel)
+        {
+            (window, grab) = (found, Grab.Content);
+            found.View.PointerDown(x - found.Content.X, y - found.Content.Y, now);
+            return;
+        }
 
         var isWaiting = windows.IsWaiting(found);
         windows.Raise(found);
@@ -35,9 +46,9 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
             return;
 
         window = found;
-        if (found.CloseTarget.Contains(x, y))
+        if (found.ButtonAt(x, y) is { } pushed)
         {
-            (grab, Closing) = (Grab.Close, found);
+            (grab, button, isOnButton) = (Grab.Button, pushed, true);
             windows.NeedsDrawing = true;
         }
         else if (found.TitleBar.Contains(x, y) && found.View.ControlAt(x - found.Content.X, y - found.Content.Y) is null)
@@ -76,7 +87,7 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
             return;
 
         // A key, or its app, may have closed it while the mouse was still down.
-        if (!windows.Windows.Contains(window))
+        if (!windows.IsShown(window))
         {
             Forget();
             return;
@@ -87,10 +98,10 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
             case Grab.Content:
                 window.View.PointerMoved(x - window.Content.X, y - window.Content.Y);
                 break;
-            case Grab.Close:
-                var closing = window.CloseTarget.Contains(x, y) ? window : null;
-                windows.NeedsDrawing |= closing != Closing;
-                Closing = closing;
+            case Grab.Button:
+                var isOn = window.ButtonAt(x, y) == button;
+                windows.NeedsDrawing |= isOn != isOnButton;
+                isOnButton = isOn;
                 break;
             case Grab.Move:
                 windows.Move(window, x - held.X, y - held.Y, screenWidth, screenHeight);
@@ -106,7 +117,7 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
     public void Up(int x, int y)
     {
         Moved(x, y);
-        var (was, on, closing) = (grab, window, Closing);
+        var (was, on, pushed) = (grab, window, Pushed);
         Forget();
         if (on is null)
             return;
@@ -116,15 +127,31 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
             on.View.PointerUp(x - on.Content.X, y - on.Content.Y);
             on.Report();
         }
-        else if (closing is not null)
+        else if (pushed is { Button: WindowButton.Close })
         {
-            windows.AskToClose(closing);
+            windows.AskToClose(on);
         }
+        else if (pushed is { Button: WindowButton.Minimize })
+        {
+            windows.Minimize(on);
+        }
+    }
+
+    /// <summary>The mouse is somewhere, doing nothing. Only the panel shows what it's over.</summary>
+    /// <param name="isFree">Whether nothing else has the mouse.</param>
+    public void Over(int x, int y, bool isFree)
+    {
+        if (windows.Panel is not { } panel)
+            return;
+        if (isFree && panel.Area.Contains(x, y))
+            panel.View.PointerOver(x - panel.Content.X, y - panel.Content.Y);
+        else
+            panel.View.PointerGone();
     }
 
     private void Forget()
     {
-        windows.NeedsDrawing |= Closing is not null;
-        (grab, window, Closing) = (Grab.None, null, null);
+        windows.NeedsDrawing |= isOnButton;
+        (grab, window, isOnButton) = (Grab.None, null, false);
     }
 }

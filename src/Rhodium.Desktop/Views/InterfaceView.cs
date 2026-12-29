@@ -33,6 +33,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     private Rect?[]? areas;
     private Control? held;
     private Control? focused;
+    private Control? pointed;
     private (Control Control, int X, int Y, TimeSpan Time)? lastClick;
 
     /// <param name="pictures">Finds a picture by the path an item gives, or gives <see langword="null"/> when there's none.</param>
@@ -111,7 +112,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         get
         {
             var height = InterfaceLayout.TitleBarHeight(Document);
-            var left = Document.Sidebar is null ? DesktopLook.CloseTargetWidth : InterfaceLayout.ToolbarPadding;
+            var left = Document.Sidebar is null ? DesktopLook.WindowButtonsWidth : InterfaceLayout.ToolbarPadding;
             if (Document.Toolbar is not { } toolbar)
                 return new Rect(left, -height, Math.Max(0, Width - left - InterfaceLayout.ToolbarPadding), height);
             if (toolbar.Children.Any(child => child is TextFieldElement))
@@ -253,6 +254,42 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         Find<ItemsControl>(element).Reveal(index);
     }
 
+    /// <summary>Replaces what's on a shelf. The view changes size with it, once it's next asked to <see cref="Fit"/>.</summary>
+    public void SetItems(ShelfElement element, IReadOnlyList<ShelfItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        foreach (var item in items)
+        {
+            if (item.Icon is { } icon)
+                FindPicture(icon);
+        }
+
+        Find<ShelfControl>(element).SetItems(items);
+        Rearrange();
+    }
+
+    /// <summary>What's on a shelf.</summary>
+    public IReadOnlyList<ShelfItem> ItemsOf(ShelfElement element) => Find<ShelfControl>(element).Items;
+
+    /// <summary>Where something on a shelf is, or <see langword="null"/> when there's no room for it.</summary>
+    public Rect? PlaceOf(ShelfElement element, int index)
+    {
+        Areas();
+        var shelf = Find<ShelfControl>(element);
+        return index < shelf.Shown ? shelf.PlaceOf(index) : null;
+    }
+
+    /// <summary>Makes it as big as the shelf in it, which is all a panel is.</summary>
+    /// <param name="most">The widest it can be.</param>
+    internal void Fit(int most)
+    {
+        if (Array.Find(controls, control => control is ShelfControl) is ShelfControl shelf)
+        {
+            var (width, height) = shelf.Fit(most);
+            Resize(width, height);
+        }
+    }
+
     /// <summary>What a slider or a progress bar is at.</summary>
     public double ValueOf(RangeElement element) => Find<RangeControl>(element).Value;
 
@@ -295,6 +332,13 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         MoveFocus(control, isFromKeyboard: true);
         ShowsFocus = isShown;
         return true;
+    }
+
+    /// <summary>Takes the keyboard off whatever has it.</summary>
+    internal void Unfocus()
+    {
+        if (focused is not null)
+            LeaveFocus();
     }
 
     /// <summary>Changes how much room it has.</summary>
@@ -398,6 +442,23 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         var on = held;
         held = null;
         on?.PointerLost();
+    }
+
+    /// <summary>The mouse is at a point with no button down, so what's there can show it.</summary>
+    public void PointerOver(int x, int y)
+    {
+        var over = ControlAt(x, y) is { } element ? controls[element.Index] : null;
+        if (over != pointed)
+            pointed?.PointerGone();
+        pointed = over;
+        over?.PointerOver(x, y);
+    }
+
+    /// <summary>The mouse has gone somewhere else.</summary>
+    public void PointerGone()
+    {
+        pointed?.PointerGone();
+        pointed = null;
     }
 
     /// <summary>The wheel turned over a point.</summary>
@@ -526,6 +587,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         ItemsElement items => new ItemsControl(items, this),
         RangeElement range => new RangeControl(range, this),
         RegionElement region => new RegionControl(region, this),
+        ShelfElement shelf => new ShelfControl(shelf, this),
         _ => null,
     };
 

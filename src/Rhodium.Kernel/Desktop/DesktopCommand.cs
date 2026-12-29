@@ -1,6 +1,5 @@
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Input;
-using Rhodium.Bundles;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Drawing;
@@ -18,7 +17,6 @@ namespace Rhodium.Kernel.Desktop;
 /// returns, whatever happened. That redraws the prompt. Apps stay open, with their windows, for the next visit.
 /// </remarks>
 internal sealed class DesktopCommand(
-    AppManager apps,
     WindowManager windows,
     AppWindows appWindows,
     ShellSessions sessions,
@@ -58,6 +56,9 @@ internal sealed class DesktopCommand(
                 return;
         }
 
+        // One that can't open says why once the desktop closes. There's still the menu bar.
+        appWindows.OpenKept();
+
         // In the desktop rather than here, so that if it can't open, the desktop still does.
         if (windows.Windows.Count == 0)
             AskForDesktopApp();
@@ -89,7 +90,7 @@ internal sealed class DesktopCommand(
             return false;
         }
 
-        return appWindows.OpenOrRaise(apps, app, context.CurrentDirectory, context.Output);
+        return appWindows.OpenOrRaise(app, context.CurrentDirectory, context.Output);
     }
 
     private void AskForDesktopApp() => appWindows.Ask(desktopApp, "/");
@@ -122,7 +123,7 @@ internal sealed class DesktopCommand(
                 MouseManager.X, MouseManager.Y, MouseManager.LeftButton, DesktopKeys.Read(), Stopwatch.GetElapsedTime(opened), wheel);
             var needsDrawing = session.Update(input);
 
-            appWindows.Tick(apps);
+            appWindows.Tick();
 
             // Commands running in windows take their turns here, so what they print is drawn with the next frame.
             var isBusy = sessions.Tick();

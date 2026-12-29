@@ -77,6 +77,16 @@ internal abstract class Control(InterfaceElement element, IControlHost host)
     {
     }
 
+    /// <summary>The mouse is over it, with no button down.</summary>
+    public virtual void PointerOver(int x, int y)
+    {
+    }
+
+    /// <summary>The mouse isn't over it any more, or its button is busy elsewhere.</summary>
+    public virtual void PointerGone()
+    {
+    }
+
     /// <summary>The wheel turned over it.</summary>
     /// <param name="distance">How far down to go, in pixels.</param>
     public virtual void Scroll(int distance)

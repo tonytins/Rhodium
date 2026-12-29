@@ -162,8 +162,8 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `KeyboardOwner` | Who gets a key |
 | `MenuBar` | Which menus are open, which line is lit, and which was chosen |
 | `StandardMenus` | What's in the menu bar for the window in front |
-| `WindowManager` | Which windows are open, their order, where they are, and which wait on an alert |
-| `WindowMouse` | What the mouse does to a window: raise, press, close, move, or resize |
+| `WindowManager` | Which windows are open or minimized, their order, where they are, which wait on an alert, and the panel |
+| `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
 | `DesktopLook` | Every colour and size, from the theme and accent someone chose |
@@ -171,14 +171,16 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
 **A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open;
-the desktop's own keys; a menu's shortcut; then the window in front. In the window, the control with the keyboard comes first, then
-the buttons.
+the desktop's own keys; the panel, while the keyboard is on it; a menu's shortcut; then the window in front. In the window, the
+control with the keyboard comes first, then the buttons.
 
 | Key | Does |
 | --- | --- |
 | F10 | Opens the menu bar |
 | Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back |
 | Ctrl+Alt+arrow | Moves the window in front. With Shift, resizes it |
+| Ctrl+Alt+Tab | Goes to the Dock, or back |
+| Ctrl+M | Minimizes the window in front |
 | Ctrl+W, Ctrl+Q | Closes the window, or quits its app |
 
 - **A frame** takes what the mouse and keyboard did, updates, then draws if anything looks different. Drawing changes nothing.
@@ -198,6 +200,10 @@ the buttons.
 - **Closing a window** asks its app first, when someone does it. Quitting doesn't ask.
 - **Files is the desktop app,** `SystemPaths.DesktopApp`. `desktop` opens it when no window is open, and the system's menu always
   can. Nothing else sets it apart.
+- **Dock is an app** with a `<Panel>` for a window. `kept="true"` in its `Info.xml` has the desktop open it, and open it again however it
+  ends. That only counts for an app in `/mnt/system`. When it crashes, its error is at the prompt and there's no alert.
+- **A window that's minimized** is still open: its app hears nothing of it, and what changes in it shows once it's back. Dock and the
+  Window menu both bring it back, so it can be reached if Dock can't run.
 - **An app opens another** by asking. It happens between frames, so neither one's code runs inside the other's, and an alert says
   when it can't.
 - **An alert** holds up its own app's windows and no others. The system's hold up nothing.
@@ -205,7 +211,7 @@ the buttons.
 - **An app that quits** goes between frames too, once none of its code is running.
 - Leaving writes how long frames took to the serial port.
 
-There's no dock or wallpaper yet, and windows can't be minimized. On ARM64, Cosmos doesn't recognize Home, End, Page Up, Page Down,
+There's no wallpaper yet. On ARM64, Cosmos doesn't recognize Home, End, Page Up, Page Down,
 or Delete, so they do nothing.
 
 ## airo

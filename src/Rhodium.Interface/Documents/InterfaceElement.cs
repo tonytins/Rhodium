@@ -198,3 +198,6 @@ public sealed record StackElement : InterfaceElement
 
     public required IReadOnlyList<InterfaceElement> Children { get; init; }
 }
+
+/// <summary><c>&lt;Shelf&gt;</c>, a row of icons to open things with. Code says what's on it.</summary>
+public sealed record ShelfElement : InterfaceElement;

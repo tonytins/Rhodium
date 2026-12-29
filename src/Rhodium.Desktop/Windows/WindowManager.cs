@@ -3,7 +3,7 @@ using Rhodium.Desktop.Look;
 namespace Rhodium.Desktop.Windows;
 
 /// <summary>
-/// Decides which windows are open, their order, and where they are. It lasts as long as the system does, so windows are still
+/// Decides which windows are open, their order, which are minimized, and where they are. It lasts as long as the system does, so windows are still
 /// there after a visit to the prompt.
 /// </summary>
 public sealed class WindowManager
@@ -15,11 +15,30 @@ public sealed class WindowManager
     /// <summary>How much of a window's title bar stays on the screen, so there's always something to drag it back by.</summary>
     internal const int LeastShown = 60;
 
-    private readonly List<DesktopWindow> windows = [];
-    private int placed;
+    // How far above the bottom of the screen the panel is, and the room between it and a new window.
+    private const int PanelLift = 9;
+    private const int PanelRoom = 6;
 
-    /// <summary>The open windows, from the back to the front.</summary>
+    private readonly List<DesktopWindow> windows = [];
+    private readonly List<DesktopWindow> minimized = [];
+    private readonly List<DesktopWindow> all = [];
+    private int placed;
+    private int lastId;
+
+    /// <summary>The open windows that show, from the back to the front.</summary>
     public IReadOnlyList<DesktopWindow> Windows => windows;
+
+    /// <summary>The ones that are minimized, in the order they were.</summary>
+    public IReadOnlyList<DesktopWindow> Minimized => minimized;
+
+    /// <summary>What's at the bottom of the screen, over every window, or <see langword="null"/>. It's in neither list.</summary>
+    public DesktopWindow? Panel { get; private set; }
+
+    /// <summary>Everything that's open, whether or not it shows, in the order it was opened.</summary>
+    internal IReadOnlyList<DesktopWindow> All => all;
+
+    /// <summary>Goes up whenever which windows are minimized, or what one of them is called, changes.</summary>
+    internal int MinimizedChanges { get; private set; }
 
     /// <summary>The one in front, which has the keyboard. It's never one that's waiting on an alert.</summary>
     public DesktopWindow? Front => windows.Count == 0 ? null : windows[^1];
@@ -31,18 +50,61 @@ public sealed class WindowManager
     public void Open(DesktopWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        if (windows.Contains(window))
+        if (IsOpen(window))
             throw new InvalidOperationException($"{window.Title} is already open.");
+        if (window.IsPanel && Panel is not null)
+            throw new InvalidOperationException($"{Panel.Title} is already the panel.");
 
-        BringForward(window);
+        window.Id = ++lastId;
+        all.Add(window);
+        if (window.IsPanel)
+            (Panel, NeedsDrawing) = (window, true);
+        else
+            BringForward(window);
     }
 
-    /// <summary>Brings a window to the front, with any alert it's waiting on in front of it.</summary>
+    /// <summary>Whether a window is open, minimized or not.</summary>
+    public bool IsOpen(DesktopWindow window) => all.Contains(window);
+
+    /// <summary>Whether a window is somewhere on the screen.</summary>
+    public bool IsShown(DesktopWindow window) => window == Panel || windows.Contains(window);
+
+    /// <summary>
+    /// Brings a window to the front, with any alert it's waiting on in front of it. One that's minimized comes back where it was.
+    /// </summary>
     public void Raise(DesktopWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        if (window != Front && windows.Contains(window))
-            BringForward(window);
+        if (minimized.Remove(window))
+            MinimizedChanges++;
+        else if (window == Front || !windows.Contains(window))
+            return;
+        BringForward(window);
+    }
+
+    /// <summary>Takes a window off the screen without closing it. One that's waiting on an alert stays, so the alert makes sense.</summary>
+    /// <returns>Whether it did.</returns>
+    public bool Minimize(DesktopWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (!window.CanMinimize || !windows.Contains(window) || IsWaiting(window))
+            return false;
+
+        window.View.ReleasePointer();
+        windows.Remove(window);
+        minimized.Add(window);
+        MinimizedChanges++;
+        NeedsDrawing = true;
+        return true;
+    }
+
+    /// <summary>Changes what a window is called.</summary>
+    public void Rename(DesktopWindow window, string title)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (title != window.Title && minimized.Contains(window))
+            MinimizedChanges++;
+        window.SetTitle(title);
     }
 
     /// <summary>Whether a window can't be used until an alert is answered.</summary>
@@ -54,10 +116,16 @@ public sealed class WindowManager
 
     /// <summary>
     /// Sends the front window to the back, so the next one is in front, or brings the back one forward. Doing it over and
-    /// over comes to every window.
+    /// over comes to every window. When none shows, the last one that was minimized comes back.
     /// </summary>
     public void Cycle(bool isBackward)
     {
+        if (windows.Count == 0 && minimized.Count > 0)
+        {
+            Raise(minimized[^1]);
+            return;
+        }
+
         var usable = windows.FindAll(window => !IsWaiting(window));
         if (usable.Count < 2)
             return;
@@ -90,16 +158,25 @@ public sealed class WindowManager
     public void Close(DesktopWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
-        if (!windows.Remove(window))
+        if (!all.Remove(window))
             return;
+
+        if (window == Panel)
+            Panel = null;
+        else if (minimized.Remove(window))
+            MinimizedChanges++;
+        else
+            windows.Remove(window);
 
         NeedsDrawing = true;
         window.Closed?.Invoke();
     }
 
-    /// <summary>The window at a point on the screen, title bar included.</summary>
+    /// <summary>The window at a point on the screen, title bar included, or the panel, which is over them all.</summary>
     public DesktopWindow? At(int x, int y)
     {
+        if (Panel?.Area.Contains(x, y) == true)
+            return Panel;
         for (var index = windows.Count - 1; index >= 0; index--)
         {
             if (windows[index].Area.Contains(x, y))
@@ -135,9 +212,21 @@ public sealed class WindowManager
         NeedsDrawing |= window.Area != before;
     }
 
-    /// <summary>Gives a place to each window that hasn't one: the middle of the screen, a step from the last.</summary>
+    /// <summary>
+    /// Gives a place to each window that hasn't one: the middle of the room above the panel, a step from the last. The panel stays
+    /// in the middle of the bottom, whatever size it is.
+    /// </summary>
     public void PlaceNew(int screenWidth, int screenHeight)
     {
+        if (Panel is { } panel && (!panel.IsPlaced || panel.View.NeedsDrawing))
+        {
+            panel.View.Fit(screenWidth - (PanelLift * 2));
+            panel.Place((screenWidth - panel.View.Width) / 2, screenHeight - PanelLift - panel.View.Height);
+        }
+
+        // A window can still be moved under the panel. It only starts clear of it.
+        if (Panel is { Area.IsEmpty: false } inTheWay)
+            screenHeight = inTheWay.Area.Y - PanelRoom;
         if (!windows.Exists(window => window.IsPlaced))
             placed = 0;
 

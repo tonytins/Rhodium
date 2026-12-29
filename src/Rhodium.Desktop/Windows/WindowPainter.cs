@@ -11,7 +11,7 @@ internal static class WindowPainter
 {
     private const int TitleSize = 13;
 
-    public static void Draw(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, bool isCloseDown)
+    public static void Draw(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, WindowButton? down)
     {
         var area = window.Area;
         var corners = look.WindowCorners;
@@ -21,7 +21,9 @@ internal static class WindowPainter
         painter.Fill(area with { Y = window.Content.Y, Height = window.Content.Height }, Corners.Square, look.WindowBody);
         DrawBar(painter, look, window, isFront);
         DrawSidebar(painter, look, window);
-        DrawCloseButton(painter, look, window, isFront, isCloseDown);
+        DrawOwnButton(painter, window.CloseButton, isFront ? look.CloseButton : look.WindowButtonBehind, down == WindowButton.Close);
+        if (window.CanMinimize)
+            DrawOwnButton(painter, window.MinimizeButton, isFront ? look.MinimizeButton : look.WindowButtonBehind, down == WindowButton.Minimize);
         DrawTitle(painter, look, window, isFront);
         ViewPainter.Draw(painter, look, window.View, window.Content, isFront);
         painter.RoundCorners();
@@ -60,10 +62,8 @@ internal static class WindowPainter
         painter.Clip = clip;
     }
 
-    private static void DrawCloseButton(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, bool isDown)
+    private static void DrawOwnButton(IPainter painter, Rect button, Face face, bool isDown)
     {
-        var button = window.CloseButton;
-        var face = isFront ? look.CloseButton : look.WindowButtonBehind;
         painter.Fill(button, Corners.All(button.Width / 2), new Paint(face.Edge));
         painter.Fill(button.Inset(1), Corners.All(button.Width / 2), isDown ? new Paint(face.Paint.Bottom) : face.Paint);
     }
