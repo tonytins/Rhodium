@@ -24,9 +24,17 @@ internal static class PanelPainter
             return;
 
         var corners = look.PanelCorners;
-        painter.DrawShadow(area, look.PanelShadow);
-        painter.Fill(area.Inset(-1), Corners.All(corners.Top + 1), new Paint(look.WindowEdge));
-        painter.Fill(area, corners, look.Panel);
+        if (look.PanelGlass is { } glass)
+        {
+            glass.Draw(painter, area, corners, area.Height * 58 / 100, look.PanelShadow);
+            painter.Outline(area.Inset(-1), corners.Outset(1), glass.Edge);
+        }
+        else
+        {
+            painter.DrawShadow(area, look.PanelShadow);
+            painter.Fill(area.Inset(-1), corners.Outset(1), new Paint(look.WindowEdge));
+            painter.Fill(area, corners, look.Panel);
+        }
 
         for (var index = 0; index < shelf.Shown; index++)
         {
@@ -38,9 +46,11 @@ internal static class PanelPainter
             }
 
             if (hasKeyboard && shelf.Chosen == index)
-                painter.Fill(place.Inset(-4), Corners.All(8), new Paint(look.Accent.Middle));
-            if (hasKeyboard && shelf.Chosen == index)
-                painter.Fill(place.Inset(-2), Corners.All(6), look.Panel);
+            {
+                painter.Fill(place.Inset(-4), look.ControlCorners.Outset(4), new Paint(look.Accent.Middle));
+                painter.Fill(place.Inset(-2), look.ControlCorners.Outset(2), look.Panel);
+            }
+
             DrawItem(painter, look, panel.View, shelf.Items[index], shelf.Down == index ? place.Offset(0, 1) : place);
             if (shelf.Items[index].IsOpen)
                 painter.Fill(new Rect(place.X + ((place.Width - 4) / 2), place.Bottom + 2, 4, 4), Corners.All(2), new Paint(look.OpenMark));

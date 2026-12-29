@@ -12,4 +12,16 @@ public sealed record Appearance
 
     /// <summary>Whether a window's body has fine lines across it.</summary>
     public bool HasPinstripes { get; init; } = true;
+
+    /// <summary>Whether windows and controls have square corners.</summary>
+    public bool HasSquareCorners { get; init; }
+
+    /// <summary>Whether glass shows what's behind it. Without it, everything is solid.</summary>
+    public bool HasTransparency { get; init; } = true;
+
+    /// <summary>Whether the menu bar is glass too, where there's any.</summary>
+    public bool HasGlassMenuBar { get; init; }
+
+    /// <summary>The name of the picture behind the windows, or <see langword="null"/> for a plain colour.</summary>
+    public string? Wallpaper { get; init; } = "Charger";
 }

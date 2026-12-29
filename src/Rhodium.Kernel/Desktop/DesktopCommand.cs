@@ -25,6 +25,7 @@ internal sealed class DesktopCommand(
     CosmosTypeface typeface,
     HeldOutput held,
     string desktopApp,
+    Wallpapers wallpapers,
     Func<Appearance> appearance,
     Func<bool> isStopping) : IShellCommand
 {
@@ -102,6 +103,7 @@ internal sealed class DesktopCommand(
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard,
             (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp));
+        session.Show(session.Look, wallpapers.For(session.Look, canvas.Width, canvas.Height));
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
 
@@ -124,6 +126,14 @@ internal sealed class DesktopCommand(
             var needsDrawing = session.Update(input);
 
             appWindows.Tick();
+
+            // Someone can change it from a window. Reading a wallpaper takes a moment, so it's only read again for that.
+            if (appearance() is var chosen && chosen != session.Look.Appearance)
+            {
+                var isSamePicture = chosen.Wallpaper == session.Look.Appearance.Wallpaper && chosen.IsDark == session.Look.Appearance.IsDark;
+                DesktopLook look = new(chosen);
+                session.Show(look, isSamePicture ? session.Wallpaper : wallpapers.For(look, canvas.Width, canvas.Height));
+            }
 
             // Commands running in windows take their turns here, so what they print is drawn with the next frame.
             var isBusy = sessions.Tick();

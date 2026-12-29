@@ -41,6 +41,9 @@ internal sealed record Palette
     public required Color Folder { get; init; }
     public required Color Pinstripe { get; init; }
     public required Color Backdrop { get; init; }
+    public required Color Veil { get; init; }
+    public required Glass MenuBarGlass { get; init; }
+    public required Glass PanelGlass { get; init; }
 
     /// <summary>The line under a button that lifts it off the window.</summary>
     public required Color Lip { get; init; }
@@ -85,6 +88,9 @@ internal sealed record Palette
         Folder = Hex(0x1F5AA6),
         Pinstripe = White(77),
         Backdrop = Hex(0x9AA1AE),
+        Veil = new(8, 12, 20, 10),
+        MenuBarGlass = new(new(244, 246, 250, 184), White(92), White(148)),
+        PanelGlass = new(new(235, 239, 246, 148), White(92), White(148)),
         Lip = Black(51),
         Standard = Raised(0xFDFDFE, 0xE6E8ED, 0x888C96, 0x1C1C1F, 230),
         Alternate = Raised(0xEAEBEF, 0xD5D8DE, 0x7D818B, 0x1C1C1F, 230),
@@ -126,6 +132,9 @@ internal sealed record Palette
         Folder = Hex(0x8AB8FF),
         Pinstripe = White(5),
         Backdrop = Hex(0x3A3F4A),
+        Veil = new(5, 7, 12, 82),
+        MenuBarGlass = new(new(22, 25, 32, 184), White(26), White(38)),
+        PanelGlass = new(new(18, 21, 27, 158), White(26), White(38)),
         Lip = Black(102),
         Standard = Raised(0x3F4450, 0x2F333C, 0x16181E, 0xF1F2F5, 41),
         Alternate = Raised(0x4A4F5C, 0x393D47, 0x13151A, 0xF1F2F5, 41),

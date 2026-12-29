@@ -13,6 +13,7 @@ public sealed class FramePainter : IPainter
     private Rect clip;
     private (Rect Area, Corners Corners) kept;
     private int[] behind = [];
+    private readonly Frosting frosting = new();
 
     /// <param name="pixels">The frame, row by row.</param>
     /// <exception cref="ArgumentException"><paramref name="pixels"/> is smaller than its size says.</exception>
@@ -176,6 +177,59 @@ public sealed class FramePainter : IPainter
         }
     }
 
+    public void Frost(Rect area, Corners corners, int blur, Shadow? shadow)
+    {
+        // What's behind is read before the shadow goes on, or it would darken the glass from inside.
+        var seen = area.Intersect(clip);
+        var frosted = seen.IsEmpty ? null : frosting.Of(pixels, width, seen, blur);
+        if (shadow is not null)
+            DrawShadow(area, shadow);
+        if (frosted is null)
+            return;
+
+        KeepCorners(area, corners);
+        for (var y = seen.Y; y < seen.Bottom; y++)
+            frosted.AsSpan((y - seen.Y) * seen.Width, seen.Width).CopyTo(pixels.AsSpan((y * width) + seen.X, seen.Width));
+        RoundCorners();
+    }
+
+    public void Outline(Rect area, Corners corners, Color color)
+    {
+        if (area.Width < 2 || area.Height < 2)
+            return;
+        var most = Math.Min(area.Width, area.Height) / 2;
+        var (top, bottom) = (Math.Min(corners.Top, most), Math.Min(corners.Bottom, most));
+        Fill(new Rect(area.X + top, area.Y, area.Width - (2 * top), 1), Corners.Square, new Paint(color));
+        Fill(new Rect(area.X + bottom, area.Bottom - 1, area.Width - (2 * bottom), 1), Corners.Square, new Paint(color));
+
+        // Square corners already have their ends from the lines above and below.
+        var (first, last) = (Math.Max(1, top), Math.Max(1, bottom));
+        Rect side = new(area.X, area.Y + first, 1, area.Height - first - last);
+        Fill(side, Corners.Square, new Paint(color));
+        Fill(side with { X = area.Right - 1 }, Corners.Square, new Paint(color));
+        OutlineCorners(area, top, isTop: true, color);
+        OutlineCorners(area, bottom, isTop: false, color);
+    }
+
+    // What the corner covers, less what the one just inside it does.
+    private void OutlineCorners(Rect area, int radius, bool isTop, Color color)
+    {
+        for (var row = 0; row < radius; row++)
+        {
+            var y = isTop ? area.Y + row : area.Bottom - 1 - row;
+            if (y < clip.Y || y >= clip.Bottom)
+                continue;
+            var line = pixels.AsSpan(y * width, width);
+            for (var column = 0; column < radius; column++)
+            {
+                var inside = row > 0 && column > 0 ? CornerRow(radius - 1, row - 1)[column - 1] : 0;
+                var share = (CornerRow(radius, row)[column] - inside) * color.Alpha / 255;
+                Blend(line, area.X + column, color, share);
+                Blend(line, area.Right - 1 - column, color, share);
+            }
+        }
+    }
+
     private static byte Between(int position, int start, int end, int blur) =>
         (byte)Math.Round(255 * (Below((position + 0.5 - start) / blur) - Below((position + 0.5 - end) / blur)));
 
@@ -202,6 +256,12 @@ public sealed class FramePainter : IPainter
         {
             var line = pixels.AsSpan(row * width, width);
             var source = scaled.Pixels.AsSpan((row - y) * across, across);
+            if (scaled.IsOpaque)
+            {
+                source.Slice(seen.X - x, seen.Width).CopyTo(line[seen.X..]);
+                continue;
+            }
+
             for (var column = seen.X; column < seen.Right; column++)
             {
                 var pixel = source[column - x];

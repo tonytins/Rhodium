@@ -69,7 +69,7 @@ internal readonly struct ControlPainter(
     {
         var isOn = HasRing(control);
         if (isOn)
-            painter.Fill(area.Inset(-Ring), Corners.All(corners.Top + Ring), new Paint(look.Accent.Middle));
+            painter.Fill(area.Inset(-Ring), corners.Outset(Ring), new Paint(look.Accent.Middle));
         painter.Fill(area, corners, new Paint(isOn ? look.Accent.Middle : edge));
         painter.Fill(area.Inset(1), corners.Inset(1), inside);
     }

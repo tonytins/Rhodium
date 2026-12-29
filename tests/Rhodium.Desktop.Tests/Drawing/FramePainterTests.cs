@@ -173,4 +173,97 @@ public sealed class FramePainterTests
         Assert.Equal(White, At(27, 27));
         Assert.Equal(White, At(9, 10));
     }
+
+    [Fact]
+    public void GlassBlursWhatsBehindItAndLeavesPlainColourAlone()
+    {
+        painter.Fill(new Rect(0, 0, 30, Size), Corners.Square, new Paint(Color.Black));
+
+        painter.Frost(new Rect(10, 10, 40, 40), Corners.All(8), 4, shadow: null);
+
+        // Black fades into white across the join, and is itself again away from it.
+        Assert.Equal(Color.Black.Packed, At(14, 30));
+        Assert.Equal(White, At(46, 30));
+        var row = Enumerable.Range(10, 40).Select(x => At(x, 30) & 0xFF).ToList();
+        Assert.Equal(row.Order(), row);
+        Assert.InRange(At(30, 30) & 0xFF, 100, 160);
+
+        // Outside its corners, the join is as sharp as it was.
+        Assert.Equal((Color.Black.Packed, White), (At(29, 9), At(30, 9)));
+        Assert.Equal(White, At(49, 10));
+    }
+
+    [Fact]
+    public void GlassFollowsWhatsBehindIt()
+    {
+        Rect area = new(10, 10, 20, 20);
+        painter.Frost(area, Corners.Square, 4, shadow: null);
+        painter.Fill(new Rect(0, 0, Size, Size), Corners.Square, new Paint(Color.Black));
+        painter.Frost(area, Corners.Square, 4, shadow: null);
+        Assert.Equal(Color.Black.Packed, At(20, 20));
+
+        // More panes than are kept, over the same colour and then another.
+        foreach (var color in (Color[])[Color.White, Color.Black])
+        {
+            for (var pane = 0; pane < 8; pane++)
+            {
+                painter.Fill(new Rect(0, 0, Size, Size), Corners.Square, new Paint(color));
+                painter.Frost(new Rect(pane, 0, 20, 20), Corners.Square, 4, shadow: null);
+                Assert.Equal(color.Packed, At(pane + 5, 5));
+            }
+        }
+    }
+
+    [Fact]
+    public void AShadowDoesntShowThroughItsOwnGlass()
+    {
+        painter.Frost(new Rect(20, 10, 20, 20), Corners.Square, 4, new Shadow(3, 2, 0, 200));
+
+        Assert.Equal(White, At(21, 28));
+        Assert.NotEqual(White, At(30, 32));
+    }
+
+    [Fact]
+    public void GlassPartlyOffTheScreenIsFrostedWhereItShows()
+    {
+        painter.Fill(new Rect(0, 0, Size, Size), Corners.Square, new Paint(Color.Black));
+        painter.Frost(new Rect(50, -5, 40, 200), Corners.All(8), 4, new Shadow(10, 12, 5, 110));
+        painter.Frost(new Rect(200, 5, 40, 40), Corners.All(8), 4, new Shadow(10, 12, 5, 110));
+
+        Assert.Equal(Color.Black.Packed, At(59, 30));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(6)]
+    public void AnOutlineIsOnlyTheEdge(int radius)
+    {
+        painter.Outline(new Rect(10, 10, 20, 20), Corners.All(radius), Color.Black with { Alpha = 128 });
+
+        // Each pixel once, so where two sides meet is no darker.
+        Assert.Equal(At(20, 10), At(10, 20));
+        Assert.Equal(At(20, 10), At(29, 20));
+        Assert.Equal(At(20, 10), At(20, 29));
+        Assert.Equal(radius == 0 ? At(20, 10) : White, At(10, 10));
+        Assert.Equal(White, At(20, 11));
+        Assert.Equal(White, At(9, 20));
+        Assert.True(pixels.Min(pixel => pixel & 0xFF) >= (At(20, 10) & 0xFF));
+    }
+
+    [Fact]
+    public void AWallpaperCoversTheScreenWhateverItsShape()
+    {
+        // Red, green, and blue side by side, so it's the middle that's left.
+        int[] colours = [unchecked((int)0xFFFF0000), unchecked((int)0xFF00FF00), unchecked((int)0xFF0000FF)];
+        Picture wide = new(90, 30, [.. Enumerable.Range(0, 90 * 30).Select(index => colours[index % 90 / 30])]);
+
+        painter.DrawPicture(wide.Covering(Size, Size, Color.White, new Color(0, 0, 0, 0)), new Rect(0, 0, Size, Size));
+        Assert.All(pixels, pixel => Assert.Equal(colours[1], pixel));
+
+        // A veil darkens it, what's clear shows the colour behind, and one far too long to scale is only that.
+        Picture clear = new(1, 1, [0]);
+        Assert.Equal(Color.White.Packed, clear.Covering(4, 4, Color.White, new Color(0, 0, 0, 0)).Pixels[5]);
+        Assert.Equal(Color.Black.Packed, clear.Covering(4, 4, Color.White, Color.Black).Pixels[5]);
+        Assert.Equal(1024 * 768, new Picture(4096, 1, new int[4096]).Covering(1024, 768, Color.White, Color.Black).Pixels.Length);
+    }
 }

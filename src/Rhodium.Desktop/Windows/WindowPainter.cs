@@ -16,7 +16,7 @@ internal static class WindowPainter
         var area = window.Area;
         var corners = look.WindowCorners;
         painter.DrawShadow(area, isFront ? look.FrontShadow : look.BehindShadow);
-        painter.Fill(area.Inset(-1), Corners.All(corners.Top + 1), new Paint(look.WindowEdge));
+        painter.Fill(area.Inset(-1), corners.Outset(1), new Paint(look.WindowEdge));
         painter.KeepCorners(area, corners with { Top = 0 });
         painter.Fill(area with { Y = window.Content.Y, Height = window.Content.Height }, Corners.Square, look.WindowBody);
         DrawBar(painter, look, window, isFront);

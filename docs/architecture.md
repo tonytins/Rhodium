@@ -166,7 +166,8 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
-| `DesktopLook` | Every colour and size, from the theme and accent someone chose |
+| `DesktopLook` | Every colour, corner, and size, from the `Appearance` someone chose |
+| `Wallpapers` | Which pictures can go behind the windows, and how one covers the screen |
 | `AppWindows` | Which windows are whose, when an app is finished, and when one that was asked for opens |
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
@@ -192,6 +193,10 @@ control with the keyboard comes first, then the buttons.
 - **A picture is read when a window first needs it,** never while drawing. Its size is checked before it's decoded, and one that
   can't be read is reported on the serial port and left out.
 - **The wheel** scrolls whatever is under the pointer, in any window, and leaves the order of the windows alone.
+- **Glass** is what's behind it, blurred, with a tint strong enough that what's on it reads over any wallpaper. `Frosting` keeps each
+  blur and works it out again only when what's behind changes.
+- **A change to the look** made in a window shows with the next frame. A wallpaper is read then, or as the desktop opens, which takes
+  about half a second, and is kept at the size of the screen.
 - **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.
@@ -211,7 +216,7 @@ control with the keyboard comes first, then the buttons.
 - **An app that quits** goes between frames too, once none of its code is running.
 - Leaving writes how long frames took to the serial port.
 
-There's no wallpaper yet. On ARM64, Cosmos doesn't recognize Home, End, Page Up, Page Down,
+On ARM64, Cosmos doesn't recognize Home, End, Page Up, Page Down,
 or Delete, so they do nothing.
 
 ## airo

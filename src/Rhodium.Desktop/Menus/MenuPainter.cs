@@ -13,11 +13,21 @@ internal static class MenuPainter
 
     public static void Draw(IPainter painter, DesktopLook look, MenuBar bar, int width)
     {
-        painter.Fill(new Rect(0, 0, width, DesktopLook.MenuBarHeight), Corners.Square, look.MenuBar);
+        Rect area = new(0, 0, width, DesktopLook.MenuBarHeight);
+        if (look.MenuBarGlass is { } glass)
+        {
+            glass.Draw(painter, area with { Height = area.Height - 1 }, Corners.Square, area.Height * 58 / 100);
+            painter.Fill(area with { Y = area.Bottom - 1, Height = 1 }, Corners.Square, new Paint(look.WindowEdge with { Alpha = 128 }));
+        }
+        else
+        {
+            painter.Fill(area, Corners.Square, look.MenuBar);
+        }
+
         for (var index = 0; index < bar.Menus.Count; index++)
             DrawTitle(painter, look, bar.Menus[index], bar.Titles[index], index == bar.OpenIndex);
         for (var level = 0; level < bar.Open.Count; level++)
-            DrawMenu(painter, look, bar.Open[level], level == 0 ? new Corners(0, 5) : Corners.All(5));
+            DrawMenu(painter, look, bar.Open[level], level == 0 ? look.MenuCorners with { Top = 0 } : look.MenuCorners);
     }
 
     private static void DrawTitle(IPainter painter, DesktopLook look, BarMenu menu, Rect area, bool isOpen)
@@ -29,7 +39,7 @@ internal static class MenuPainter
         var inside = MenuBar.Inside(area);
         if (menu.Kind == BarTitle.System)
         {
-            DrawMark(painter, menu.Title, inside, color, isOpen ? look.Accent.Paint : look.MenuBar);
+            DrawMark(painter, menu.Title, inside, color, isOpen ? look.Accent.Paint : look.MenuBarGlass is null ? look.MenuBar : new Paint(look.Pane));
             return;
         }
 
@@ -50,7 +60,7 @@ internal static class MenuPainter
     private static void DrawMenu(IPainter painter, DesktopLook look, OpenMenu menu, Corners corners)
     {
         painter.DrawShadow(menu.Area, look.FrontShadow);
-        painter.Fill(menu.Area.Inset(-1), new Corners(corners.Top == 0 ? 0 : corners.Top + 1, corners.Bottom + 1), new Paint(look.WindowEdge));
+        painter.Fill(menu.Area.Inset(-1), corners.Outset(1), new Paint(look.WindowEdge));
         painter.Fill(menu.Area, corners, new Paint(look.Pane));
 
         for (var index = 0; index < menu.Lines.Count; index++)

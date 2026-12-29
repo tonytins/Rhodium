@@ -43,5 +43,13 @@ internal sealed class RecordingPainter : IPainter
     {
     }
 
+    public List<Rect> Frosted { get; } = [];
+
+    public void Frost(Rect area, Corners corners, int blur, Shadow? shadow) => Frosted.Add(area);
+
+    public void Outline(Rect area, Corners corners, Color color)
+    {
+    }
+
     public void DrawShadow(Rect window, Shadow shadow) => Shadows.Add(window);
 }

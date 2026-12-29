@@ -42,4 +42,7 @@ public readonly record struct Corners(int Top, int Bottom)
 
     /// <summary>The corners an area inside this one needs, <paramref name="amount"/> in from its edge, to look even.</summary>
     public Corners Inset(int amount) => new(Math.Max(0, Top - amount), Math.Max(0, Bottom - amount));
+
+    /// <summary>The corners an area around this one needs, <paramref name="amount"/> out from its edge. A square one stays square.</summary>
+    public Corners Outset(int amount) => new(Top == 0 ? 0 : Top + amount, Bottom == 0 ? 0 : Bottom + amount);
 }

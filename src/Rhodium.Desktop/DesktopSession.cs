@@ -33,7 +33,8 @@ public sealed class DesktopSession
     private readonly int width;
     private readonly int height;
     private readonly WindowManager windows;
-    private readonly DesktopLook look;
+    private DesktopLook look;
+    private Picture? wallpaper;
     private readonly Dialogs dialogs;
     private readonly Clipboard clipboard;
     private readonly (string Name, Action Open)? desktopApp;
@@ -68,6 +69,21 @@ public sealed class DesktopSession
         this.desktopApp = desktopApp;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
         mouse = new WindowMouse(windows, width, height);
+    }
+
+    /// <summary>What the desktop looks like now.</summary>
+    public DesktopLook Look => look;
+
+    /// <summary>What's behind the windows, or <see langword="null"/> for a plain colour.</summary>
+    public Picture? Wallpaper => wallpaper;
+
+    /// <summary>Changes how it looks.</summary>
+    /// <param name="wallpaper">What goes behind the windows, as big as the screen, or <see langword="null"/> for a plain colour.</param>
+    public void Show(DesktopLook look, Picture? wallpaper)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        (this.look, this.wallpaper) = (look, wallpaper);
+        windows.NeedsDrawing = true;
     }
 
     /// <summary>Whether someone asked to go back to the prompt.</summary>
@@ -117,7 +133,11 @@ public sealed class DesktopSession
     public void Draw(IPainter painter)
     {
         ArgumentNullException.ThrowIfNull(painter);
-        painter.Fill(new Rect(0, 0, width, height), Corners.Square, new Paint(look.Backdrop));
+        Rect screen = new(0, 0, width, height);
+        if (wallpaper is not null)
+            painter.DrawPicture(wallpaper, screen);
+        else
+            painter.Fill(screen, Corners.Square, new Paint(look.Backdrop));
         foreach (var window in windows.Windows)
             WindowPainter.Draw(painter, look, window, window == windows.Front, mouse.Pushed is var (pushed, button) && pushed == window ? button : null);
         if (windows.Panel is { } panel)

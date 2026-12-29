@@ -1,13 +1,24 @@
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Look;
 using Rhodium.Interface;
 using Rhodium.Shell;
 
 namespace Rhodium.Tests.Apps;
 
-public sealed class AppearanceCommandTests : IShellOutput, IShellHost
+public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposable
 {
-    private readonly AppearanceCommand command = new();
+    private readonly string folder = Directory.CreateTempSubdirectory("rhodium-wallpaper").FullName;
+    private readonly AppearanceCommand command;
     private readonly List<string> lines = [];
+
+    public AppearanceCommandTests()
+    {
+        foreach (var file in (string[])["Sea.png", "hills.PNG", "notes.txt"])
+            File.WriteAllText(Path.Combine(folder, file), "");
+        command = new AppearanceCommand(new Wallpapers(folder, _ => null));
+    }
+
+    public void Dispose() => Directory.Delete(folder, recursive: true);
 
     private void Run(params string[] arguments) => command.Execute(new ShellContext(this, this, new CommandRegistry()), arguments);
 
@@ -17,11 +28,34 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost
         Run("dark");
         Run("accent", "Teal");
         Run("pinstripes", "off");
+        Run("Corners", "Square");
+        Run("wallpaper", "sea");
 
-        Assert.Equal((true, false), (command.Current.IsDark, command.Current.HasPinstripes));
-        Assert.Equal(new Color(0x21, 0x90, 0xA4), command.Current.Accent);
+        Assert.Equal(
+            new Appearance
+            {
+                IsDark = true, Accent = new Color(0x21, 0x90, 0xA4), HasPinstripes = false, HasSquareCorners = true, Wallpaper = "Sea",
+            },
+            command.Current);
+        Assert.Empty(lines);
+        Run("wallpaper", "none");
+        Assert.Null(command.Current.Wallpaper);
+    }
+
+    [Fact]
+    public void SaysWhatEverySettingIsAndCanBe()
+    {
+        Run("wallpaper", "sea");
+
         Run();
-        Assert.Equal(["Theme       dark", "Accent      teal", "Pinstripes  off"], lines);
+        Assert.Equal(7, lines.Count);
+        Assert.Contains("wallpaper     Sea       hills, Sea, none", lines);
+
+        lines.Clear();
+        Run("theme");
+        Assert.Equal(["theme is light. It can be dark or light."], lines);
+        Run("theme", "dark");
+        Assert.True(command.Current.IsDark);
     }
 
     [Fact]
@@ -36,6 +70,8 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost
     [InlineData("accent", "puce")]
     [InlineData("accent", "#A1B2C380")]
     [InlineData("accent")]
+    [InlineData("wallpaper", "notes")]
+    [InlineData("wallpaper", "../Sea")]
     [InlineData("pinstripes", "maybe")]
     [InlineData("dark", "please")]
     [InlineData("sparkles")]

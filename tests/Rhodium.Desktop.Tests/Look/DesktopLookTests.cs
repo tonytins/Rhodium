@@ -1,3 +1,4 @@
+using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Interface;
 using Rhodium.Interface.Documents;
@@ -38,6 +39,38 @@ public sealed class DesktopLookTests
 
         // What's turned off only has to be made out.
         AssertReads(look.Disabled, Contrast.ForShapes);
+    }
+
+    /// <summary>Whatever is behind glass, its blur is no darker than black and no lighter than white.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatsOnGlassReadsOverAnyWallpaper(bool isDark)
+    {
+        DesktopLook look = new(new Appearance { IsDark = isDark, HasGlassMenuBar = true });
+        foreach (var behind in (Color[])[Color.Black, Color.White])
+        {
+            AssertOn(look.MenuBarGlass!.Value, look.Role(ColorRole.Text), Contrast.ForText);
+            AssertOn(look.PanelGlass!.Value, look.OpenMark, Contrast.ForShapes);
+
+            void AssertOn(Glass glass, Color ink, double least)
+            {
+                var tinted = Paint.Over(behind, glass.Tint);
+                foreach (var under in (Color[])[tinted, Paint.Over(tinted, glass.Sheen)])
+                    Assert.True(Contrast.Between(ink, under) >= least, $"{ink} on {under}, over {behind}");
+            }
+        }
+    }
+
+    [Fact]
+    public void SolidMeansSolidAndSquareMeansSquare()
+    {
+        DesktopLook look = new(new Appearance { HasGlassMenuBar = true, HasTransparency = false, HasSquareCorners = true });
+
+        Assert.Null(look.MenuBarGlass);
+        Assert.Null(look.PanelGlass);
+        foreach (var corners in (Corners[])[look.WindowCorners, look.MenuCorners, look.ControlCorners, look.PanelCorners, look.ReadoutCorners])
+            Assert.Equal(Corners.Square, corners.Outset(3));
     }
 
     [Fact]

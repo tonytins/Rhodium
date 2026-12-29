@@ -24,6 +24,13 @@ public interface IPainter
     /// <summary>Draws a picture at a size, as large as fits an area without stretching it, in the middle.</summary>
     void DrawPicture(Picture picture, Rect area);
 
+    /// <summary>Blurs what's behind an area, with its corners rounded, and draws a shadow around it that doesn't show through.</summary>
+    /// <param name="blur">How far the blur reaches.</param>
+    void Frost(Rect area, Corners corners, int blur, Shadow? shadow);
+
+    /// <summary>Draws a line, a pixel wide, just inside an area.</summary>
+    void Outline(Rect area, Corners corners, Color color);
+
     /// <summary>
     /// Remembers what's at an area's corners now, so that what's drawn next can go right to its edges.
     /// <see cref="RoundCorners"/> then puts back what's outside them.

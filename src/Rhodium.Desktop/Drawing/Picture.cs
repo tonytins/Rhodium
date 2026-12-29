@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Rhodium.Interface;
 
 namespace Rhodium.Desktop.Drawing;
 
@@ -37,6 +38,9 @@ public sealed class Picture
 
     internal int[] Pixels { get; }
 
+    /// <summary>Whether nothing shows through it, so it can be copied rather than blended.</summary>
+    internal bool IsOpaque { get; private init; }
+
     /// <summary>
     /// Reads how big a PNG is from its header, so one that's too big is turned away before anything makes room for it.
     /// </summary>
@@ -59,6 +63,44 @@ public sealed class Picture
     internal (int Width, int Height) Fitting(int width, int height) => (long)Width * height > (long)Height * width
         ? (width, Math.Max(1, (int)((long)Height * width / Width)))
         : (Math.Max(1, (int)((long)Width * height / Height)), height);
+
+    /// <summary>A copy that covers a screen, with what doesn't fit left off both sides alike.</summary>
+    /// <param name="behind">What shows where it's clear.</param>
+    /// <param name="veil">What's laid over it.</param>
+    internal Picture Covering(int width, int height, Color behind, Color veil)
+    {
+        var (across, down) = (long)Width * height > (long)Height * width
+            ? ((int)(((long)Width * height + Height - 1) / Height), height)
+            : (width, (int)(((long)Height * width + Width - 1) / Width));
+
+        // A long thin one would be enormous at that size, and there'd be nothing to see in it.
+        if (!IsUsable(across, down))
+            return Plain(width, height, Paint.Over(behind, veil));
+
+        var scaled = (across, down) == (Width, Height) ? this : Scaled(across, down);
+        var (left, top) = ((across - width) / 2, (down - height) / 2);
+        var pixels = new int[width * height];
+        for (var y = 0; y < height; y++)
+        {
+            var from = scaled.Pixels.AsSpan(((y + top) * across) + left, width);
+            var into = pixels.AsSpan(y * width, width);
+            for (var x = 0; x < width; x++)
+            {
+                var pixel = from[x];
+                Color color = new((byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel, (byte)(pixel >> 24));
+                into[x] = Paint.Over(Paint.Over(behind, color), veil).Packed;
+            }
+        }
+
+        return new Picture(width, height, pixels) { IsOpaque = true };
+    }
+
+    private static Picture Plain(int width, int height, Color color)
+    {
+        var pixels = new int[width * height];
+        pixels.AsSpan().Fill(color.Packed);
+        return new Picture(width, height, pixels) { IsOpaque = true };
+    }
 
     /// <summary>A copy at another size, where each pixel is the average of those it covers, so a small icon stays smooth.</summary>
     internal Picture At(int width, int height)

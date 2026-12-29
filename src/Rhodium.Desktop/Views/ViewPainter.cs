@@ -89,8 +89,8 @@ internal static class ViewPainter
         if (isFront && view.IsFocusSeen(view.ControlOf(button)!))
         {
             // A gap between the two, so the ring shows around a button that's the accent already.
-            painter.Fill(area.Inset(-3), Corners.All(corners.Top + 3), new Paint(look.Accent.Middle));
-            painter.Fill(area.Inset(-1), Corners.All(corners.Top + 1), new Paint(look.Role(ColorRole.Panel)));
+            painter.Fill(area.Inset(-3), corners.Outset(3), new Paint(look.Accent.Middle));
+            painter.Fill(area.Inset(-1), corners.Outset(1), new Paint(look.Role(ColorRole.Panel)));
         }
         else if (!isDisabled)
         {

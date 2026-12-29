@@ -49,7 +49,7 @@ the docs.
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
-  `commands/`, the modules they share in `lib/`, the shared words in `strings/`, and `init.lua`, which runs once before the prompt.
+  `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in `wallpaper/`, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   `airo test` runs.
 - `samples/<Name>.rproj/` is laid out the same, for an app that isn't built in. Sampler shows every control, so a change to one

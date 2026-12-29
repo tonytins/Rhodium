@@ -91,6 +91,12 @@ public sealed class DesktopLook
 
     public Paint MenuBar => palette.TitleBar;
 
+    /// <summary>What the menu bar is made of, when it isn't solid.</summary>
+    public Glass? MenuBarGlass => Appearance is { HasTransparency: true, HasGlassMenuBar: true } ? palette.MenuBarGlass : null;
+
+    /// <summary>What a panel is made of, when it isn't solid.</summary>
+    public Glass? PanelGlass => Appearance.HasTransparency ? palette.PanelGlass : null;
+
     /// <summary>What's under the icons of a panel.</summary>
     public Paint Panel => new(palette.Chrome) { FirstRow = palette.PanelEdge };
 
@@ -133,16 +139,21 @@ public sealed class DesktopLook
 
     public Color InsetShade => palette.InsetShade;
 
-    /// <summary>What's behind the windows until there's a wallpaper.</summary>
+    /// <summary>What's behind the windows when there's no wallpaper.</summary>
     public Color Backdrop => palette.Backdrop;
 
-    public Corners WindowCorners => Corners.All(9);
+    /// <summary>What's laid over a wallpaper, so it's no brighter than the theme.</summary>
+    public Color Veil => palette.Veil;
 
-    public Corners ControlCorners => Corners.All(4);
+    public Corners WindowCorners => Rounded(9);
 
-    public Corners PanelCorners => Corners.All(16);
+    public Corners MenuCorners => Rounded(5);
 
-    public Corners ReadoutCorners => Corners.All(3);
+    public Corners ControlCorners => Rounded(4);
+
+    public Corners PanelCorners => Rounded(16);
+
+    public Corners ReadoutCorners => Rounded(3);
 
     public Shadow FrontShadow { get; } = new(Blur: 10, Drop: 12, Inset: 5, Strength: 110);
 
@@ -207,6 +218,8 @@ public sealed class DesktopLook
         },
         { Exact: var pixels } => pixels,
     };
+
+    private Corners Rounded(int radius) => Appearance.HasSquareCorners ? Corners.Square : Corners.All(radius);
 
     private Color? Pick(ColorValue? light, ColorValue? dark)
     {

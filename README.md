@@ -53,6 +53,7 @@ use any licence. Work from elsewhere keeps its own:
 
 - Open Sans, the desktop's font, is under [the Apache License 2.0](rootfs/system/fonts/OpenSans-LICENSE.txt).
 - Fira Code, Terminal's font, is under [the SIL Open Font License 1.1](rootfs/system/fonts/FiraCode-OFL.txt).
+- [The wallpapers](rootfs/system/wallpaper/CREDITS.txt) are in the public domain or under CC0.
 - [The interface format's spec](docs/interface/README.md) is in the public domain.
 
 ## Credits
