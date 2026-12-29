@@ -1,4 +1,4 @@
--- List the running apps, as processes: their IDs, how long they've run, and whether Rhodium keeps them running.
+-- List the running apps, and how long they've run.
 -- Usage: ps
 -- Needs: system
 local args = require("foundation.args")

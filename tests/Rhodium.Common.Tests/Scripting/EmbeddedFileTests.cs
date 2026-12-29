@@ -61,7 +61,7 @@ public sealed class EmbeddedFileTests
     [Fact]
     public void NoStringIsRefused() => Assert.Throws<ArgumentNullException>(() => EmbeddedFile.Unpack(null!, 0));
 
-    // The build's packing (GenerateSystemFiles in Rhodium.Kernel.csproj): the first byte low, an odd last byte alone.
+    // The build's packing (WriteSystemFilesSource in SystemFiles.targets): the first byte low, an odd last byte alone.
     private static string Pack(byte[] bytes)
     {
         StringBuilder packed = new();

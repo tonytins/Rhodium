@@ -4,7 +4,6 @@
 
 local version = foundation.version()
 print(version.display)
-print("Commit:  " .. version.commit)
 print("Cosmos:  " .. version.cosmos)
 
 local function format_uptime(seconds)

@@ -10,7 +10,8 @@ namespace Rhodium.Scripting;
 /// <remarks>
 /// <para>Each function returns plain values or tables, so scripts decide how to show them:</para>
 /// <list type="bullet">
-/// <item><description><c>foundation.version()</c>: <c>{ name, version, build, commit, cosmos, display }</c>.</description></item>
+/// <item><description><c>foundation.version()</c>: <c>{ name, version, commit, modified, cosmos,
+/// display }</c>, where <c>commit</c> is <c>nil</c> when it isn't known, and <c>display</c> is all of it as shown.</description></item>
 /// <item><description><c>foundation.uptime()</c>: whole seconds since the CPU started counting, or <c>nil</c>.</description></item>
 /// <item><description><c>foundation.memory()</c>: <c>{ free, total }</c> in bytes, or <c>nil</c>.</description></item>
 /// <item><description><c>foundation.net()</c>: <c>nil</c> without a network adapter, otherwise
@@ -186,12 +187,12 @@ public static class FoundationLibrary
     private static int PushVersion(ILuaState lua, ISystemInfo system)
     {
         lua.NewTable();
-        SetString(lua, "name", system.Name);
-        SetString(lua, "version", system.Version);
-        SetInteger(lua, "build", system.BuildNumber);
-        SetString(lua, "commit", system.Commit);
+        SetString(lua, "name", SystemVersion.Name);
+        SetString(lua, "version", system.Version.Number);
+        SetString(lua, "commit", system.Version.Commit.Length > 0 ? system.Version.Commit : null);
+        SetBoolean(lua, "modified", system.Version.IsModified);
         SetString(lua, "cosmos", system.CosmosVersion);
-        SetString(lua, "display", $"{system.Name} {system.Version} (Build {system.BuildNumber})");
+        SetString(lua, "display", system.Version.ToString());
         return 1;
     }
 

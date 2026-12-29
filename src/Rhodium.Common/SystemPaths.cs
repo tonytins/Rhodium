@@ -1,0 +1,30 @@
+namespace Rhodium;
+
+/// <summary>Where the system keeps its files, so the kernel, the shell, and the tests agree on the layout.</summary>
+/// <param name="Root">The disk they're on, such as <c>/mnt</c>, without a slash at the end.</param>
+public sealed record SystemPaths(string Root)
+{
+    /// <summary>The system's own files, written from the kernel at every boot. Nothing else may change them.</summary>
+    public string System => $"{Root}/system";
+
+    /// <summary>The commands written in Lua, a file each.</summary>
+    public string Commands => $"{System}/commands";
+
+    /// <summary>The Lua modules commands and apps share, which <c>require</c> finds.</summary>
+    public string Library => $"{System}/lib";
+
+    /// <summary>The system's apps.</summary>
+    public string Apps => $"{System}/apps";
+
+    /// <summary>The string tables every app shares.</summary>
+    public string Strings => $"{System}/strings";
+
+    /// <summary>The script that runs once as the system starts.</summary>
+    public string InitScript => $"{System}/init.lua";
+
+    /// <summary>The files of whoever uses the system, where the shell starts.</summary>
+    public string User => $"{Root}/user";
+
+    /// <summary>The apps they added.</summary>
+    public string UserApps => $"{User}/apps";
+}

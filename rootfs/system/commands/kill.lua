@@ -1,4 +1,4 @@
--- End a running app, by its ID from ps, its name, or its identifier.
+-- End a running app, by its ID, name, or identifier.
 -- Usage: kill <id|name>
 -- Needs: system
 local args = require("foundation.args")

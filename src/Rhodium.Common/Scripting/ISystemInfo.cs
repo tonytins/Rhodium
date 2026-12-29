@@ -9,17 +9,8 @@ namespace Rhodium.Scripting;
 /// </remarks>
 public interface ISystemInfo
 {
-    /// <summary>The OS name, such as <c>Rhodium</c>.</summary>
-    string Name { get; }
-
-    /// <summary>The version, such as <c>0.1.7</c>.</summary>
-    string Version { get; }
-
-    /// <summary>The build number derived from the commit.</summary>
-    uint BuildNumber { get; }
-
-    /// <summary>The commit the kernel was built from.</summary>
-    string Commit { get; }
+    /// <summary>Which build of the system this is.</summary>
+    SystemVersion Version { get; }
 
     /// <summary>The Cosmos version the kernel runs on.</summary>
     string CosmosVersion { get; }

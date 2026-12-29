@@ -12,11 +12,11 @@ public sealed class FoundationLibraryTests
     {
         Run(new FakeSystemInfo(), """
             local v = foundation.version()
-            print(v.name, v.version, v.build, math.type(v.build), v.commit, v.cosmos)
+            print(v.name, v.version, v.commit, v.modified, v.cosmos)
             print(v.display)
             """);
 
-        Assert.Equal(["Rhodium\t1.2.3\t456\tinteger\tabc1234\t3.0.99", "Rhodium 1.2.3 (Build 456)"], output.Lines);
+        Assert.Equal(["Rhodium\t1.2.3\tabc1234\tfalse\t3.0.99", "Rhodium 1.2.3 (abc1234)"], output.Lines);
     }
 
     [Fact]
@@ -140,9 +140,18 @@ public sealed class FoundationLibraryTests
     }
 
     [Fact]
+    public void LeavesOutACommitThatIsntKnown()
+    {
+        Run(new FakeSystemInfo { Version = new SystemVersion("0.1.0", "", IsModified: true) },
+            "local v = foundation.version() print(v.commit, v.modified, v.display)");
+
+        Assert.Equal(["nil\ttrue\tRhodium 0.1.0 (modified)"], output.Lines);
+    }
+
+    [Fact]
     public void PassesTextThroughAsUtf8()
     {
-        Run(new FakeSystemInfo { Name = "Rhódium" }, "local name = foundation.version().name print(name, #name)");
+        Run(new FakeSystemInfo { CosmosVersion = "Rhódium" }, "local text = foundation.version().cosmos print(text, #text)");
 
         Assert.Equal(["Rhódium\t8"], output.Lines);
     }

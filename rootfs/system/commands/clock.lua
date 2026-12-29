@@ -5,8 +5,8 @@ local args = require("foundation.args")
 
 local options = args.parse({...}, {
   name = "clock",
-  summary = "Show the time, or set the clock's offset from UTC. The choice is saved. "
-    .. "There's no daylight saving, so change the offset when the clocks change.",
+  summary = "Show the time, or set the clock's offset from UTC until the next restart. "
+    .. "There's no daylight saving.",
   arguments = {
     { name = "offset", optional = true, summary = "From UTC, such as -05:00, 5:30, -5, or 0." },
   },

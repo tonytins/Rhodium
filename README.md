@@ -3,8 +3,8 @@
 A hobby operating system written in C# on [Cosmos](https://github.com/CosmosOS/Cosmos), with a desktop in the spirit
 of early Aqua and apps written in Lua.
 
-> **There isn't much to run yet.** Rhodium is in its first release's early days: the kernel boots, says which version it
-> is, and halts.
+> **There's a command shell, and no desktop yet.** Rhodium is in its first release's early days: it boots to a prompt that
+> runs commands and Lua. Type `help` for a list. It runs from memory, so nothing you save there survives a restart.
 
 ## What it will be
 

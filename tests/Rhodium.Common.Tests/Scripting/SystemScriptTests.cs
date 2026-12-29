@@ -49,8 +49,7 @@ public sealed class SystemScriptTests
 
         Assert.Equal(
             [
-                "Rhodium 1.2.3 (Build 456)",
-                "Commit:  abc1234",
+                "Rhodium 1.2.3 (abc1234)",
                 "Cosmos:  3.0.99",
                 "Uptime:  01:02:05",
                 "Memory:  100 MiB free of 512 MiB",

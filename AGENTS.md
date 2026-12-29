@@ -8,8 +8,8 @@ Limine. It targets x64 and ARM64 and runs in QEMU. It starts over from
 [VentureOS](https://github.com/tonytins/VentureOS), taking the parts that worked. Where the two disagree, Rhodium's own
 decisions win.
 
-It's early: the kernel boots, says which version it is, and halts. This file holds the rules every change follows,
-including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of the docs.
+It's early: it boots to a command shell that runs Lua, and there's no networking or desktop yet. This file holds the rules
+every change follows, including rules for parts that aren't here yet. Read the guide for the work at hand rather than all of the docs.
 
 | Working on | Read |
 | --- | --- |
@@ -20,17 +20,20 @@ including rules for parts that aren't here yet. Read the guide for the work at h
 | The desktop, a window, or a control | [The desktop](#the-desktop) and [Interface](#interface) |
 | Anything a person reads | [Voice](#voice) |
 
-- `src/Rhodium.Kernel` is the kernel, on Cosmos. `RhodiumKernel` is its entry point, `KernelLog` writes to the serial port
-  and the console, and `KernelPanic` stops a boot that can't go on. `Bootloader/limine.conf` boots it.
+- `src/Rhodium.Kernel` is the kernel, on Cosmos. `RhodiumKernel` is its entry point: the boot steps, then the shell.
+  `Storage/` is the RAM disk the system runs from, which starts empty at every boot. `KernelSystemInfo` and `KeyboardStop`
+  tell the shell about the machine, `KernelLog` writes to the serial port and the console, and `KernelPanic` stops a boot
+  that can't go on. `SystemFiles.targets` builds `rootfs/system/` into it, and `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
-  step means, `Shell/` runs a line typed at the prompt, `Scripting/` runs Lua and gives it the `foundation` table,
-  `Bundles/` reads and opens `.app` bundles, `Processes/` keeps the running ones, and `SystemVersion` says which build
-  this is. It depends on `Rhodium.Interface` and Cosmos' Lua package, which runs on ordinary .NET. The kernel uses only
-  `Startup/` and `SystemVersion` so far.
+  step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
+  the whole shell together, and `Commands/` holds the commands built into it. `Scripting/` runs Lua and gives it the
+  `foundation` table, `Bundles/` reads and opens `.app` bundles, and `Processes/` keeps the running ones. `SystemPaths` says
+  where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
+  package, which runs on ordinary .NET.
 - `src/Rhodium.Interface` is the formats interfaces are written in, so far `Xml/`, which reads the part of XML they use,
   and `Strings/`, the `.cst` tables. It refers to nothing but .NET and CSTNet.
-- `rootfs/system/` is the system's own files: a Lua command in each file of `commands/`, and the modules they share in
-  `lib/`. The kernel doesn't install them yet.
+- `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
+  `commands/`, the modules they share in `lib/`, and `init.lua`, which runs once before the prompt.
 - `tests/Rhodium.Common.Tests` covers all three.
 - `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
@@ -83,7 +86,8 @@ cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time
 - Anything that doesn't need hardware, such as parsing, layout, and drawing, stays out of the kernel project and never
   refers to it, so it can be tested on an ordinary computer.
 - Keep the kernel's entry point thin. A boot step or a subsystem is a type of its own.
-- Prefer Lua for commands and apps, and C# for what has to control the kernel.
+- Prefer Lua for commands and apps, and C# for what has to control the kernel. A built-in command wins over a script of the
+  same name.
 - Give public and internal APIs `///` comments that say why, not what.
 
 ## Dependencies

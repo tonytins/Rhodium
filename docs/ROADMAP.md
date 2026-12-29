@@ -26,7 +26,7 @@ Each phase leaves the project building, with its tests passing.
 - [x] Phase 1: Scaffolding. The solution, its projects and tests, versioning, and a kernel that boots and says its name.
 - [x] Phase 2: The kernel-free core. The command shell, Lua, bundles, processes, string tables, and the XML reader, with
   their tests.
-- [ ] Phase 3: The kernel. Boot steps, storage, and the system's files, ending at a prompt that runs commands.
+- [x] Phase 3: The kernel. Boot steps, storage, and the system's files, ending at a prompt that runs commands.
 - [ ] Phase 4: Networking and finish. The network commands, an ARM64 build, and the architecture written down. It ends
   by handing the work over to sessions in this repository.
 
