@@ -1,4 +1,4 @@
-<Project Sdk="Cosmos.Sdk/3.0.99">
+<Project Sdk="Cosmos.Sdk/3.0.109">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -13,8 +13,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Cosmos.Kernel" Version="3.0.99" />
-    <PackageReference Include="Cosmos.Kernel.System" Version="3.0.99" />
+    <PackageReference Include="Cosmos.Kernel" Version="3.0.109" />
+    <PackageReference Include="Cosmos.Kernel.System" Version="3.0.109" />
     <PackageReference Include="GitInfo" Version="3.6.1">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
