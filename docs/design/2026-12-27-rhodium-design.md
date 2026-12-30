@@ -100,10 +100,13 @@ The session puts these together and decides none of their rules:
 | Menus | What the menu bar shows, and what a choice reports |
 | Apps | What's running, what's restarted, and what crashed |
 | Notifications | What's shown, waiting, or kept |
+| Shells | How the desktop is arranged, the room that leaves, and what comes back when part of it stops |
 | Look | The palette, sizes, and settings everything draws with |
 
 - **Input, then update, then draw.** Drawing changes nothing.
-- **The system draws the menu bar,** so it's there whatever app fails. Its menus come from the app in front.
+- **The system draws the menus and window frames,** so they're there whatever app fails, and look the same in every app.
+- **A shell is an arrangement, not an app.** It names an app for the desktop, an app for the panel, and where menus go. There are two from 0.4:
+  Dock, with menus along the top, and Taskbar, with menus in each window. Apps run in both without knowing which.
 - **Files is an ordinary app** that's also the default desktop app: the one that's active when no other is.
 
 ## The interface format
@@ -178,24 +181,24 @@ system puts it in a place, and the place has the rules.
 | --- | --- | --- |
 | Desktop | Behind every window, over the wallpaper | One, belonging to the desktop app. What it doesn't paint shows the wallpaper |
 | App | Over the desktop. Behind windows, or with `modal="true"`, in front of its own app's | One at a time. A second is refused, naming the app that has it. It goes when its app does |
-| Lock | Over everything, the menu bar and dock included | The system's alone |
+| Lock | Over everything, the system's bar and the panel included | The system's alone |
 
-- **Layout.** Its background covers the screen. Its controls are laid out between the menu bar and the dock, except on the
-  lock screen, which has the whole screen.
-- **Tabs** go across the top of its content, as in a window. **Toolbar items and titles** refuse the document, since
-  there's no title bar for them.
-- **Menus** join the menu bar while it's active. The lock screen has none.
-- **The menu bar and dock stay above** the desktop and app places, so there's always a way out.
+- **Layout.** Its background covers the screen. Its controls are laid out in the room the shell leaves, such as between the menu
+  bar and the dock, except on the lock screen, which has the whole screen.
+- **Toolbars and titles** refuse the document, since there's no title bar for them.
+- **Menus** go where the shell has them: in the menu bar while it's active, or in a row along its top. The lock screen has none.
+- **The system's bar and the panel stay above** the desktop and app places, so there's always a way out.
 
-**The desktop app can be replaced.** Files is the default, and its desktop starts out empty. Another app can take the
-place, and if it fails to start or crashes, Files comes back. Because the system draws the menu bar and Dock is an app of
-its own, neither depends on which app has the desktop.
+**The desktop app can be replaced,** by any app that says it has a desktop. Files is the default, and its desktop shows the home folder. If
+another app fails to start or keeps crashing, Files comes back. Because the system draws the menus and the panel is an app of its
+own, neither depends on which app has the desktop.
 
 **The lock screen** is a clock, with a line below saying that Space unlocks it. While it's up, nothing else is drawn or
 takes input, vdb included. Apps keep running, and notifications wait in the history. The system handles unlocking itself,
 and draws a plain clock and hint if the document can't be read.
 
-In the docs, **the command shell** is the prompt, and **a shell screen** is one of these.
+In the docs, **the command shell** is the prompt, **a shell screen** is one of these, and **a shell** is an arrangement of the desktop.
+[The 0.4 plan](2026-12-30-shells-design.md) has the rest.
 
 ## The look
 
@@ -366,8 +369,8 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
   with the smallest window that works as its first step.
 - **Untried controls.** The mockups cover windows, buttons, fields, lists, sliders, progress bars, the readout, menus,
   scroll bars, toolbars, the icon grid, alerts, status panels, and the notification drawer. The 0.3 mockup added
-  checkboxes, popups, forms, and tabs. An app's own drawer, tooltips, scrolling pages, and shell screens need one before they're
-  drawn.
+  checkboxes, popups, forms, and tabs. The 0.4 mockup added both shells, the desktop's icons, Running Apps, and the lock screen.
+  An app's own drawer, tooltips, and scrolling pages need one before they're drawn.
 - **Custom accents.** Any colour can be chosen, so the accent rule has to be tested well past the nine.
 - **Small targets.** Rows and buttons are compact. A row takes a click across its whole width, and everything works from the
   keyboard.
@@ -378,5 +381,4 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 ## Still open
 
 - **What vdb is called.** It was named for VentureOS, and keeps the name for now.
-- **How someone picks another desktop app,** and what in an app says it can be one. For 0.4.
-- **Where someone locks the screen from,** such as a menu item or a command. For 0.4.
+- **What 0.4 is called.**

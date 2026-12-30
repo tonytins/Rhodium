@@ -14,9 +14,18 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, and 0.3 is Lyra.
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Built, not released |
 | 0.3, Tools and settings | vdb, to send apps to a running system and let an agent use them, the rest of the controls, Settings, and Notes | Built, not released |
-| 0.4, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
+| 0.4, Shell screens | A choice of two shells, a desktop with icons that any app can have, apps that take the whole screen, and the lock screen | Next |
 | 0.5, Disk and apps | A disk that outlasts a restart, TextEdit, System Monitor, and the tutorials | Later |
 | 0.6, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Later |
+
+## Next: 0.4, Shell screens
+
+[Its plan](design/2026-12-30-shells-design.md) says what each phase holds.
+
+- [ ] Phase 1: Shell screens. `<Shell>`, for an app that takes the whole screen, with a sample.
+- [ ] Phase 2: The desktop, and the way out. Files' icons, another app for the desktop, and Running Apps.
+- [ ] Phase 3: Taskbar. The second shell, with menus in windows, and choosing one in Settings.
+- [ ] Phase 4: The lock screen, and the finish.
 
 ## Built: 0.3, Tools and settings
 
@@ -53,6 +62,7 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, and 0.3 is Lyra.
 
 ## Open
 
+- [ ] **0.4's code name.**
 - [ ] **vdb's name.** It was VentureOS's debug tool, and the letters no longer stand for anything here. It stays vdb for now.
 - [ ] **Roundhouse's simulator.** VentureOS's was a copy of the desktop. It may do without one, and run apps on a real Rhodium
   through vdb.
