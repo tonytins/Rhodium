@@ -40,7 +40,7 @@ the docs.
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours, the accent rule, and the wallpaper, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
-  undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the room the system's bar leaves, and which apps have the desktop and the panel, `Menus/` the menu bar, `Drawers/` what
+  undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the two ways the desktop can be arranged, the room the system's bar leaves, and which apps have the desktop and the panel, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
   Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
@@ -85,7 +85,7 @@ List each one here in the change that adds it, with what it's for and what it ma
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
-dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Notes.rproj, apps/Settings.rproj, apps/Terminal.rproj
+dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and the rest of apps/, each again with --shell taskbar
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj   # and samples/Postcard.rproj
 (cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building

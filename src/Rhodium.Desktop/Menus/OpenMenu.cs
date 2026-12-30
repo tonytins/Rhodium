@@ -1,5 +1,6 @@
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Shells;
 
 namespace Rhodium.Desktop.Menus;
 
@@ -8,6 +9,12 @@ internal sealed class OpenMenu
 {
     public const int TextSize = 13;
     public const int TextLeft = 24;
+
+    /// <summary>Where the words start in a menu with icons down its side.</summary>
+    public const int TextLeftWithIcons = 32;
+
+    /// <summary>Where those icons are.</summary>
+    public const int IconLeft = 9;
     public const int TextRight = 12;
     public const int Ends = 4;
     public const int SeparatorHeight = 9;
@@ -35,25 +42,35 @@ internal sealed class OpenMenu
 
     public Rect Area { get; }
 
+    /// <summary>Whether it's over its title rather than under it.</summary>
+    public bool IsUpwards { get; private init; }
+
+    /// <summary>How far in its words are.</summary>
+    public int WordsLeft => WordsLeftIn(Lines);
+
     /// <summary>The line that's lit, or -1.</summary>
     public int Lit { get; private set; } = -1;
 
     public MenuLine? LitLine => Lit < 0 ? null : Lines[Lit];
 
-    /// <summary>A menu under its title in the bar.</summary>
-    public static OpenMenu Under(Rect title, IReadOnlyList<MenuLine> lines, ITypeface typeface, Rect screen)
+    /// <summary>A menu under its title, or over it where there isn't the room, as there never is under a bar along the bottom.</summary>
+    public static OpenMenu From(Rect title, IReadOnlyList<MenuLine> lines, ITypeface typeface, DesktopRoom room)
     {
         var (width, height) = SizeOf(lines, typeface);
-        var x = Math.Max(screen.X, Math.Min(title.X, screen.Right - width - 1));
-        return new OpenMenu(lines, new Rect(x, DesktopLook.MenuBarHeight, width, height));
+        var inside = room.Inside;
+        var x = Math.Max(inside.X, Math.Min(title.X, inside.Right - width - 1));
+        var isUpwards = title.Bottom + height > inside.Bottom && (title.Y >= inside.Bottom || title.Y - height >= inside.Y);
+        var y = isUpwards ? title.Y - height : Math.Min(title.Bottom, inside.Bottom - height - 1);
+        return new OpenMenu(lines, new Rect(x, Math.Max(inside.Y, y), width, height)) { IsUpwards = isUpwards };
     }
 
     /// <summary>A submenu beside its line, on whichever side has room.</summary>
-    public static OpenMenu Beside(Rect line, IReadOnlyList<MenuLine> lines, ITypeface typeface, Rect screen)
+    public static OpenMenu Beside(Rect line, IReadOnlyList<MenuLine> lines, ITypeface typeface, DesktopRoom room)
     {
         var (width, height) = SizeOf(lines, typeface);
-        var x = line.Right + width < screen.Right ? line.Right : Math.Max(screen.X, line.X - width);
-        var y = Math.Max(DesktopLook.MenuBarHeight + 1, Math.Min(line.Y - Ends, screen.Bottom - height - 1));
+        var inside = room.Inside;
+        var x = line.Right + width < inside.Right ? line.Right : Math.Max(inside.X, line.X - width);
+        var y = Math.Max(inside.Y + 1, Math.Min(line.Y - Ends, inside.Bottom - height - 1));
         return new OpenMenu(lines, new Rect(x, y, width, height));
     }
 
@@ -94,17 +111,20 @@ internal sealed class OpenMenu
 
     private static int HeightOf(MenuLine line) => line.IsSeparator ? SeparatorHeight : DesktopLook.MenuRowHeight;
 
+    private static int WordsLeftIn(IReadOnlyList<MenuLine> lines) => lines.Any(line => line.IsApp) ? TextLeftWithIcons : TextLeft;
+
     private static (int Width, int Height) SizeOf(IReadOnlyList<MenuLine> lines, ITypeface typeface)
     {
         var width = LeastWidth;
         var height = Ends * 2;
+        var left = WordsLeftIn(lines);
         foreach (var line in lines)
         {
             height += HeightOf(line);
             var right = line.Shortcut is { } shortcut ? ShortcutGap + typeface.Measure(shortcut.ToString(), TextSize)
                 : line.Submenu is not null ? ShortcutGap
                 : 0;
-            width = Math.Max(width, TextLeft + typeface.Measure(line.Title, TextSize) + right + TextRight);
+            width = Math.Max(width, left + typeface.Measure(line.Title, TextSize) + right + TextRight);
         }
 
         return (Math.Min(width, MostWidth), height);

@@ -25,6 +25,7 @@ openApp ^Open %s^
 runningAppsMenu ^Running Apps…^
 settings ^Settings^
 returnToShell ^Return to Shell^
+moreApps ^More^
 
 // An app's menu, and the window about it.
 aboutApp ^About %s^
@@ -48,12 +49,24 @@ startsAgain ^Starts again by itself.^
 startsAgainWithoutWindows ^Starts again by itself, without its windows.^
 restartDesktop ^Restart Desktop^
 restartDesktopWhat ^Other apps' windows stay open.^
+goBackToDock ^Go Back to %s^
+goBackToDockWhat ^Changes how the desktop is arranged.^
 close ^Close^
 
 // When a part of the desktop stops.
 partStartedAgain ^%s stopped, and was started again.^
 partReplaced ^%s couldn't show the desktop, so %s does.^
 partLeftOut ^%s kept stopping, and wasn't started again.^
+partSentBack ^%s kept stopping, so %s is back.^
+
+// The two arrangements of the desktop, and the question after one is chosen. %s is the new one, then the old one and how many seconds.
+dockShell ^Dock^
+taskbarShell ^Taskbar^
+keepShell ^Keep %s?^
+keepShellWhat ^%s comes back in %s seconds.^
+keepShellLast ^%s comes back in 1 second.^
+keepShellYes ^Keep %s^
+goBack ^Go Back^
 
 // The notification history. %s is how many more an app has.
 notifications ^Notifications^

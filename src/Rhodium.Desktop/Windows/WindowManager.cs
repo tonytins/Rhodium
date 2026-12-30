@@ -49,6 +49,9 @@ public sealed class WindowManager
     /// <summary>The system's own window that comes before everything until it's closed, or <see langword="null"/>. It's in neither list.</summary>
     public DesktopWindow? Above { get; private set; }
 
+    /// <summary>How the desktop is arranged. The windows take it up the next time they're given places.</summary>
+    public ShellKind Shell { get; set; }
+
     /// <summary>What's at the bottom of the screen, over every window, or <see langword="null"/>. It's in neither list.</summary>
     public DesktopWindow? Panel { get; private set; }
 
@@ -66,6 +69,23 @@ public sealed class WindowManager
 
     /// <summary>Goes up whenever which windows are minimized, or what one of them is called, changes.</summary>
     internal int MinimizedChanges { get; private set; }
+
+    /// <summary>Goes up whenever a window opens, closes, is minimized, comes forward, or is called something else.</summary>
+    internal int Changes { get; private set; }
+
+    /// <summary>
+    /// The windows someone could go to, minimized or not, in the order they were opened. An alert is found by going to the window it's
+    /// about, so it's only one of them when it isn't about any.
+    /// </summary>
+    internal IEnumerable<DesktopWindow> Listed =>
+        all.Where(window => (windows.Contains(window) || minimized.Contains(window)) && !all.Exists(other => IsAbout(window, other)));
+
+    /// <summary>The one of <see cref="Listed"/> that's in front, or that the alert in front is about.</summary>
+    internal DesktopWindow? FrontListed => FrontBelow is not { IsDesktop: false } front ? null
+        : windows.FindLast(window => IsAbout(front, window)) ?? front;
+
+    private static bool IsAbout(DesktopWindow alert, DesktopWindow window) =>
+        BlocksWith(alert, window) && window is { IsAlert: false, IsDesktop: false, Kind: DocumentKind.Window or DocumentKind.Shell };
 
     /// <summary>
     /// The one in front, which has the keyboard. It's never one that's waiting on an alert. With no window to be in front, it's the
@@ -189,6 +209,7 @@ public sealed class WindowManager
         windows.Remove(window);
         minimized.Add(window);
         MinimizedChanges++;
+        Changes++;
         turnsTaken = 0;
         NeedsDrawing = true;
         return true;
@@ -202,6 +223,8 @@ public sealed class WindowManager
             MinimizedChanges++;
         if (title != window.Title && statusItems.Contains(window))
             StatusChanges++;
+        if (title != window.Title)
+            Changes++;
         window.SetTitle(title);
     }
 
@@ -288,6 +311,7 @@ public sealed class WindowManager
 
         Front?.View.ReleasePointer();
         (isOnDesktop, turnsTaken, NeedsDrawing) = (true, 0, true);
+        Changes++;
     }
 
     /// <summary>Closes a window because someone asked to, unless it has a reason to stay open.</summary>
@@ -322,6 +346,7 @@ public sealed class WindowManager
             windows.Remove(window);
 
         turnsTaken = 0;
+        Changes++;
         if (window == askedOnDesktop)
         {
             askedOnDesktop = null;
@@ -387,20 +412,36 @@ public sealed class WindowManager
 
     /// <summary>
     /// Gives a place to each window that hasn't one: the middle of the room above the panel, a step from the last. The panel stays
-    /// in the middle of the bottom, whatever size it is, and a shell screen keeps to the room there is.
+    /// in the middle of the bottom, whatever size it is, and a shell screen keeps to the room there is. When the shell has changed, every
+    /// window gets the frame it has there.
     /// </summary>
-    public void PlaceNew(DesktopRoom room)
+    /// <param name="barRest">What the system's bar has to spare for the panel, in a shell with the panel in it.</param>
+    public void PlaceNew(DesktopRoom room, Rect barRest = default)
     {
+        foreach (var window in all)
+        {
+            NeedsDrawing |= window.Shell != room.Shell;
+            window.MoveTo(room.Shell, room.Inside);
+        }
+
         var (left, top, screenWidth, _) = room.Inside;
         var bottom = room.Inside.Bottom;
-        if (Panel is { } panel && (!panel.IsPlaced || panel.View.NeedsDrawing))
+        if (room.IsBarAtBottom)
+        {
+            if (Panel is { } row && (row.Area != barRest || row.View.NeedsDrawing))
+            {
+                row.View.FitInBar(barRest.Width, barRest.Height);
+                row.Place(barRest.X, barRest.Y);
+            }
+        }
+        else if (Panel is { } panel && (!panel.IsPlaced || panel.View.NeedsDrawing))
         {
             panel.View.Fit(screenWidth - (PanelLift * 2));
             panel.Place((screenWidth - panel.View.Width) / 2, bottom - PanelLift - panel.View.Height);
         }
 
         // A window can still be moved under the panel. It only starts clear of it.
-        if (Panel is { Area.IsEmpty: false } inTheWay)
+        if (!room.IsBarAtBottom && Panel is { Area.IsEmpty: false } inTheWay)
             bottom = inTheWay.Area.Y - PanelRoom;
         if (!windows.Exists(window => window is { IsPlaced: true, IsScreen: false }))
             placed = 0;
@@ -423,6 +464,7 @@ public sealed class WindowManager
 
             // An alert is in the middle, where it's looked for, and doesn't use up a step.
             var offset = window.IsAlert ? 0 : placed++ % StepsBeforeRepeating * Step;
+            window.Shorten(room.Inside);
             var (width, height) = window.FrameSize;
 
             // A window bigger than the screen keeps its title bar on it, so it can still be closed.
@@ -436,6 +478,7 @@ public sealed class WindowManager
     {
         Front?.View.ReleasePointer();
         (isOnDesktop, turnsTaken) = (false, 0);
+        Changes++;
         windows.Remove(window);
         windows.Add(window);
 

@@ -49,6 +49,51 @@ public sealed class ShellPartsTests
         Assert.Equal("/files", parts.ChosenDesktop);
     }
 
+    [Theory]
+    [InlineData(ShellPart.Desktop)]
+    [InlineData(ShellPart.Panel)]
+    public void APartOfAnotherShellThatKeepsStoppingBringsDockBack(ShellPart part)
+    {
+        ShellParts taskbar = new("/files", "/dock", "/taskbar", ShellKind.Taskbar);
+        Assert.Equal("/taskbar", taskbar.AppFor(ShellPart.Panel));
+        taskbar.Stopped(part, default);
+        taskbar.Stopped(part, default);
+
+        Assert.Equal(PartRemedy.GoBack, taskbar.Stopped(part, default));
+
+        Assert.Equal(ShellKind.Dock, taskbar.Shell);
+        Assert.Equal("/dock", taskbar.AppFor(ShellPart.Panel));
+        Assert.Equal("/files", taskbar.AppFor(ShellPart.Desktop));
+
+        // Dock starts with nothing held against it.
+        Assert.Equal(PartRemedy.StartAgain, taskbar.Stopped(part, default));
+    }
+
+    [Fact]
+    public void WhateverStopsInWhateverOrderThereIsAnEndToIt()
+    {
+        // Each number is one order, a bit for each stop.
+        for (var order = 0; order < 1 << 12; order++)
+        {
+            ShellParts any = new("/files", "/dock", "/taskbar", ShellKind.Taskbar);
+            any.ChooseDesktop("/cards");
+            var wentBack = false;
+            for (var stop = 0; stop < 12; stop++)
+            {
+                var part = (order >> stop & 1) == 0 ? ShellPart.Desktop : ShellPart.Panel;
+                if (any.AppFor(part) is null)
+                    continue;
+                var remedy = any.Stopped(part, default);
+                Assert.False(wentBack && remedy == PartRemedy.GoBack);
+                Assert.False(!wentBack && remedy == PartRemedy.LeaveOut);
+                wentBack |= remedy == PartRemedy.GoBack;
+            }
+
+            Assert.True(wentBack);
+            Assert.Equal(ShellKind.Dock, any.Shell);
+        }
+    }
+
     [Fact]
     public void StartingOverTriesWhatWasLeftOutAndKeepsWhatWasChosen()
     {

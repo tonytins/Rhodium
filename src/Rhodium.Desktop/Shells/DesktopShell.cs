@@ -5,33 +5,42 @@ using Rhodium.Processes;
 namespace Rhodium.Desktop.Shells;
 
 /// <summary>
-/// Keeps the shell's parts running: the app with the desktop, and the app with the panel. <see cref="ShellParts"/> decides which they are
-/// and what's done when one stops. This does it, and says so.
+/// Changes the shell, and keeps its parts running: the app with the desktop, and the app with the panel. <see cref="ShellParts"/> decides
+/// which they are and what's done when one stops. This does it, and says so.
 /// </summary>
 public sealed class DesktopShell
 {
     private readonly AppWindows apps;
     private readonly ShellParts parts;
     private readonly RunningApps runningApps;
+    private readonly ShellQuestion question;
     private readonly Seat desktop = new(ShellPart.Desktop);
     private readonly Seat panel = new(ShellPart.Panel);
     private bool hasStarted;
 
     /// <param name="apps">What opens the apps. It has to know what does already.</param>
     /// <param name="desktopApp">The app that has the desktop until another is chosen, by its bundle's path.</param>
-    /// <param name="panelApp">The app that has the panel, or <see langword="null"/> for none.</param>
-    public DesktopShell(AppWindows apps, string desktopApp, string? panelApp)
+    /// <param name="dockApp">The app that has the panel in <see cref="ShellKind.Dock"/>, or <see langword="null"/> for none.</param>
+    /// <param name="taskbarApp">The one that has it in <see cref="ShellKind.Taskbar"/>.</param>
+    /// <param name="shell">The shell there is until another is chosen.</param>
+    public DesktopShell(AppWindows apps, string desktopApp, string? dockApp, string? taskbarApp = null, ShellKind shell = ShellKind.Dock)
     {
         ArgumentNullException.ThrowIfNull(apps);
         ArgumentException.ThrowIfNullOrEmpty(desktopApp);
         this.apps = apps;
-        parts = new ShellParts(desktopApp, panelApp);
-        runningApps = new RunningApps(apps.Windows, apps.Dialogs, apps.LoadPicture, List, Quit, StartOver);
+        parts = new ShellParts(desktopApp, dockApp, taskbarApp, shell);
+        apps.Windows.Shell = shell;
+        runningApps = new RunningApps(
+            apps.Windows, apps.Dialogs, apps.LoadPicture, List, Quit, StartOver, () => parts.Shell == ShellKind.Dock ? null : GoBackToDock);
+        question = new ShellQuestion(apps.Windows, apps.Dialogs, () => apps.Opener.Supervisor.Now, Arrange);
         apps.Opener.Supervisor.Ended += Hear;
     }
 
     /// <summary>The app that's chosen for the desktop, by its bundle's path.</summary>
     public string ChosenDesktop => parts.ChosenDesktop;
+
+    /// <summary>The shell there is.</summary>
+    public ShellKind Shell => parts.Shell;
 
     /// <summary>Opens the parts, and keeps them open from now on. Each visit to the desktop starts with it.</summary>
     public void Start()
@@ -44,8 +53,28 @@ public sealed class DesktopShell
     /// <summary>Gives the desktop to an app. It happens between frames, when no app's code is running.</summary>
     public void ChooseDesktop(string app) => parts.ChooseDesktop(app);
 
-    /// <summary>Shows what's open, over everything, to end some of it.</summary>
-    public void ShowRunningApps() => runningApps.Show(apps.Windows.FrontBelow?.App is { } front ? apps.IdentifierOf(front) : null);
+    /// <summary>
+    /// Changes the shell, then asks whether to keep it. Every window stays open. Choosing the one from before, while that's being asked,
+    /// answers it.
+    /// </summary>
+    public void ChooseShell(ShellKind shell)
+    {
+        var before = parts.Shell;
+        if (shell == before)
+            return;
+        Arrange(shell);
+        if (question.About?.Before == shell)
+            question.Forget();
+        else
+            question.Ask(shell, before);
+    }
+
+    /// <summary>Shows what's open, over everything, to end some of it. What's over everything already is answered first.</summary>
+    public void ShowRunningApps()
+    {
+        if (apps.Windows.Above is null)
+            runningApps.Show(apps.Windows.FrontBelow?.App is { } front ? apps.IdentifierOf(front) : null);
+    }
 
     /// <summary>Whether a process has a part, so the system starts it again.</summary>
     internal bool IsPart(AppProcess process) => desktop.Process == process || panel.Process == process;
@@ -59,8 +88,17 @@ public sealed class DesktopShell
             KeepUp(desktop);
         }
 
+        question.Tick();
         runningApps.Tick();
     }
+
+    private void Arrange(ShellKind shell)
+    {
+        parts.ChooseShell(shell);
+        apps.Windows.Shell = shell;
+    }
+
+    private void GoBackToDock() => Arrange(ShellKind.Dock);
 
     private void KeepUp(Seat seat)
     {
@@ -148,6 +186,11 @@ public sealed class DesktopShell
                 break;
             case PartRemedy.Replace:
                 Say("partReplaced", name, AppWindows.NameOf(parts.AppFor(seat.Part)!));
+                break;
+            case PartRemedy.GoBack:
+                question.Forget();
+                apps.Windows.Shell = parts.Shell;
+                Say("partSentBack", name, apps.Dialogs.Text["dockShell"]);
                 break;
             default:
                 Say("partLeftOut", name);

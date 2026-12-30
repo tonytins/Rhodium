@@ -8,6 +8,8 @@ namespace Rhodium.Desktop.Windows;
 /// </summary>
 internal sealed class WindowMouse(WindowManager windows, DesktopRoom room)
 {
+    private DesktopRoom room = room;
+
     private enum Grab
     {
         None,
@@ -68,6 +70,14 @@ internal sealed class WindowMouse(WindowManager windows, DesktopRoom room)
         }
 
         found.Report();
+    }
+
+    /// <summary>Lets go of whatever it has hold of, since the windows are about to be somewhere else.</summary>
+    public void MoveTo(DesktopRoom room)
+    {
+        window?.View.ReleasePointer();
+        Forget();
+        this.room = room;
     }
 
     /// <summary>The wheel turned over a point, which scrolls what's there, even in a window that's behind.</summary>

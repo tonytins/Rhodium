@@ -47,7 +47,7 @@ internal sealed class SimulatedSystem : IDisposable
     private TimeSpan now;
     private (int X, int Y) pointer;
 
-    private SimulatedSystem(SimulatedDisk disk, SystemVersion version, string app, Action<string> log)
+    private SimulatedSystem(SimulatedDisk disk, SystemVersion version, string app, ShellKind shellKind, Action<string> log)
     {
         this.disk = disk;
         var paths = disk.Paths;
@@ -70,13 +70,13 @@ internal sealed class SimulatedSystem : IDisposable
         appWindows.Opener = shell.Apps;
 
         // Nothing has the desktop until a test asks, so an app starts with nothing else open.
-        desktopShell = new DesktopShell(appWindows, disk.Root.ToScript(paths.DesktopApp), panelApp: null);
+        desktopShell = new DesktopShell(appWindows, disk.Root.ToScript(paths.DesktopApp), dockApp: null, shell: shellKind);
         appWindows.Shell = desktopShell;
         shell.Sessions.Output = printed;
         shell.Register(new AppearanceCommand(look));
         shell.Register(new VdbCommand(vdb, NoAddress));
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance { HasMotion = false }), dialogs, new Clipboard(),
-            notifications: appWindows.Notifications, showRunningApps: desktopShell.ShowRunningApps);
+            notifications: appWindows.Notifications, showRunningApps: desktopShell.ShowRunningApps, apps: appWindows);
 
         Hands = new DesktopHands(session, Update);
 
@@ -116,16 +116,17 @@ internal sealed class SimulatedSystem : IDisposable
     public int WindowCount => windows.Windows.Count + windows.Minimized.Count;
 
     /// <summary>Starts a system with a project's app added to it, and opens the app.</summary>
+    /// <param name="shell">How the desktop is arranged.</param>
     /// <param name="log">Told what the system noticed about the app's documents, such as an attribute it skipped.</param>
     /// <exception cref="ProjectException">The app can't be built.</exception>
     /// <exception cref="IOException">The system's files couldn't be copied.</exception>
-    public static SimulatedSystem Start(AppProject project, SystemVersion version, Action<string> log)
+    public static SimulatedSystem Start(AppProject project, SystemVersion version, ShellKind shell, Action<string> log)
     {
         var disk = SimulatedDisk.Create();
         try
         {
             project.Build(disk.Paths.UserApps);
-            return new SimulatedSystem(disk, version, project.Name, log);
+            return new SimulatedSystem(disk, version, project.Name, shell, log);
         }
         catch
         {

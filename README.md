@@ -5,13 +5,14 @@ of early Aqua and apps written in Lua.
 
 > **It's early.** Rhodium boots to a prompt that runs commands and Lua, with a network. Type `help` for a list. `desktop`
 > opens the desktop, with your files on it, a dock, notifications, and five apps: Files, Terminal, Notes, Calculator, and Settings, which
-> changes its wallpaper, colours, and more. Running Apps, in the Rh menu, gets out of anything that's stuck. Ctrl+Shift+Q comes back to the prompt. Everything runs from memory, so nothing you save
+> changes its wallpaper, colours, and more, or puts a taskbar in the dock's place. Running Apps, in the Rh menu, gets out of anything that's stuck. Ctrl+Shift+Q comes back to the prompt. Everything runs from memory, so nothing you save
 > survives a restart.
 
 ## What it will be
 
 - **A kernel in C#,** compiled ahead of time, that boots in QEMU on x64, with ARM64 kept building.
-- **A desktop** with a menu bar, a dock, and compact windows, in light and dark, with one accent colour you choose.
+- **A desktop** with compact windows, in light and dark, with one accent colour you choose. It has a menu bar and a dock, or a taskbar with
+  menus in the windows.
 - **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
 - **Its own tools:** Roundhouse, an IDE with an interface designer. Two others are here: [airo](docs/airo/README.md) builds apps and

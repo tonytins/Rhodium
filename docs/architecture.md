@@ -167,15 +167,17 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `KeyboardOwner` | Who gets a key |
 | `MenuBar` | Which menus are open, which line is lit, and which was chosen |
 | `ChoiceMenu` | What a popup has open: where it goes, which line is lit, and which was chosen |
-| `StandardMenus` | What's in the menu bar for the window in front |
+| `StandardMenus` | What's in the system's menu, and in a window's menus, wherever they are |
+| `WindowMenus` | Which of a window's own menus fit in its row, and which wait in the last |
 | `NotificationCenter` | Which notification shows, for how long, and which are kept |
 | `OpenDrawer` | Which drawer is open, or which status item's controls, how far it has slid, and when it has arrived |
 | `HistoryDrawer` | What the notification history shows, and how far it's scrolled |
 | `WindowManager` | Which windows and shell screens are open or minimized, their order, where they are, which wait on an alert, the desktop behind them, the panel, the drawer, and status items |
-| `ShellParts` | Which app has the desktop and which the panel, and what's done when one stops |
+| `ShellParts` | Which shell there is, which app has the desktop and which the panel, and what's done when one stops |
+| `ShellQuestion` | How long there is to keep a shell that was just chosen |
 | `DesktopShell` | Nothing. It opens what `ShellParts` says, notices when it stops, and says so |
 | `RunningApps` | What the window for ending apps shows |
-| `DesktopRoom` | What the system's bar leaves of the screen, for whatever has to keep clear of it |
+| `DesktopRoom` | Where the system's bar is, and what it leaves of the screen, for whatever has to keep clear of it |
 | `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
@@ -193,11 +195,11 @@ control with the keyboard comes first, then the buttons.
 
 | Key | Does |
 | --- | --- |
-| F10 | Opens the menu bar. Left from there goes to the bell and the status items |
+| F10 | Opens the first menu, which in Taskbar is the window's own. Left from the system's menu goes to the bell and the status items |
 | Ctrl+Alt+Delete, or Ctrl+Alt+Backspace | Opens Running Apps. ARM64 only has the second, since Cosmos' keyboard for it leaves out Delete |
 | Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back. The desktop comes after the last |
 | Ctrl+Alt+arrow | Moves the window in front. With Shift, resizes it |
-| Ctrl+Alt+Tab | Goes to the Dock, or back |
+| Ctrl+Alt+Tab | Goes to the dock or the taskbar, or back |
 | Ctrl+M | Minimizes the window in front |
 | Ctrl+W, Ctrl+Q | Closes the window, or quits its app. A drawer that's open closes first |
 | Escape | Closes what's open at the side |
@@ -234,13 +236,18 @@ control with the keyboard comes first, then the buttons.
   agent alike.
 - **Notes keeps each note as a text file** in `/mnt/user/notes`, written at every change, and renamed as its first line changes. Text that
   can't be written stays in the window.
-- **The shell has two parts,** each an ordinary app: the desktop, which is Files' until another is chosen, and the panel, which is Dock's.
-  `SystemPaths` says which those are.
+- **The shell has two parts,** each an ordinary app: the desktop, which is Files' until another is chosen, and the panel, which is Dock's
+  or Taskbar's. `SystemPaths` says which those are.
+- **There are two shells,** and `WindowManager.Shell` says which there is. `DesktopSession` notices when it changes, and gives the bar, the windows, and the drawer
+  their new `DesktopRoom`. Nothing else asks: a window keeps its content and changes its frame, and goes back to where it was if nobody has moved it since.
+- **In Taskbar the system still draws the bar,** with its menu, the bell, and the clock. The panel is given what's left in the middle, so all of that is
+  there when Taskbar isn't. The system's menu lists every app.
+- **A shell that was just chosen has to be kept.** The question is over everything, and no answer in 15 seconds is Go Back.
 - **A part that stops is started again,** and a notification says so. After three times in a minute, an app that was chosen for the desktop gives
-  way to Files, and Files or Dock is left out. The menu bar and the wallpaper are drawn by the system, so they're always there. A part that crashes
+  way to Files. If it was Files or Taskbar, Dock comes back, and one of Dock's own is left out. The system's bar and the wallpaper are drawn by the system, so they're always there. A part that crashes
   has no alert, and one that someone quits comes back with nothing said or counted.
 - **Running Apps is the system's own window,** over everything, with its document in the code so that it opens whatever is wrong with the disk. It
-  ends an app without asking it. Restart Desktop ends both parts and forgets how often they stopped.
+  ends an app without asking it. Restart Desktop ends both parts and forgets how often they stopped. Go Back to Dock is there in Taskbar.
 - **An app has the desktop when it's asked for it.** The system asks for its part called `desktop`, as Settings is asked for a page, and the first
   `<Shell>` it opens in answer goes behind the windows.
 - **Files' desktop looks at the home folder again** when an app opens or closes, each minute, and on each visit, since nothing says when a file

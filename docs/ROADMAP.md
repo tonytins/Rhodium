@@ -25,7 +25,7 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 
 - [x] Phase 1: Shell screens. `<Shell>`, for an app that takes the whole screen, with a sample.
 - [x] Phase 2: The desktop, and the way out. Files' icons, another app for the desktop, and Running Apps.
-- [ ] Phase 3: Taskbar. The second shell, with menus in windows, and choosing one in Settings.
+- [x] Phase 3: Taskbar. The second shell, with menus in windows, and choosing one in Settings.
 - [ ] Phase 4: The lock screen, and the finish.
 
 ## Built: 0.3, Tools and settings

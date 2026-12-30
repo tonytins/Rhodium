@@ -6,6 +6,8 @@
   <String name="appearance" table="1" key="appearance"/>
   <String name="wallpaper" table="1" key="wallpaper"/>
   <String name="desktop" table="1" key="desktop"/>
+  <String name="dock" table="1" key="dock"/>
+  <String name="taskbar" table="1" key="taskbar"/>
   <String name="iconsFrom" table="1" key="iconsFrom"/>
   <String name="desktopNote" table="1" key="desktopNote"/>
   <String name="clock" table="1" key="clock"/>
@@ -80,7 +82,12 @@
   </Pane>
 
   <Pane name="desktopPage">
-    <Scroll x="0" right="0" y="0" bottom="36" padding="16">
+    <Scroll x="0" right="0" y="0" bottom="36" padding="16" spacing="8">
+      <Grid name="shell" height="150" icons="large">
+        <Item name="dock" string="dock" icon="dock.png"/>
+        <Item name="taskbar" string="taskbar" icon="taskbar.png"/>
+      </Grid>
+      <Text name="shellNote" style="note" overflow="wrap"/>
       <Form>
         <Row string="iconsFrom">
           <Popup name="desktopApp" width="180"/>

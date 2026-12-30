@@ -13,14 +13,17 @@ namespace Rhodium.Desktop.Drawers;
 /// <remarks>Points are measured from its top left corner.</remarks>
 internal abstract class DrawerContent
 {
-    /// <summary>Which side it slides in from, or <see langword="null"/> for what's under the menu bar, which is there at once.</summary>
+    /// <summary>Which side it slides in from, or <see langword="null"/> for what opens from the system's bar, which is there at once.</summary>
     public virtual DrawerEdge? Edge => null;
+
+    /// <summary>Whether it opens upwards, from a bar along the bottom.</summary>
+    public virtual bool IsUpwards => false;
 
     /// <summary>The app it belongs to, or <see langword="null"/> when it's the system's.</summary>
     public virtual DesktopApp? App => null;
 
     /// <summary>Where it goes once it's open.</summary>
-    /// <param name="room">The screen under the menu bar.</param>
+    /// <param name="room">What the system's bar leaves of the screen.</param>
     public abstract Rect Place(Rect room);
 
     /// <summary>It's open now.</summary>

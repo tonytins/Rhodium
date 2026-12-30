@@ -45,6 +45,9 @@ public sealed class DesktopLook
     /// <summary>How tall the menu bar is, its bottom line included.</summary>
     public const int MenuBarHeight = 23;
 
+    /// <summary>How tall the bar is when it's along the bottom with the open windows in it, its top line included.</summary>
+    public const int TaskbarHeight = 35;
+
     public const int MenuRowHeight = 22;
 
     /// <summary>How far across the system's mark in the menu bar is.</summary>
@@ -53,7 +56,7 @@ public sealed class DesktopLook
     /// <summary>How far across the corner that resizes a window is.</summary>
     public const int GripSize = 16;
 
-    /// <summary>How much of the title bar's left is for a window's own buttons.</summary>
+    /// <summary>How much of the title bar, at one end, is for a window's own buttons.</summary>
     public const int WindowButtonsWidth = 45;
 
     /// <summary>How far across a window's own buttons are.</summary>

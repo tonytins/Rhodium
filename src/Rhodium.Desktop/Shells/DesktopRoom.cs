@@ -9,15 +9,20 @@ namespace Rhodium.Desktop.Shells;
 /// </summary>
 /// <param name="Width">How wide the screen is.</param>
 /// <param name="Height">How tall the screen is.</param>
-/// <param name="Top">How much of its top is taken.</param>
-public readonly record struct DesktopRoom(int Width, int Height, int Top)
+/// <param name="Shell">What says which edge the bar is along.</param>
+public readonly record struct DesktopRoom(int Width, int Height, ShellKind Shell = ShellKind.Dock)
 {
-    /// <summary>What there is under the menu bar.</summary>
-    public static DesktopRoom UnderMenuBar(int width, int height) => new(width, height, DesktopLook.MenuBarHeight);
-
     /// <summary>All of the screen.</summary>
     public Rect Screen => new(0, 0, Width, Height);
 
+    /// <summary>Whether the bar is along the bottom, so what's in it opens upwards.</summary>
+    public bool IsBarAtBottom => Shell == ShellKind.Taskbar;
+
+    /// <summary>The system's bar.</summary>
+    public Rect Bar => IsBarAtBottom
+        ? new(0, Height - DesktopLook.TaskbarHeight, Width, DesktopLook.TaskbarHeight)
+        : new(0, 0, Width, DesktopLook.MenuBarHeight);
+
     /// <summary>What's left. It's empty rather than less than nothing on a screen with no room at all.</summary>
-    public Rect Inside => new(0, Top, Width, Math.Max(0, Height - Top));
+    public Rect Inside => new(0, IsBarAtBottom ? 0 : Bar.Bottom, Width, Math.Max(0, Height - Bar.Height));
 }

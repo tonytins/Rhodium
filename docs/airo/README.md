@@ -47,6 +47,9 @@ fail Tests/rolling.lua: Counts the rolls: Tests/rolling.lua:12: expected "2", go
 1 passed, 1 failed
 ```
 
+`--shell taskbar` runs them with the desktop arranged as Taskbar, in place of `dock`. An app isn't told
+[which it's in](../interface/README.md#the-two-shells), so its tests should pass in both.
+
 ## In a script
 
 airo never asks anything. What it made, or how the tests went, is on the output. Everything else, such as a mistake on

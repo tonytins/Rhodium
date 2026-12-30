@@ -118,4 +118,110 @@ public sealed class ShelfTests
         Put(1000);
         Assert.Null(Shelf.Chosen);
     }
+
+    private void PutInBar(int width, params ShelfItem[] items)
+    {
+        view.SetItems(Element, items);
+        view.FitInBar(width, 26);
+        view.AreaOf(Element);
+    }
+
+    [Theory]
+    [InlineData(3, 158, false)]
+    [InlineData(8, 121, false)]
+    [InlineData(12, 79, false)]
+    [InlineData(13, 0, true)]
+    [InlineData(200, 0, true)]
+    public void ButtonsInTheBarGetNarrowerAndThenScroll(int count, int across, bool scrolls)
+    {
+        PutInBar(1000, Many(count));
+
+        Assert.Equal(scrolls, Shelf.Scrolls);
+        var widths = Enumerable.Range(0, Shelf.Shown).Select(index => Shelf.PlaceOf(index).Width).Distinct();
+        if (!scrolls)
+            Assert.Equal([across], widths);
+        Assert.All(widths, width => Assert.InRange(width, ShelfControl.LeastButtonWidth, ShelfControl.ButtonWidth));
+        Assert.True(Shelf.PlaceOf(Shelf.Shown - 1).Right <= (scrolls ? Shelf.LaterArrow.X : 1000));
+        Assert.Equal((1000, 26), (view.Width, view.Height));
+    }
+
+    [Fact]
+    public void EveryButtonInTheBarCanBeReachedByMouseAndByKeyboard()
+    {
+        PutInBar(400, Many(20));
+        HashSet<string> clicked = [], pressed = [];
+        for (var turn = 0; turn < 20; turn++)
+        {
+            for (var index = Shelf.First; Shelf.IsShown(index); index++)
+            {
+                var place = Shelf.PlaceOf(index);
+                view.PointerDown(place.X + 5, 5, TimeSpan.FromSeconds(turn));
+                view.PointerUp(place.X + 5, 5);
+                clicked.Add(Assert.Single(view.TakeEvents()).Item!);
+            }
+
+            view.PointerDown(Shelf.LaterArrow.X + 5, 5, TimeSpan.FromSeconds(turn));
+            view.PointerUp(Shelf.LaterArrow.X + 5, 5);
+            Assert.Empty(view.TakeEvents());
+        }
+
+        Assert.Equal(20, clicked.Count);
+        Assert.False(Shelf.IsShown(0));
+
+        view.Unfocus();
+        view.Focus(Element);
+        for (var turn = 0; turn < 20; turn++)
+        {
+            Press(DesktopKey.Right);
+            Assert.True(Shelf.IsShown(Shelf.Chosen!.Value));
+            Press(DesktopKey.Enter);
+            pressed.Add(Assert.Single(view.TakeEvents()).Item!);
+        }
+
+        Assert.Equal(20, pressed.Count);
+    }
+
+    [Fact]
+    public void TheWindowInFrontShowsWhenItChangesAndNotOtherwise()
+    {
+        var items = Many(20);
+        items[15] = items[15] with { IsFront = true };
+        PutInBar(400, items);
+        Assert.True(Shelf.IsShown(15));
+
+        view.PointerDown(Shelf.EarlierArrow.X + 5, 5, TimeSpan.Zero);
+        view.PointerUp(Shelf.EarlierArrow.X + 5, 5);
+        var first = Shelf.First;
+        Assert.False(Shelf.IsShown(15));
+
+        // Another opening leaves someone where they've scrolled to.
+        PutInBar(400, [.. items, new ShelfItem("new", "New")]);
+        Assert.Equal(first, Shelf.First);
+
+        // With fewer, there's nothing to scroll past.
+        PutInBar(400, Many(2));
+        Assert.Equal(0, Shelf.First);
+    }
+
+    [Fact]
+    public void AButtonAddedToTheBarFitsAtOnce()
+    {
+        PutInBar(1000, Many(2));
+        view.SetItems(Element, Many(3));
+
+        Assert.False(Shelf.Scrolls);
+        Assert.Equal(3, Shelf.Shown);
+    }
+
+    [Fact]
+    public void AShelfInTheBarIsIconsAgainOutOfIt()
+    {
+        PutInBar(400, Many(20));
+        Press(DesktopKey.End);
+        Put(1000, Many(3));
+
+        Assert.False(Shelf.IsInBar);
+        Assert.Equal(3, Shelf.Shown);
+        Assert.Equal(ShelfControl.IconSize, Shelf.PlaceOf(0).Width);
+    }
 }

@@ -62,6 +62,18 @@ public sealed class BundleTests : IDisposable
         Assert.Empty(bundle.IgnoredAttributes);
     }
 
+    [Theory]
+    [InlineData("panel='true'", true)]
+    [InlineData("panel='false'", false)]
+    [InlineData("", false)]
+    public void SaysWhetherItsOnlyAPanel(string attribute, bool expected)
+    {
+        var bundle = Bundle.Read(App("Bar.app", $"<App><Info identifier='dev.example.bar' name='Bar' {attribute}/></App>"));
+
+        Assert.Equal(expected, bundle.HasPanel);
+        Assert.Empty(bundle.IgnoredAttributes);
+    }
+
     [Fact]
     public void ListsAttributesItSkipped()
     {

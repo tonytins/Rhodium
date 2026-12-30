@@ -1,19 +1,23 @@
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Views;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Menus;
 
 /// <summary>
-/// The menu bar: which menus are open, and which line is lit. It's told what the mouse and keyboard did, and answers with the
-/// line that was chosen, if one was.
+/// The system's bar, and the menus of the window in front, which are in the bar or in the window depending on the shell: which menu is
+/// open, and which line is lit. It's told what the mouse and keyboard did, and answers with the line that was chosen, if one was.
 /// </summary>
 /// <remarks>
+/// However they're arranged, the arrows go through them all in one order: the system's menu, the window's, then what's at the right.
+/// <para>
 /// A menu opens on a press, and a line is chosen by letting go on it, so both clicking twice and dragging work. A click
 /// anywhere else only closes the menu.
+/// </para>
 /// </remarks>
-internal sealed class MenuBar(ITypeface typeface, Rect screen)
+internal sealed class MenuBar(ITypeface typeface, DesktopRoom room)
 {
     /// <summary>
     /// How long the mouse rests on a line before a submenu beside it opens or closes, so that it can cut across another line
@@ -30,19 +34,45 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     private const int BellRoom = 11;
     private const int ClockRoom = 5;
 
+    // Along the bottom, what can be pressed is this far in from the bar's edges, and the box at the right has room at each end.
+    private const int KeyEnds = 4;
+    private const int KeySide = 6;
+    private const int BoxRoom = 4;
+    private const int MarkRoom = 7;
+    private const int KeyRoom = 10;
+
+    // How much of a bar along the bottom is kept for the open windows, before what's at the right.
+    private const int LeastRest = 220;
+
     /// <summary>How far across a status item's picture is, and the room between it and its title.</summary>
     public const int PictureSize = 16;
     public const int PictureGap = 5;
 
     private readonly List<OpenMenu> open = [];
     private Rect[] titles = [];
+    private IReadOnlyList<BarMenu> inBar = [];
+    private WindowMenus? own;
+    private Rect ownRow;
     private int pressing = -1;
     private bool wasOpenOnPress;
     private int restingOn = -1;
     private OpenMenu? restingIn;
     private TimeSpan restEnds;
 
+    /// <summary>The screen, and where the bar is on it.</summary>
+    public DesktopRoom Room { get; private set; } = room;
+
+    /// <summary>What a bar along the bottom has to spare between the system's menu and what's at the right.</summary>
+    public Rect PanelRoom { get; private set; }
+
+    /// <summary>What's around the things at the right of a bar along the bottom.</summary>
+    public Rect Box { get; private set; }
+
+    /// <summary>The menus with titles, whether they're in the bar or in a window.</summary>
     public IReadOnlyList<BarMenu> Menus { get; private set; } = [];
+
+    /// <summary>How many of <see cref="Menus"/> are in the bar. The rest are in the window in front.</summary>
+    public int InBar => inBar.Count;
 
     /// <summary>What's at the right, from left to right: status items, then the bell. Places are counted on from the menus.</summary>
     public IReadOnlyList<BarMenu> Items { get; private set; } = [];
@@ -70,12 +100,36 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     /// <summary>Where each title is, the ones at the right included. One there was no room for is empty.</summary>
     public IReadOnlyList<Rect> Titles => titles;
 
-    /// <summary>Puts other menus in the bar, closing any that's open.</summary>
-    public void Show(IReadOnlyList<BarMenu> menus)
+    /// <summary>Moves the bar to where another shell has it, closing any menu that's open.</summary>
+    public void MoveTo(DesktopRoom room)
     {
         Close();
-        Menus = menus;
+        Room = room;
         Arrange();
+    }
+
+    /// <summary>Puts other menus in the bar, closing any that's open.</summary>
+    /// <param name="own">The menus that are in the window in front instead, or <see langword="null"/>.</param>
+    /// <param name="row">Where that window has them. When it's empty their shortcuts still work.</param>
+    public void Show(IReadOnlyList<BarMenu> menus, WindowMenus? own = null, Rect row = default)
+    {
+        Close();
+        (inBar, this.own, ownRow) = (menus, own, row);
+        own?.Fit(row.Width);
+        Menus = own is null || row.IsEmpty ? menus : [.. menus, .. own.Shown];
+        Arrange();
+    }
+
+    /// <summary>How wide a title is, with the room around it.</summary>
+    public static int TitleWidth(BarMenu menu, ITypeface typeface) => (TitleRoom * 2) + (menu.Kind == BarTitle.System
+        ? DesktopLook.SystemMarkSize
+        : Math.Min(MostTitleWidth, typeface.Measure(menu.Title, OpenMenu.TextSize) + 1));
+
+    /// <summary>What's drawn of something that reaches the edge of a bar along the bottom, so the screen's edge can be clicked too.</summary>
+    public static Rect KeyOf(Rect title, bool isFirst)
+    {
+        var side = isFirst ? KeySide : 0;
+        return new(title.X + side, title.Y + KeyEnds, title.Width - side, title.Height - (KeyEnds * 2));
     }
 
     /// <summary>Puts other things at the right, closing any that's open.</summary>
@@ -112,45 +166,93 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
 
     private void Arrange()
     {
-        var menus = Menus;
-        titles = new Rect[menus.Count + Items.Count];
+        titles = new Rect[Menus.Count + Items.Count];
+        (ClockArea, PanelRoom, Box) = (default, default, default);
+        if (Room.IsBarAtBottom)
+            ArrangeAlongBottom();
+        else
+            ArrangeAlongTop();
+        for (var index = InBar; index < Menus.Count; index++)
+            titles[index] = own!.Titles[index - InBar].Offset(ownRow.X, ownRow.Y);
+        NeedsDrawing = true;
+    }
+
+    private void ArrangeAlongTop()
+    {
+        var bar = Room.Bar;
         var x = SideRoom;
-        for (var index = 0; index < menus.Count; index++)
+        for (var index = 0; index < InBar; index++)
         {
-            var width = menus[index].Kind == BarTitle.System
-                ? DesktopLook.SystemMarkSize
-                : Math.Min(MostTitleWidth, typeface.Measure(menus[index].Title, OpenMenu.TextSize) + 1);
-            titles[index] = new Rect(x, 0, width + (TitleRoom * 2), DesktopLook.MenuBarHeight);
+            titles[index] = bar with { X = x, Width = TitleWidth(Menus[index], typeface) };
             x = titles[index].Right;
         }
 
         // From the right end in, so what there's no room for is what's nearest the menus.
-        var right = screen.Right;
-        ClockArea = default;
+        var right = bar.Right;
         for (var index = Items.Count - 1; index >= 0; index--)
         {
-            var width = Items[index].Kind switch
-            {
-                BarTitle.Bell => Bell.Width + ItemRoom + BellRoom,
-                BarTitle.Plug => Plug.Width + (ItemRoom * 2),
-                _ => WidthOf(Items[index]) + (ItemRoom * 2),
-            };
+            var width = Items[index].Kind == BarTitle.Bell ? Bell.Width + ItemRoom + BellRoom : ItemWidth(Items[index]);
             if (right - width < x)
                 break;
             right -= width;
-            titles[menus.Count + index] = new Rect(right, 0, width, DesktopLook.MenuBarHeight);
+            titles[Menus.Count + index] = bar with { X = right, Width = width };
             if (Items[index].Kind != BarTitle.Bell || Clock.Length == 0)
                 continue;
 
-            var clock = typeface.Measure(Clock, OpenMenu.TextSize) + 1 + (ClockRoom * 2);
-            if (right - clock < x)
+            if (right - ClockWidth < x)
                 break;
-            right -= clock;
-            ClockArea = new Rect(right + ClockRoom, 0, clock - (ClockRoom * 2), DesktopLook.MenuBarHeight);
+            right -= ClockWidth;
+            ClockArea = ClockIn(bar with { X = right });
+        }
+    }
+
+    // The system's menu, then the open windows, then a box with the rest in it, and the clock last.
+    private void ArrangeAlongBottom()
+    {
+        var bar = Room.Bar;
+        var x = 0;
+        for (var index = 0; index < InBar; index++)
+        {
+            var width = Menus[index].Kind == BarTitle.System
+                ? KeySide + KeySide + DesktopLook.SystemMarkSize + MarkRoom + typeface.Measure(SystemVersion.Name, OpenMenu.TextSize) + 1 + KeyRoom
+                : TitleWidth(Menus[index], typeface);
+            titles[index] = bar with { X = x, Width = width };
+            x = titles[index].Right;
         }
 
-        NeedsDrawing = true;
+        var end = bar.Right - KeySide;
+        var right = end - BoxRoom;
+        if (Clock.Length > 0)
+        {
+            right -= ClockWidth;
+            ClockArea = ClockIn(bar with { X = right });
+        }
+
+        for (var index = Items.Count - 1; index >= 0; index--)
+        {
+            var width = ItemWidth(Items[index]);
+            if (right - width - BoxRoom < x + LeastRest && Items[index].Kind != BarTitle.Bell)
+                break;
+            right -= width;
+            titles[Menus.Count + index] = bar with { X = right, Width = width };
+        }
+
+        right -= BoxRoom;
+        Rect keys = bar with { Y = bar.Y + KeyEnds, Height = bar.Height - (KeyEnds * 2) };
+        Box = keys with { X = right, Width = end - right };
+        PanelRoom = keys with { X = x + KeySide, Width = Math.Max(0, right - x - (KeySide * 2)) };
     }
+
+    private int ClockWidth => typeface.Measure(Clock, OpenMenu.TextSize) + 1 + (ClockRoom * 2);
+
+    private Rect ClockIn(Rect item) => item with { X = item.X + ClockRoom, Width = ClockWidth - (ClockRoom * 2) };
+
+    private int ItemWidth(BarMenu item) => (ItemRoom * 2) + item.Kind switch
+    {
+        BarTitle.Bell => Bell.Width,
+        BarTitle.Plug => Plug.Width,
+        _ => WidthOf(item),
+    };
 
     private int WidthOf(BarMenu item)
     {
@@ -167,7 +269,7 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     /// <summary>The line with a shortcut, whether or not it's turned off.</summary>
     public MenuLine? Find(KeyPress key)
     {
-        foreach (var menu in Menus)
+        foreach (var menu in inBar.Concat(own?.All ?? []))
         {
             if (FindIn(menu.Lines, key) is { } found)
                 return found;
@@ -204,8 +306,8 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
         StopResting();
     }
 
-    /// <summary>Opens a menu from the keyboard, with its first line lit.</summary>
-    public void OpenFirst() => OpenAt(0, isLit: true);
+    /// <summary>Opens a menu from the keyboard, with its first line lit: the first of the window's own, if it has them.</summary>
+    public void OpenFirst() => OpenAt(Menus.Count > InBar ? InBar : 0, isLit: true);
 
     /// <summary>The mouse button went down at a point on the bar, or anywhere while a menu is open.</summary>
     public void PointerDown(int x, int y)
@@ -431,7 +533,8 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
         NeedsDrawing = true;
         if (At(index).IsButton)
             return;
-        open.Add(OpenMenu.Under(titles[index], At(index).Lines, typeface, screen));
+        var menu = At(index);
+        open.Add(OpenMenu.From(titles[index], menu.Listed is { } listed ? [.. listed(), .. menu.Lines] : menu.Lines, typeface, Room));
         if (isLit)
             open[0].Move(1);
     }
@@ -439,7 +542,7 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
     private void OpenSubmenu(bool isLit)
     {
         var menu = open[^1];
-        var submenu = OpenMenu.Beside(menu.RowAt(menu.Lit), menu.LitLine!.Submenu!, typeface, screen);
+        var submenu = OpenMenu.Beside(menu.RowAt(menu.Lit), menu.LitLine!.Submenu!, typeface, Room);
         if (isLit)
             submenu.Move(1);
         open.Add(submenu);

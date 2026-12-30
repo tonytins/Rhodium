@@ -353,6 +353,8 @@ internal sealed class AppWindow
                 {
                     IsOpen = call.FlagField("open"),
                     IsWindow = call.FlagField("window"),
+                    IsFront = call.FlagField("front"),
+                    IsMinimized = call.FlagField("minimized"),
                     Group = call.TextField("group"),
                 });
         });

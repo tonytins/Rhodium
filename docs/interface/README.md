@@ -56,7 +56,7 @@ The title comes from the code that opens it, or is the app's name.
 ## `<Panel>` and `<Shelf>`
 
 A panel is a strip along the bottom of the screen that stays over every window. It's for one app that needs the `system` scope,
-and there's one at a time. Dock is it.
+and there's one at a time. It's Dock's, or Taskbar's when the desktop is [arranged](#the-two-shells) that way.
 
 ```xml
 <Interface version="1">
@@ -70,6 +70,10 @@ and there's one at a time. Dock is it.
   width of the screen the icons shrink, from 42 pixels to 20, and then the last ones are left out.
 - **What's on it is named** when the mouse or the keyboard is on it.
 - New windows open above it, and it's never the window in front.
+- **In Taskbar, it's in the system's bar,** and the shelf is a row of buttons with names on them. They're up to 158 pixels wide, and get narrower as there
+  are more. Past 76, the row scrolls, with an arrow at each end. The one in front is dark and bold, and one that's minimized has a dashed edge.
+
+An app that's only a panel says `panel="true"` on the `<Info>` in its `Info.xml`, and is left out of lists of apps to open.
 
 **From the keyboard,** Ctrl+Alt+Tab goes to it and back. The arrows, Home, End, and a letter move, Enter or Space opens, and
 Escape goes back.
@@ -89,14 +93,14 @@ A tall panel that slides in from the side of the screen, over the windows. It's 
 | --- | --- | --- |
 | `width` | Yes | Stays as it is |
 | `edge` | No | `right`, the default, or `left` |
-| `height` | No | The height it was drawn at. It's always as tall as the room under the menu bar |
+| `height` | No | The height it was drawn at. It's always as tall as the room the system's bar leaves |
 
 - **It can't have** a toolbar, a sidebar, panes, menus, a `default` button, or a button with the Escape key.
 - **It only opens in answer to something someone did,** such as pressing a button. Opening one at any other time is an error.
 - **One is open at a time,** in every app together, status items' controls included. Another takes its place.
 - **It closes** with Escape, Ctrl+W, or a click outside, which still does what it would have. Its app is told, and can't refuse.
 - **It has the keyboard while it's open,** and Tab stays inside it. If it has a field, the usual editing keys work there, and only
-  its app's menu is in the menu bar when another app's window is in front.
+  its app's menu is in the menu bar when another app's window is in front. In Taskbar, that menu has nowhere to be, and its shortcuts still work.
 
 ## `<Shell>`
 
@@ -121,7 +125,8 @@ as a game or a slide show.
   the room changes, such as when the dock comes or goes. Until the first of those, its size is 0.
 - **It takes its turn in front, as a window does.** Alt+Tab goes between it and the windows, and one that opens after it is over it. Ctrl+M minimizes it, and
   Ctrl+W closes it. It can't be moved.
-- **The menu bar and the dock stay above it,** with its menus in the bar while it's in front. So there's always a way out.
+- **The system's bar and the dock stay above it,** with its menus in the bar while it's in front. In Taskbar they're in a row along the top of the screen, and
+  its room starts under them. So there's always a way out.
 - **It can't have** a toolbar or a sidebar, which are parts of a window's frame.
 
 An app's shell screen counts as one of its windows: the app ends when the last of them closes.
@@ -144,10 +149,24 @@ if foundation.ui.part ~= "desktop" then foundation.ui.open("main.uix") end
   as usual.
 - **The wallpaper shows behind it** unless its `style` has a `backgroundColor`. A [`<Grid>`](#list-and-grid) with `frame="false"` puts its names on
   dark plates there, so they can be read over any picture. Other text needs a colour, or something behind it.
-- **Its menus** are in the menu bar while no window is in front. Alt+Tab reaches it after the last window. It can't be minimized or closed by
-  whoever is using it.
+- **Its menus** are in the menu bar while no window is in front. In Taskbar they don't show, though their shortcuts work, so give people another way to
+  what's in them. Alt+Tab reaches it after the last window. It can't be minimized or closed by whoever is using it.
 - **The app is kept running.** If it crashes, closes its desktop, or never opens one, it's started again. After three times in a minute, Files has the
   desktop instead.
+
+## The two shells
+
+Someone can have the desktop arranged as **Dock** or as **Taskbar**. An app isn't told which, and needn't care: it gives its menus and its content, and the
+system puts them where they go.
+
+| | Dock | Taskbar |
+| --- | --- | --- |
+| Menus | In the bar at the top of the screen | In each window, under its title. Those that don't fit are in a `»` menu at the end |
+| Close and minimize | At the left, sharing a row with the toolbar | At the right, in a row with the title |
+| The app's own menu | Beside the system's, with About and Quit | About is in Help, and Quit is at the end of File |
+
+A window's content is the same size in both, so its frame is up to 49 pixels taller in Taskbar. A window that's taller than the screen has room for is made
+shorter if it's `resizable`, down to its `minHeight`. One that isn't can end up with its bottom out of reach, so keep it under 600.
 
 ## `<StatusItem>`
 
@@ -531,7 +550,7 @@ done, such as a button or a menu.
 
 ## `<Menu>`
 
-A menu in the menu bar, which shows the menus of the window in front.
+A menu in the menu bar, which shows the menus of the window in front. In [Taskbar](#the-two-shells), each window has its own.
 
 ```xml
 <Menu role="file">
@@ -557,9 +576,9 @@ A menu in the menu bar, which shows the menus of the window in front.
 - **The order in the bar** is the system's menu, the app's, File, Edit, View, the app's others as they're written, Window,
   then Help.
 - **The system adds** the app's own menu, with About and Quit, Close Window at the end of File, what
-  [fields and areas](#textfield-and-textarea) need at the start of Edit, and Window, which minimizes this one and brings back others.
+  [fields and areas](#textfield-and-textarea) need at the start of Edit, and Window, which minimizes this one and brings back others. In Taskbar, Minimize is in File, and there's no Window menu.
 
-**From the keyboard,** F10 opens the menu bar. The arrows move, Enter or Space chooses, a letter goes to the next item that
+**From the keyboard,** F10 opens the first menu: the system's, or in Taskbar the window's own, with the system's to the left of it. The arrows move, Enter or Space chooses, a letter goes to the next item that
 starts with it, and Escape closes one menu at a time.
 
 ## The keyboard
@@ -756,19 +775,22 @@ These need the `system` scope.
 | --- | --- |
 | `foundation.desktop.open(app, part)` | Opens an app, by its name or its bundle's path, or brings its windows forward, which brings them back when they're all minimized. It happens once the function that asked has finished, and the system says so if the app won't open. `part` is optional, and goes to the app's `foundation.ui.onShow`. It can't be `desktop` |
 | `foundation.desktop.describe(path)` | What a bundle says about itself: a table with `name`, and `icon`, a full path, `version`, and `description` if it has them. Or `nil` and why |
-| `foundation.desktop.apps()` | The apps there are, as a table. Each has `name`, `path`, `identifier`, `icon` if it has one, and `open`, whether it's running |
-| `foundation.desktop.minimized()` | The windows that are minimized, oldest first. Each has `id`, `title`, and `icon` if its app has one |
-| `foundation.desktop.restore(id)` | Brings one back, and gives whether it was still there |
+| `foundation.desktop.apps()` | The apps there are to open, as a table. Each has `name`, `path`, `identifier`, `icon` if it has one, and `open`, whether it's running |
+| `foundation.desktop.windows()` | The windows someone could go to, in the order they were opened. Each has `id`, `title`, `icon` if its app has one, and `front` and `minimized`. An alert isn't one unless it's about no window |
+| `foundation.desktop.raise(id)` | Brings one forward, or back if it's minimized, and gives whether it was still there |
+| `foundation.desktop.minimize(id)` | Takes one off the screen, and gives whether it could |
 | `foundation.desktop.look()` | How the desktop looks: a table with each setting's name and what it is, such as `theme = "dark"`. They're the ones `appearance` lists |
 | `foundation.desktop.choices(setting)` | What a setting can be, as a table. Each has `name`, with `color` for an accent, and `picture`, a small one, for a wallpaper |
 | `foundation.desktop.setLook(setting, value)` | Changes one, and gives `true`, or `nil` and why not. An accent can also be `#RRGGBB` |
 | `foundation.desktop.restoreLook()` | Puts them all back but the wallpaper |
 | `foundation.desktop.desktops()` | The apps that can have [the desktop](#the-desktop), as a table. Each has `name`, `path`, `icon` if it has one, and `chosen` |
 | `foundation.desktop.setDesktop(path)` | Gives it to one of them, and gives `true`, or `nil` and why not |
+| `foundation.desktop.shell()` | How the desktop is [arranged](#the-two-shells): `dock` or `taskbar` |
+| `foundation.desktop.setShell(name)` | Arranges it at once, then asks whether to keep it. Dock comes back after 15 seconds with no answer |
 | `foundation.desktop.vdb()` | Whether [vdb](../vdb/README.md) is `on`, its `address` and `port`, a `problem` if it has one, and `computers`, which it trusts. Each has `name`, `builtIn` if the build trusts it, and `connected`. `nil` when the system hasn't got vdb |
 | `foundation.desktop.setVdb(on)` | Turns it on or off. A computer still has to be trusted by a person |
 | `foundation.desktop.forget(name)` | Stops trusting a computer, and gives whether it did |
-| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed, with what did: `apps`, `look`, `shell`, `vdb`, or `clock`. An app that's added or deleted can take 5 seconds to count |
+| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed, with what did: `apps`, `windows`, `look`, `shell`, `vdb`, or `clock`. An app that's added or deleted can take 5 seconds to count |
 
 ### Commands
 

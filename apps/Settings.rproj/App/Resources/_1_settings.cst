@@ -42,7 +42,11 @@ restore ^Restore Defaults^
 // Wallpaper.
 none ^None^
 
-// Desktop.
+// Desktop. The first two are the ways it can be arranged.
+dock ^Dock^
+taskbar ^Taskbar^
+dockNote ^Menus are along the top of the screen, and your apps are at the bottom.^
+taskbarNote ^Menus are in each window, and open windows are along the bottom. Apps are in the Rhodium menu.^
 iconsFrom ^Desktop from^
 desktopNote ^What's behind the windows. Files shows your home folder. Open windows stay open.^
 desktopGone ^%s isn't there any more^

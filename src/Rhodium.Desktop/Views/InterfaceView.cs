@@ -71,6 +71,25 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     /// <summary>How tall it is now, without the title bar.</summary>
     public int Height { get; private set; }
 
+    /// <summary>
+    /// Whether the window's title and its buttons are in a row above all this, rather than sharing one with the toolbar. The size stays the
+    /// same, since that row is outside it.
+    /// </summary>
+    internal bool IsTitleAbove
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Rearrange();
+        }
+    }
+
+    /// <summary>How tall its bar is, which is above where its height is measured from.</summary>
+    internal int BarHeight => InterfaceLayout.BarHeight(Document, IsTitleAbove);
+
     /// <summary>What has the keyboard, if anything does.</summary>
     public InterfaceElement? Focused => focused?.Element;
 
@@ -116,13 +135,13 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         return Areas()[element.Index] is not null;
     }
 
-    /// <summary>Where the window's title goes, or empty when a field is there in its place.</summary>
+    /// <summary>Where the window's title goes when it shares a row with the toolbar, or empty when a field is there in its place.</summary>
     public Rect TitleRoom
     {
         get
         {
-            var height = InterfaceLayout.TitleBarHeight(Document);
-            var left = Document.Sidebar is null ? DesktopLook.WindowButtonsWidth : InterfaceLayout.ToolbarPadding;
+            var height = BarHeight;
+            var left = InterfaceLayout.BarStart(Document, IsTitleAbove);
             if (Document.Toolbar is not { } toolbar)
                 return new Rect(left, -height, Math.Max(0, Width - left - InterfaceLayout.ToolbarPadding), height);
             if (toolbar.Children.Any(child => child is TextFieldElement))
@@ -311,7 +330,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     {
         Areas();
         var shelf = Find<ShelfControl>(element);
-        return index < shelf.Shown ? shelf.PlaceOf(index) : null;
+        return shelf.IsShown(index) ? shelf.PlaceOf(index) : null;
     }
 
     /// <summary>Makes it as big as the shelf in it, which is all a panel is.</summary>
@@ -323,6 +342,15 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
             var (width, height) = shelf.Fit(most);
             Resize(width, height);
         }
+    }
+
+    /// <summary>Makes it a size, with the shelf in it as a row of buttons, for a panel that's in the system's bar.</summary>
+    internal void FitInBar(int width, int height)
+    {
+        if (Array.Find(controls, control => control is ShelfControl) is not ShelfControl shelf)
+            return;
+        shelf.FitInBar(width, height);
+        Resize(width, height);
     }
 
     /// <summary>What a slider or a progress bar is at.</summary>
@@ -673,7 +701,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     private Rect WindowPartOf(InterfaceElement element)
     {
-        var bar = InterfaceLayout.TitleBarHeight(Document);
+        var bar = BarHeight;
         if (Document.Sidebar is { } sidebar && IsIn(sidebar, element))
             return AreaOf(sidebar);
         return Document.Toolbar is { } toolbar && IsIn(toolbar, element)
@@ -759,7 +787,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         if (areas is not null)
             return areas;
 
-        unscrolled ??= InterfaceLayout.Arrange(Document, Width, Height, this, typeface);
+        unscrolled ??= InterfaceLayout.Arrange(Document, Width, Height, this, typeface, IsTitleAbove);
         areas = [.. unscrolled];
         Rect corner = Document.Window.IsResizable
             ? new(Width - DesktopLook.GripSize, Height - DesktopLook.GripSize, DesktopLook.GripSize, DesktopLook.GripSize)

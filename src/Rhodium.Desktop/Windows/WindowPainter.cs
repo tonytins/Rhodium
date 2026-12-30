@@ -1,5 +1,6 @@
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Views;
 using Rhodium.Interface;
 using Rhodium.Interface.Documents;
@@ -11,11 +12,13 @@ internal static class WindowPainter
 {
     private const int TitleSize = 13;
 
-    public static void Draw(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, WindowButton? down)
+    /// <param name="down">The button of its own that's held down.</param>
+    /// <param name="openMenu">Which of its own menus is open, or -1.</param>
+    public static void Draw(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, WindowButton? down, int openMenu = -1)
     {
         if (window.IsScreen)
         {
-            DrawScreen(painter, look, window, isFront);
+            DrawScreen(painter, look, window, isFront, openMenu);
             return;
         }
 
@@ -26,6 +29,7 @@ internal static class WindowPainter
         painter.KeepCorners(area, corners with { Top = 0 });
         painter.Fill(area with { Y = window.Content.Y, Height = window.Content.Height }, Corners.Square, look.WindowBody);
         DrawBar(painter, look, window, isFront);
+        MenuPainter.DrawRow(painter, look, window, openMenu);
         DrawSidebar(painter, look, window);
         DrawOwnButton(painter, window.CloseButton, isFront ? look.CloseButton : look.WindowButtonBehind, down == WindowButton.Close);
         if (window.CanMinimize)
@@ -38,7 +42,7 @@ internal static class WindowPainter
     }
 
     // It has no frame, so there's only what's behind its controls, which reaches under the system's bar and the panel.
-    private static void DrawScreen(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront)
+    private static void DrawScreen(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, int openMenu)
     {
         var style = window.View.Document.Window.Style;
         var own = look.For(style);
@@ -47,6 +51,7 @@ internal static class WindowPainter
         // What the desktop doesn't colour is the wallpaper's.
         if (color is not null || !window.IsDesktop)
             painter.Fill(window.Area, Corners.Square, color is { } known ? new Paint(known) : own.WindowBody);
+        MenuPainter.DrawRow(painter, look, window, openMenu);
         ViewPainter.Draw(painter, own, window.View, window.Content, isFront);
     }
 
@@ -64,10 +69,15 @@ internal static class WindowPainter
         }
     }
 
-    private static void DrawBar(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront) =>
+    // A toolbar with a row of its own is flat, so there's one title bar to a window.
+    private static void DrawBar(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront)
+    {
         painter.Fill(window.TitleBar, look.WindowCorners with { Bottom = 0 }, isFront ? look.TitleBar : look.TitleBarBehind);
+        if (!window.ToolbarRow.IsEmpty)
+            painter.Fill(window.ToolbarRow, Corners.Square, look.TitleBarBehind);
+    }
 
-    // It runs the whole height of the window, with the window's corners at its left and a line at its right.
+    // It runs the height of the window, under any rows of its own, with the window's corners at its left and a line at its right.
     private static void DrawSidebar(IPainter painter, DesktopLook look, DesktopWindow window)
     {
         var sidebar = window.Sidebar;
@@ -89,7 +99,7 @@ internal static class WindowPainter
 
     private static void DrawTitle(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront)
     {
-        var room = window.View.TitleRoom.Offset(window.Content.X, window.Content.Y);
+        var room = window.TitleRoom;
         if (room.IsEmpty)
             return;
 
@@ -97,7 +107,7 @@ internal static class WindowPainter
         var bar = window.TitleBar;
         var title = TextLines.Break(window.Title, room.Width, TitleSize, TextOverflow.Shorten, painter.Typeface)[0];
         var width = painter.Typeface.Measure(title, TitleSize) + 1;
-        var start = window.Sidebar.IsEmpty ? bar.X : window.Content.X;
+        var start = window.Sidebar.IsEmpty || window.Sidebar.Y > bar.Y ? bar.X : window.Content.X;
         var x = Math.Clamp(start + ((bar.Right - start - width) / 2), room.X, Math.Max(room.X, room.Right - width));
         var y = bar.Y + ((bar.Height - 1 - painter.Typeface.LineHeight(TitleSize)) / 2);
         painter.DrawText(

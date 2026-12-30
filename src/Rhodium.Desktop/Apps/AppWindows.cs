@@ -3,6 +3,7 @@ using Cosmos.Executable.Lua;
 using Rhodium.Bundles;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Windows;
@@ -54,14 +55,15 @@ public sealed class AppWindows(
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(5);
 
     private readonly List<App> apps = [];
+    private readonly Dictionary<string, Picture?> icons = new(StringComparer.Ordinal);
     private AppManager? opener;
 
     // What apps that show other apps have been told of, against how things are now.
     private int appChanges;
-    private (int Apps, int Minimized) told;
+    private (int Apps, int Windows) told;
     private Appearance? toldLook;
     private object? toldVdb;
-    private string? toldDesktop;
+    private (string, ShellKind)? toldShell;
     private DateTime? toldMinute;
     private string folders = "";
     private TimeSpan nextLook;
@@ -238,6 +240,26 @@ public sealed class AppWindows(
         return shown.Length > 0;
     }
 
+    /// <summary>Every app someone could open, by name.</summary>
+    internal IReadOnlyList<ListedApp> List() =>
+    [
+        .. Opener.Available().Where(listing => listing.Bundle is { HasPanel: false })
+            .Select(listing => (Bundle: listing.Bundle!, Path: FileRoot.Script(Root, listing.Path)))
+            .OrderBy(app => app.Bundle.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(app => new ListedApp(app.Bundle.Name, IconOf(app.Bundle), () => Ask(app.Path, "/"))),
+    ];
+
+    // Each is read once, since the menu they're in can't wait for the disk every time it opens.
+    private Picture? IconOf(Bundle bundle)
+    {
+        if (bundle.Icon is not { } path)
+            return null;
+        var key = $"{path} {bundle.Version}";
+        if (!icons.TryGetValue(key, out var icon))
+            icons[key] = icon = LoadPicture?.Invoke(path);
+        return icon;
+    }
+
     /// <summary>Whether a window is one of a process's.</summary>
     internal bool Owns(AppProcess process, DesktopWindow window) => Of(process)?.Windows.Contains(window) == true;
 
@@ -265,7 +287,13 @@ public sealed class AppWindows(
     public void Tick()
     {
         EndFinished(Opener.Supervisor);
-        Shell?.Tick();
+        if (Shell is { } shell)
+        {
+            shell.Tick();
+
+            // An app that just lost the panel ends before it's told of anything, since it has nothing left to show it on.
+            EndFinished(Opener.Supervisor);
+        }
 
         // Only those asked for by now: one that asks for another as it opens gets it in the next frame.
         for (var left = asked.Count; left > 0; left--)
@@ -287,7 +315,7 @@ public sealed class AppWindows(
     /// </summary>
     internal void LookAgain() => appChanges++;
 
-    /// <summary>Keeps the function an app wants called when what's open, minimized, or installed changes.</summary>
+    /// <summary>Keeps the function an app wants called when what's open, installed, or set changes.</summary>
     /// <returns>The one it had before, which is no longer needed.</returns>
     internal int? Listen(LuaOwner owner, int function)
     {
@@ -340,11 +368,16 @@ public sealed class AppWindows(
             folders = found;
         }
 
-        var changes = (appChanges, Windows.MinimizedChanges);
-        if (changes != told)
+        if (appChanges != told.Apps)
         {
-            told = changes;
+            told.Apps = appChanges;
             Tell("apps");
+        }
+
+        if (Windows.Changes != told.Windows)
+        {
+            told.Windows = Windows.Changes;
+            Tell("windows");
         }
 
         if (Look.Current != toldLook)
@@ -363,9 +396,10 @@ public sealed class AppWindows(
             }
         }
 
-        if (Shell?.ChosenDesktop != toldDesktop)
+        var arranged = Shell is null ? ((string, ShellKind)?)null : (Shell.ChosenDesktop, Shell.Shell);
+        if (arranged != toldShell)
         {
-            toldDesktop = Shell?.ChosenDesktop;
+            toldShell = arranged;
             Tell("shell");
         }
 

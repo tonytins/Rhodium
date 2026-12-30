@@ -28,6 +28,9 @@ internal enum BarTitle
 /// <param name="Lines">What drops down from it, or nothing for one that's a button.</param>
 internal sealed record BarMenu(string Title, BarTitle Kind, IReadOnlyList<MenuLine> Lines)
 {
+    /// <summary>What comes before those lines, for what has to be looked up each time it opens.</summary>
+    public Func<IReadOnlyList<MenuLine>>? Listed { get; init; }
+
     /// <summary>What a click does, for one with nothing to drop down.</summary>
     public Action? Pressed { get; init; }
 
@@ -50,6 +53,11 @@ internal sealed record MenuLine(string Title)
     public static MenuLine Separator { get; } = new("") { IsSeparator = true };
 
     public bool IsSeparator { get; private init; }
+
+    /// <summary>Whether it's for an app, with its icon beside it, or a plain tile when there's no <see cref="Icon"/>.</summary>
+    public bool IsApp { get; init; }
+
+    public Picture? Icon { get; init; }
 
     public Shortcut? Shortcut { get; init; }
 

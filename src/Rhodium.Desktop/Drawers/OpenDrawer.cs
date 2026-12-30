@@ -12,6 +12,8 @@ internal sealed class OpenDrawer(Rect room)
     /// <summary>How long one takes to slide in, or away.</summary>
     public static readonly TimeSpan SlideTime = TimeSpan.FromSeconds(0.2);
 
+    private Rect room = room;
+
     // How much of it is out, from 0 to 1.
     private double shown;
     private TimeSpan? last;
@@ -50,6 +52,13 @@ internal sealed class OpenDrawer(Rect room)
             return;
         (Content, Leaving, last, needsDrawing) = (null, content.Edge is null ? null : content, null, true);
         content.Closed();
+    }
+
+    /// <summary>Closes what's open, with nothing left sliding away, since the room for it isn't what it was.</summary>
+    public void MoveTo(Rect room)
+    {
+        Close();
+        (Leaving, this.room, needsDrawing) = (null, room, true);
     }
 
     /// <summary>Puts it where it's going at once, for something that can't wait to use it.</summary>

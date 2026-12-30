@@ -110,7 +110,22 @@ end)
 
 -- Desktop
 
+local function showShell()
+  local shell = desktop.shell()
+  window:setChosen("shell", shell)
+  window:setText("shellNote", words(shell .. "Note"))
+end
+
+window:on("shell", function(event)
+  if event.kind == "chosen" and event.item then
+    desktop.setShell(event.item)
+  elseif not event.item then
+    showShell()
+  end
+end)
+
 local function showDesktop()
+  showShell()
   local items, chosen = {}, nil
   for _, app in ipairs(desktop.desktops()) do
     items[#items + 1] = { name = app.path, text = app.name }

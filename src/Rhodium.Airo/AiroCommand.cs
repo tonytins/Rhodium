@@ -2,6 +2,7 @@ using System.CommandLine;
 using System.CommandLine.Invocation;
 using Rhodium.Airo.Projects;
 using Rhodium.Airo.Testing;
+using Rhodium.Desktop.Shells;
 using Rhodium.Shell;
 
 namespace Rhodium.Airo;
@@ -58,11 +59,13 @@ public static class AiroCommand
     private static Command TestCommand()
     {
         Argument<string> project = new("project") { Description = "The app's .rproj folder." };
-        Command command = new("test", "Run a project's tests against its app.") { project };
+        Option<ShellKind> shell = new("--shell") { Description = "How the desktop is arranged: dock, or taskbar. It's dock unless you say.", HelpName = "name" };
+        shell.AcceptOnlyFromAmong("dock", "taskbar");
+        Command command = new("test", "Run a project's tests against its app.") { project, shell };
         command.SetAction(parsed => Try(parsed, (output, error) =>
         {
             var opened = AppProject.Open(parsed.GetRequiredValue(project));
-            ProjectTests tests = new(opened, Version, new ErrorOutput(error));
+            ProjectTests tests = new(opened, Version, new ErrorOutput(error)) { Shell = parsed.GetValue(shell) };
             if (tests.Files.Count == 0)
                 throw new ProjectException($"{Path.GetFileName(opened.Root)} has no tests. They're .lua files in its Tests folder.");
 

@@ -346,7 +346,7 @@ public sealed class VdbWindowsTests
         panel.View.SetItems((ShelfElement)panel.View.Document.Find("shelf")!, [new ShelfItem("a", "A")]);
         var window = Open("""<Window width="300" height="100"/><Button name="go" x="0" y="0" width="300" height="100"/>""");
         Frame();
-        windows.Move(window, 350, panel.Area.Y - 60, DesktopRoom.UnderMenuBar(1000, 800));
+        windows.Move(window, 350, panel.Area.Y - 60, new DesktopRoom(1000, 800));
         Assert.Equal("\"go\" is where it can't be clicked", Refused("press", "front go"));
         Do("key", "front Ctrl+Alt+Up");
         Do("key", "front Ctrl+Alt+Up");
@@ -451,7 +451,7 @@ public sealed class VdbWindowsTests
         // Looking changes nothing.
         Assert.False(Frame());
 
-        windows.Move(window, 960, 100, DesktopRoom.UnderMenuBar(1000, 800));
+        windows.Move(window, 960, 100, new DesktopRoom(1000, 800));
         Assert.Equal(1000 - window.Area.X, Size("picture", $"{window.Id}").Width);
     }
 

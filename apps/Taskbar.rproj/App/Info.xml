@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<App version="1">
+  <Info identifier="dev.tonytins.rhodium.taskbar" name="Taskbar" version="1.0" needs="files system" panel="true"
+        description="Shows the open windows in the bar along the bottom of the screen."/>
+</App>

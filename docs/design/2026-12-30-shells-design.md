@@ -1,6 +1,6 @@
 # The 0.4 shell screens
 
-**Status:** agreed, and phases 1 and 2 are built. **For:** 0.4, Vela. **Date:** 2026-12-30.
+**Status:** agreed, and phases 1 to 3 are built. **For:** 0.4, Vela. **Date:** 2026-12-30.
 
 0.4 lets the desktop be arranged in more than one way, gives an app the whole screen, and adds a lock screen. It also adds a way out
 when part of the desktop stops working. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says what 0.4
@@ -220,6 +220,20 @@ Each leaves the project working on x64 and ARM64, with its tests passing, and is
 
 **Done when** every built-in app can be used in Taskbar by mouse and by keyboard, and nobody answering the question brings Dock back with
 the same windows open.
+
+**Built differently:**
+
+- **A shelf is a row of buttons because of where it is.** The format gains nothing for it. `panel="true"` in `Info.xml` keeps Dock and Taskbar out of lists of apps.
+- **Minimize is in File** in Taskbar, since there's no Window menu for it to be in.
+- **F10 opens the window's first menu** in Taskbar. The system's is to the left of it.
+- **Menus that don't fit a narrow window** go in one more at the end.
+- **The system's menu has no line for Files or Settings** in Taskbar, since they're in its list of apps. Past 20, the rest are in a submenu.
+- **A resizable window that's too tall is made shorter,** and gets its height back with Dock.
+
+**Found out:**
+
+- **A panel that loses its place has to end before it's told anything.** Told first, its code failed on its closed window until it counted as a crash.
+- **After a click on the dock, the keyboard couldn't move along it.** That was already so in Dock.
 
 ### Phase 4: The lock screen, and the finish
 

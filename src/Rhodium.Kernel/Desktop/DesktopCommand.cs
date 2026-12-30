@@ -108,7 +108,7 @@ internal sealed class DesktopCommand(
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(chosen.Current), dialogs, clipboard,
             (Path.GetFileNameWithoutExtension(paths.DesktopApp), () => appWindows.Ask(paths.DesktopApp, "/")), appWindows.Notifications, vdb,
-            page => appWindows.Ask(paths.SettingsApp, "/", page), shell.ShowRunningApps);
+            page => appWindows.Ask(paths.SettingsApp, "/", page), shell.ShowRunningApps, appWindows);
         VdbQuestion question = new(vdb, windows, dialogs);
         backdrop.Prepare(session.Look, canvas.Width, canvas.Height);
         session.Show(session.Look, backdrop.Picture);

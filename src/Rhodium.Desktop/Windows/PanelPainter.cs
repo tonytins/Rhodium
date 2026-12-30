@@ -2,11 +2,12 @@ using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Views.Controls;
+using Rhodium.Interface;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Windows;
 
-/// <summary>Draws the panel at the bottom of the screen, and the shelf on it. It changes nothing.</summary>
+/// <summary>Draws the panel at the bottom of the screen, or in the system's bar, and the shelf on it. It changes nothing.</summary>
 internal static class PanelPainter
 {
     private const int LabelSize = 13;
@@ -14,6 +15,9 @@ internal static class PanelPainter
     private const int LabelPadding = 9;
     private const int LabelGap = 6;
     private const int MostLabelWidth = 300;
+    private const int ButtonIconSize = 17;
+    private const int ButtonPadding = 8;
+    private const int Dash = 3;
 
     /// <param name="hasKeyboard">Whether the keyboard is on it, which shows on the item it's on.</param>
     /// <param name="screenWidth">What the name over an item has to stay on.</param>
@@ -22,6 +26,11 @@ internal static class PanelPainter
         var area = panel.Area;
         if (area.IsEmpty || Shelf(panel.View) is not { } shelf)
             return;
+        if (shelf.IsInBar)
+        {
+            DrawRow(painter, look, panel, shelf, hasKeyboard, screenWidth);
+            return;
+        }
 
         var corners = look.PanelCorners;
         if (look.PanelGlass is { } glass)
@@ -58,6 +67,94 @@ internal static class PanelPainter
 
         if ((hasKeyboard ? shelf.Chosen : shelf.Pointed) is { } named && named < shelf.Shown)
             DrawName(painter, look, shelf.Items[named].Text, shelf.PlaceOf(named).Offset(area.X, area.Y), area.Y, screenWidth);
+    }
+
+    private static void DrawRow(IPainter painter, DesktopLook look, DesktopWindow panel, ShelfControl shelf, bool hasKeyboard, int screenWidth)
+    {
+        var area = panel.Area;
+        for (var index = shelf.First; shelf.IsShown(index); index++)
+            DrawButton(
+                painter, look, panel.View, shelf.Items[index], shelf.PlaceOf(index).Offset(area.X, area.Y), hasKeyboard && shelf.Chosen == index, shelf.Down == index);
+
+        if (shelf.Scrolls)
+        {
+            DrawArrow(painter, look, shelf.EarlierArrow.Offset(area.X, area.Y), -1, shelf.First > 0);
+            DrawArrow(painter, look, shelf.LaterArrow.Offset(area.X, area.Y), 1, shelf.First + shelf.Shown < shelf.Items.Count);
+        }
+
+        // The name is on the button already, unless it had to be shortened.
+        if ((hasKeyboard ? shelf.Chosen : shelf.Pointed) is not { } named || !shelf.IsShown(named))
+            return;
+        var place = shelf.PlaceOf(named).Offset(area.X, area.Y);
+        var item = shelf.Items[named];
+        if (Shorten(painter, item, place) != item.Text)
+            DrawName(painter, look, item.Text, place, area.Y, screenWidth);
+    }
+
+    private static void DrawButton(IPainter painter, DesktopLook look, InterfaceView view, ShelfItem item, Rect place, bool hasKeyboard, bool isDown)
+    {
+        var corners = look.ControlCorners;
+        var face = item.IsFront ? look.Checked : look.Standard;
+        var text = face.Text;
+        if (hasKeyboard)
+        {
+            painter.Fill(place.Inset(-3), corners.Outset(3), new Paint(look.Accent.Middle));
+            painter.Fill(place.Inset(-1), corners.Outset(1), new Paint(look.Role(ColorRole.Panel)));
+        }
+
+        if (item.IsMinimized && !isDown)
+        {
+            // There's no window for it to stand for, so it's only the outline of a button.
+            text = look.Role(ColorRole.Text);
+            DrawDashes(painter, place, look.Role(ColorRole.SecondaryText));
+        }
+        else
+        {
+            if (!hasKeyboard)
+                painter.Fill(place.Offset(0, 1), corners, new Paint(look.Lip));
+            ViewPainter.DrawKey(painter, corners, place, face, default, isDown);
+        }
+
+        Rect icon = new(place.X + ButtonPadding, place.Y + ((place.Height - ButtonIconSize) / 2), ButtonIconSize, ButtonIconSize);
+        if (item.Icon is { } name && view.FindPicture(name) is { } picture)
+            painter.DrawPicture(picture, icon);
+        else
+            Tile.Draw(painter, look, item.Text, icon);
+        painter.DrawText(
+            Shorten(painter, item, place), icon.Right + ButtonPadding, place.Y + ((place.Height - painter.Typeface.LineHeight(LabelSize)) / 2), LabelSize,
+            item.IsFront, text);
+    }
+
+    // Bold is a pixel wider.
+    private static string Shorten(IPainter painter, ShelfItem item, Rect place) => TextLines.Break(
+        item.Text, Math.Max(0, place.Width - ButtonIconSize - (ButtonPadding * 3) - 1), LabelSize, TextOverflow.Shorten, painter.Typeface)[0];
+
+    private static void DrawDashes(IPainter painter, Rect area, Color color)
+    {
+        Paint paint = new(color);
+        for (var x = area.X + Dash; x < area.Right - Dash; x += Dash * 2)
+        {
+            var length = Math.Min(Dash, area.Right - Dash - x);
+            painter.Fill(new Rect(x, area.Y, length, 1), Corners.Square, paint);
+            painter.Fill(new Rect(x, area.Bottom - 1, length, 1), Corners.Square, paint);
+        }
+
+        for (var y = area.Y + Dash; y < area.Bottom - Dash; y += Dash * 2)
+        {
+            var length = Math.Min(Dash, area.Bottom - Dash - y);
+            painter.Fill(new Rect(area.X, y, 1, length), Corners.Square, paint);
+            painter.Fill(new Rect(area.Right - 1, y, 1, length), Corners.Square, paint);
+        }
+    }
+
+    private static void DrawArrow(IPainter painter, DesktopLook look, Rect area, int direction, bool canGo)
+    {
+        const int Length = 5;
+        Paint paint = new(look.Role(canGo ? ColorRole.Text : ColorRole.DisabledText));
+        var tip = area.X + ((area.Width + (direction * Length)) / 2);
+        var middle = area.Y + (area.Height / 2);
+        for (var column = 0; column < Length; column++)
+            painter.Fill(new Rect(tip - (direction * column), middle - column, 1, (column * 2) + 1), Corners.Square, paint);
     }
 
     private static ShelfControl? Shelf(InterfaceView view) =>

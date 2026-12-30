@@ -2,13 +2,14 @@ using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Views;
+using Rhodium.Desktop.Shells;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Tests.Menus;
 
 public sealed class MenuBarTests
 {
-    private readonly MenuBar bar = new(new FakeTypeface(), new Rect(0, 0, 600, 400));
+    private readonly MenuBar bar = new(new FakeTypeface(), new DesktopRoom(600, 400));
     private bool isDisabled = true;
 
     public MenuBarTests() => bar.Show(
@@ -157,7 +158,7 @@ public sealed class MenuBarTests
     [Fact]
     public void MenusStayOnTheScreen()
     {
-        MenuBar narrow = new(new FakeTypeface(), new Rect(0, 0, 500, 100));
+        MenuBar narrow = new(new FakeTypeface(), new DesktopRoom(500, 100));
         narrow.Show([new("A title that takes up most of the bar", BarTitle.Plain, []), new("Another title that's long", BarTitle.Plain,
             [new("Any") { Submenu = [.. Enumerable.Repeat(new MenuLine("Line"), 4)] }])]);
         narrow.PointerDown(narrow.Titles[1].X + 30, 5);

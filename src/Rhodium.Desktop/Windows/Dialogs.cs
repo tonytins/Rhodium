@@ -79,9 +79,10 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
     /// Told which button was pressed, counting from 0, and what the field says, once it has closed.
     /// </param>
     /// <param name="field">What a field under the words says at first, or <see langword="null"/> for no field.</param>
+    /// <param name="isAboveAll">Whether it comes before everything until it's answered, which only the system can ask for.</param>
     public DesktopWindow ShowAlert(
         DesktopApp? app, string heading, string message, IReadOnlyList<string> buttons, int cancel,
-        Action<int, string?>? answered = null, string? field = null)
+        Action<int, string?>? answered = null, string? field = null, bool isAboveAll = false)
     {
         ArgumentNullException.ThrowIfNull(heading);
         ArgumentNullException.ThrowIfNull(message);
@@ -90,12 +91,19 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         ArgumentOutOfRangeException.ThrowIfGreaterThan(buttons.Count, MostButtons);
         ArgumentOutOfRangeException.ThrowIfNegative(cancel);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(cancel, buttons.Count);
-        return Open(app?.Name ?? SystemVersion.Name, app, heading, message, "", buttons, cancel, isAlert: true, answered, field);
+        return Open(app?.Name ?? SystemVersion.Name, app, heading, message, "", buttons, cancel, isAlert: true, answered, field, isAboveAll);
+    }
+
+    /// <summary>Changes what an alert says under its heading. The alert stays the size it is, so the words should take as many lines.</summary>
+    internal void ChangeMessage(DesktopWindow alert, string message)
+    {
+        ArgumentNullException.ThrowIfNull(alert);
+        alert.View.SetText((LabelledElement)alert.View.Document.Find("message")!, Fit(message, MostTextLines, 13));
     }
 
     private DesktopWindow Open(
         string title, DesktopApp? app, string heading, string message, string detail, IReadOnlyList<string> buttons,
-        int cancel, bool isAlert, Action<int, string?>? answered, string? field = null)
+        int cancel, bool isAlert, Action<int, string?>? answered, string? field = null, bool isAboveAll = false)
     {
         InterfaceView view = new(InterfaceReader.Parse(Document(message, detail, buttons, cancel, field is not null)), Typeface);
         Say("heading", heading, MostHeadingLines, 17);
@@ -123,6 +131,7 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
         {
             App = app,
             IsAlert = isAlert,
+            IsDialog = true,
             Reported = pressed =>
             {
                 if (pressed.Kind != ViewEventKind.Pressed)
@@ -132,7 +141,10 @@ public sealed class Dialogs(WindowManager windows, ITypeface typeface, DesktopTe
             },
             Closed = () => answered?.Invoke(answer, entry is null ? null : view.TextOf(entry)),
         };
-        windows.Open(window);
+        if (isAboveAll)
+            windows.OpenAbove(window);
+        else
+            windows.Open(window);
         return window;
 
         void Say(string name, string words, int mostLines, int size)

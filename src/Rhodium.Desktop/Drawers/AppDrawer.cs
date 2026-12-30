@@ -70,15 +70,20 @@ internal abstract class AppContent(DesktopWindow window, IReadOnlyList<MenuLine>
 }
 
 /// <summary>What's under a status item. Closing it leaves the item where it is.</summary>
-/// <param name="item">Where the item is in the menu bar.</param>
+/// <param name="item">Where the item is in the system's bar.</param>
 internal sealed class StatusPanel(DesktopWindow window, IReadOnlyList<MenuLine> edit, Rect item) : AppContent(window, edit)
 {
+    private bool isUpwards;
+
+    public override bool IsUpwards => isUpwards;
+
     public override Rect Place(Rect room)
     {
+        isUpwards = item.Y >= room.Bottom;
         var limits = View.Document.Window;
         var (width, height) = (Math.Min(room.Width, limits.Width), Math.Min(room.Height, limits.Height));
         View.Resize(width, height);
-        Window.Place(Math.Clamp(item.Right - width, room.X, room.Right - width), room.Y);
+        Window.Place(Math.Clamp(item.Right - width, room.X, room.Right - width), isUpwards ? room.Bottom - height : room.Y);
         return Window.Area;
     }
 

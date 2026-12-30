@@ -21,12 +21,28 @@ local function isBefore(a, b)
   return a.name:lower() < b.name:lower()
 end
 
-local function refresh()
-  local apps = {}
-  for _, app in ipairs(desktop.apps()) do
-    if app.identifier ~= foundation.app.identifier then apps[#apps + 1] = app end
-  end
+-- The apps there are, which take reading every bundle to find, so they're kept until they change.
+local apps = {}
+
+local function findApps()
+  apps = desktop.apps()
   table.sort(apps, isBefore)
+end
+
+-- What the minimized windows were when they were last shown. Dock hears of every window, and most of it changes nothing here.
+local shown
+
+local function refresh()
+  local minimized, says = {}, {}
+  for _, open in ipairs(desktop.windows()) do
+    if open.minimized then
+      minimized[#minimized + 1] = open
+      says[#says + 1] = open.id .. " " .. open.title
+    end
+  end
+  local now = table.concat(says, "\n")
+  if now == shown then return end
+  shown = now
 
   local items = {}
   actions = {}
@@ -34,15 +50,21 @@ local function refresh()
     items[#items + 1] = { name = app.path, text = app.name, icon = app.icon, open = app.open, group = "apps" }
     actions[#items] = function() desktop.open(app.path) end
   end
-  for _, minimized in ipairs(desktop.minimized()) do
-    items[#items + 1] = { name = "window " .. minimized.id, text = minimized.title, icon = minimized.icon, window = true, group = "windows" }
-    actions[#items] = function() desktop.restore(minimized.id) end
+  for _, open in ipairs(minimized) do
+    items[#items + 1] = { name = "window " .. open.id, text = open.title, icon = open.icon, window = true, group = "windows" }
+    actions[#items] = function() desktop.raise(open.id) end
   end
   window:setItems("shelf", items)
 end
 
+local function refreshAll()
+  findApps()
+  shown = nil
+  refresh()
+end
+
 window:on("shelf", function(event) actions[event.index]() end)
 desktop.onChange(function(what)
-  if what == "apps" then refresh() end
+  if what == "apps" then refreshAll() elseif what == "windows" then refresh() end
 end)
-refresh()
+refreshAll()

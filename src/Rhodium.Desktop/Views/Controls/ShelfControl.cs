@@ -6,7 +6,7 @@ namespace Rhodium.Desktop.Views.Controls;
 
 /// <summary>Something on a shelf.</summary>
 /// <param name="Name">What code knows it by, or <see langword="null"/>.</param>
-/// <param name="Text">What it's called, which shows over it.</param>
+/// <param name="Text">What it's called, which shows over it, or on it in the system's bar.</param>
 /// <param name="Icon">Where its icon is, or <see langword="null"/> for its first letter.</param>
 public sealed record ShelfItem(string? Name, string Text, string? Icon = null)
 {
@@ -16,12 +16,19 @@ public sealed record ShelfItem(string? Name, string Text, string? Icon = null)
     /// <summary>Whether it's a window rather than an app, so its icon is shown in a small one.</summary>
     public bool IsWindow { get; init; }
 
+    /// <summary>Whether it's the window in front.</summary>
+    public bool IsFront { get; init; }
+
+    /// <summary>Whether it's a window that's minimized.</summary>
+    public bool IsMinimized { get; init; }
+
     /// <summary>What it belongs with. A line goes between one group and the next.</summary>
     public string? Group { get; init; }
 }
 
 /// <summary>
-/// A row of icons, each of which opens something. It's as wide as they are, and they get smaller when there are more than fit.
+/// A row of icons, each of which opens something. It's as wide as they are, and they get smaller when there are more than fit. In the
+/// system's bar, it's a row of buttons with names on them in the room there is, and it scrolls once they're as narrow as they go.
 /// </summary>
 /// <remarks>From VentureOS's Shelf.</remarks>
 internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Control(element, host)
@@ -32,8 +39,20 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
     /// <summary>The smallest one gets. Past that, the last ones are left out.</summary>
     public const int LeastIconSize = 20;
 
+    /// <summary>How wide a button is, while they all fit, and the narrowest one gets.</summary>
+    public const int ButtonWidth = 158;
+
+    /// <inheritdoc cref="ButtonWidth"/>
+    public const int LeastButtonWidth = 76;
+
     private const int Sides = 10;
     private const int Ends = 7;
+    private const int ButtonGap = 4;
+    private const int ArrowWidth = 20;
+
+    private (int Width, int Height)? bar;
+    private int across;
+    private string? frontBefore;
 
     private int? held;
     private bool isHeldOver;
@@ -43,8 +62,23 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
     /// <summary>How far across its icons are now.</summary>
     public int Icon { get; private set; } = IconSize;
 
+    /// <summary>Whether it's a row of buttons, in the system's bar.</summary>
+    public bool IsInBar => bar is not null;
+
     /// <summary>How many of its items there's room for.</summary>
     public int Shown { get; private set; }
+
+    /// <summary>The first that shows. It's only ever another one in the system's bar.</summary>
+    public int First { get; private set; }
+
+    /// <summary>Whether there are more buttons than fit, so there's an arrow at each end.</summary>
+    public bool Scrolls => IsInBar && Shown < Items.Count;
+
+    /// <summary>The arrow that brings back earlier ones, or empty.</summary>
+    public Rect EarlierArrow => Scrolls ? Area with { Width = ArrowWidth } : default;
+
+    /// <summary>The arrow that brings later ones, or empty.</summary>
+    public Rect LaterArrow => Scrolls ? Area with { X = Area.Right - ArrowWidth, Width = ArrowWidth } : default;
 
     /// <summary>Which one the keyboard is on.</summary>
     public int? Chosen { get; private set; }
@@ -57,12 +91,16 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
 
     private int Gap => GapFor(Icon);
 
-    public override int HeightAt(int width) => Icon + (Ends * 2);
+    public override int HeightAt(int width) => bar?.Height ?? Icon + (Ends * 2);
+
+    /// <summary>Whether there's room for one now.</summary>
+    public bool IsShown(int index) => index >= First && index < Math.Min(First + Shown, Items.Count);
 
     /// <summary>Works out how big its icons can be, and how big that makes it.</summary>
     /// <param name="most">The widest it can be.</param>
     public (int Width, int Height) Fit(int most)
     {
+        (bar, First) = (null, 0);
         Icon = IconSize;
         while (Icon > LeastIconSize && WidthOf(Items.Count) > most)
             Icon--;
@@ -72,14 +110,43 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
         return Shown == 0 ? (0, 0) : (WidthOf(Shown), Icon + (Ends * 2));
     }
 
+    /// <summary>Works out how wide its buttons are in a part of the system's bar, and which show. The window in front does, when it changes.</summary>
+    public void FitInBar(int width, int height)
+    {
+        bar = (width, height);
+        Shown = Items.Count;
+        across = ButtonWidth;
+        if (Items.Count > 0)
+            across = Math.Min(ButtonWidth, ((width + ButtonGap) / Items.Count) - ButtonGap);
+        if (across < LeastButtonWidth)
+        {
+            var room = Math.Max(0, width - ((ArrowWidth + ButtonGap) * 2)) + ButtonGap;
+            Shown = Math.Clamp(room / (LeastButtonWidth + ButtonGap), 1, Items.Count);
+            across = Math.Max(1, (room / Shown) - ButtonGap);
+
+            // Everything might fit without the arrows, and not with them.
+            if (Shown == Items.Count)
+                (Shown, across) = (Items.Count, Math.Max(1, ((width + ButtonGap) / Items.Count) - ButtonGap));
+        }
+
+        First = Math.Clamp(First, 0, Items.Count - Shown);
+        var front = Items.ToList().FindIndex(item => item.IsFront);
+        var name = front < 0 ? null : Items[front].Name;
+        if (name != frontBefore && front >= 0)
+            Reveal(front);
+        frontBefore = name;
+    }
+
     /// <summary>Replaces what's on it. The keyboard stays on what it was on, if that's still there.</summary>
     public void SetItems(IReadOnlyList<ShelfItem> items)
     {
         var name = Chosen is { } index ? Items[index].Name : null;
         Items = items;
 
-        // It's fitted again before the next frame, but this one can still be drawn first.
+        // It can be drawn before the panel is next given its place. Icons that don't fit yet wait for that, and buttons don't have to.
         Shown = Math.Min(Shown, items.Count);
+        if (bar is var (width, height))
+            FitInBar(width, height);
         (held, isHeldOver, Pointed) = (null, false, null);
         if (Chosen is not { } was)
             return;
@@ -88,7 +155,9 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
     }
 
     /// <summary>Where an icon is, in the view.</summary>
-    public Rect PlaceOf(int index) => new(Area.X + Sides + (index * (Icon + Gap)) + (LinesBefore(index) * Gap), Area.Y + Ends, Icon, Icon);
+    public Rect PlaceOf(int index) => IsInBar
+        ? new(Area.X + (Scrolls ? ArrowWidth + ButtonGap : 0) + ((index - First) * (across + ButtonGap)), Area.Y, across, Area.Height)
+        : new(Area.X + Sides + (index * (Icon + Gap)) + (LinesBefore(index) * Gap), Area.Y + Ends, Icon, Icon);
 
     /// <summary>Whether a line comes before an item.</summary>
     public bool HasLineBefore(int index) => index > 0 && Items[index].Group != Items[index - 1].Group;
@@ -98,10 +167,11 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
     {
         if (!Area.Contains(x, y))
             return null;
-        for (var index = 0; index < Shown; index++)
+        var around = (IsInBar ? ButtonGap : Gap) / 2;
+        for (var index = First; IsShown(index); index++)
         {
             var place = PlaceOf(index);
-            if (x >= place.X - (Gap / 2) && x <= place.Right + (Gap / 2))
+            if (x >= place.X - around && x <= place.Right + around)
                 return index;
         }
 
@@ -110,6 +180,13 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
 
     public override void PointerDown(int x, int y, int clicks)
     {
+        if (EarlierArrow.Contains(x, y) || LaterArrow.Contains(x, y))
+        {
+            // The one at the end stays in sight, so it's plain where this went.
+            ScrollBy(Math.Max(1, Shown - 1) * (EarlierArrow.Contains(x, y) ? -1 : 1));
+            return;
+        }
+
         held = At(x, y);
         isHeldOver = held is not null;
         Host.Redraw();
@@ -143,10 +220,22 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
 
     public override void PointerGone() => Point(null);
 
+    /// <summary>A notch of the wheel is one button.</summary>
+    public override bool Scroll(int distance)
+    {
+        if (Scrolls)
+            ScrollBy(Math.Sign(distance));
+        return Scrolls;
+    }
+
     public override void KeyboardCame(bool isFromKeyboard)
     {
-        if (isFromKeyboard && Shown > 0)
-            Chosen = Math.Min(Chosen ?? 0, Shown - 1);
+        if (!isFromKeyboard || Shown == 0)
+            return;
+
+        // The one in front is where someone is now. Icons have none.
+        var front = Items.ToList().FindIndex(item => item.IsFront);
+        Choose(Math.Min(Chosen ?? Math.Max(0, front), Last));
     }
 
     public override void KeyboardLeft() => Chosen = null;
@@ -159,25 +248,25 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
         switch (key.Key)
         {
             case DesktopKey.Left:
-                Choose((from + Shown - 1) % Shown);
+                Choose(from == 0 ? Last : from - 1);
                 return true;
             case DesktopKey.Right:
-                Choose((from + 1) % Shown);
+                Choose(from == Last ? 0 : from + 1);
                 return true;
             case DesktopKey.Home:
                 Choose(0);
                 return true;
             case DesktopKey.End:
-                Choose(Shown - 1);
+                Choose(Last);
                 return true;
             case DesktopKey.Enter:
             case DesktopKey.Character when key.Character == ' ':
                 ReportOpened(from);
                 return true;
             case DesktopKey.Character:
-                for (var step = 1; step <= Shown; step++)
+                for (var step = 1; step <= Last + 1; step++)
                 {
-                    var index = (from + step) % Shown;
+                    var index = (from + step) % (Last + 1);
                     if (!Items[index].Text.StartsWith(key.Character.ToString(), StringComparison.OrdinalIgnoreCase))
                         continue;
                     Choose(index);
@@ -189,6 +278,21 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
                 return false;
         }
     }
+
+    // The last one the keyboard can get to. Icons that there's no room for are out of reach, and buttons aren't.
+    private int Last => (IsInBar ? Items.Count : Shown) - 1;
+
+    private void ScrollBy(int buttons)
+    {
+        var first = Math.Clamp(First + buttons, 0, Items.Count - Shown);
+        if (first == First)
+            return;
+        First = first;
+        Host.Redraw();
+    }
+
+    private void Reveal(int index) =>
+        First = Math.Clamp(index < First ? index : index >= First + Shown ? index - Shown + 1 : First, 0, Items.Count - Shown);
 
     // The gap shrinks with the icons, and keeps enough that they don't touch.
     private static int GapFor(int icon) => Math.Max(4, icon * 9 / IconSize);
@@ -212,6 +316,8 @@ internal sealed class ShelfControl(ShelfElement element, IControlHost host) : Co
     private void Choose(int index)
     {
         Chosen = index;
+        if (IsInBar)
+            Reveal(index);
         Host.Redraw();
     }
 

@@ -19,8 +19,11 @@ public sealed record SystemPaths(string Root)
     /// <summary>The app that has the desktop until another is chosen. It's an app like any other.</summary>
     public string DesktopApp => $"{Apps}/Files.app";
 
-    /// <summary>The app that has the panel at the bottom of the screen.</summary>
-    public string PanelApp => $"{Apps}/Dock.app";
+    /// <summary>The app that has the panel at the bottom of the screen, until another way to arrange the desktop is chosen.</summary>
+    public string DockApp => $"{Apps}/Dock.app";
+
+    /// <summary>The app that shows the open windows in a bar along the bottom, in the other arrangement.</summary>
+    public string TaskbarApp => $"{Apps}/Taskbar.app";
 
     /// <summary>The app that changes the system's settings, which the system's own menus open.</summary>
     public string SettingsApp => $"{Apps}/Settings.app";

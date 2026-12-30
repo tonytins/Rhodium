@@ -423,13 +423,13 @@ public sealed class AppWindowsTests : IDisposable
         local function refresh()
           local items = {}
           for _, app in ipairs(foundation.desktop.apps()) do items[#items + 1] = { text = app.name, open = app.open } end
-          for _, one in ipairs(foundation.desktop.minimized()) do
-            items[#items + 1] = { name = tostring(one.id), text = one.title, window = true, group = "windows" }
+          for _, one in ipairs(foundation.desktop.windows()) do
+            if one.minimized then items[#items + 1] = { name = tostring(one.id), text = one.title, window = true, group = "windows" } end
           end
           window:setItems("shelf", items)
         end
         foundation.desktop.onChange(refresh)
-        window:on("shelf", function(event) print(foundation.desktop.restore(tonumber(event.item))) end)
+        window:on("shelf", function(event) print(foundation.desktop.raise(tonumber(event.item))) end)
         refresh()
         """;
 
@@ -488,7 +488,7 @@ public sealed class AppWindowsTests : IDisposable
         appWindows.Tick();
         Assert.Equal(
             ["light\ttrue", "nil\ttheme can't be pink", "9\tnone", "#8A5A2B\tdark", "true\t10.0.2.15\t0\tfalse"], output.All);
-        Assert.Equal("apps\nlook\nvdb\nclock", Written());
+        Assert.Equal("apps\nwindows\nlook\nvdb\nclock", Written());
         Assert.True(appWindows.Look.Current.IsDark && vdb.IsOn);
 
         // Each is told of once, and by itself.

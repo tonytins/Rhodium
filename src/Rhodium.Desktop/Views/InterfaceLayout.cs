@@ -59,20 +59,32 @@ internal sealed class InterfaceLayout
         areas = new Rect?[document.Elements.Count];
     }
 
-    /// <summary>How tall a window's title bar is. What isn't a window has none.</summary>
-    public static int TitleBarHeight(InterfaceDocument document) =>
-        document.Window.Kind != DocumentKind.Window ? 0 : document.Toolbar is null ? DesktopLook.TitleBarHeight : DesktopLook.ToolbarHeight;
+    /// <summary>
+    /// How tall the bar at the top of an interface is: the title bar, which a toolbar shares, or only the toolbar when the title is above
+    /// it. What isn't a window has none.
+    /// </summary>
+    /// <param name="isTitleAbove">Whether the title has a row of its own, which isn't part of the interface.</param>
+    public static int BarHeight(InterfaceDocument document, bool isTitleAbove) =>
+        document.Window.Kind != DocumentKind.Window ? 0
+        : document.Toolbar is not null ? DesktopLook.ToolbarHeight
+        : isTitleAbove ? 0
+        : DesktopLook.TitleBarHeight;
+
+    /// <summary>Where the toolbar starts, clear of the window's own buttons when they're beside it.</summary>
+    public static int BarStart(InterfaceDocument document, bool isTitleAbove) =>
+        document.Sidebar is null && !isTitleAbove ? DesktopLook.WindowButtonsWidth : ToolbarPadding;
 
     /// <summary>Where each element goes, by its index, or <see langword="null"/> while it isn't shown.</summary>
     /// <param name="contents">What the elements hold now, since that can change.</param>
+    /// <param name="isTitleAbove">Whether the title has a row of its own, so nothing here has to keep clear of the window's buttons.</param>
     public static Rect?[] Arrange(
-        InterfaceDocument document, int width, int height, ILayoutContents contents, ITypeface typeface)
+        InterfaceDocument document, int width, int height, ILayoutContents contents, ITypeface typeface, bool isTitleAbove = false)
     {
         InterfaceLayout layout = new(document, contents, typeface);
         if (document.Sidebar is { Width: { } sidebarWidth } sidebar)
-            layout.PlaceSidebar(sidebar, sidebarWidth, TitleBarHeight(document), height);
+            layout.PlaceSidebar(sidebar, sidebarWidth, BarHeight(document, isTitleAbove), height, isTitleAbove);
         if (document.Toolbar is { } toolbar)
-            layout.PlaceToolbar(toolbar, document.Sidebar is null ? DesktopLook.WindowButtonsWidth : ToolbarPadding, width - ToolbarPadding);
+            layout.PlaceToolbar(toolbar, BarStart(document, isTitleAbove), width - ToolbarPadding);
         layout.PlaceRoots(document.Roots, new Rect(0, 0, width, height));
         return layout.areas;
     }
@@ -107,10 +119,11 @@ internal sealed class InterfaceLayout
         }
     }
 
-    // What it holds starts below the title bar, where the button that closes the window is.
-    private void PlaceSidebar(StackElement sidebar, int width, int barHeight, int height)
+    // What it holds starts below the title bar, where the button that closes the window is, or at the top when that's elsewhere.
+    private void PlaceSidebar(StackElement sidebar, int width, int barHeight, int height, bool isTitleAbove)
     {
-        PlaceColumn(sidebar.Children, sidebar.Spacing, new Rect(-width + sidebar.Padding, sidebar.Padding / 2, width - (sidebar.Padding * 2), height));
+        var top = (sidebar.Padding / 2) - (isTitleAbove ? barHeight : 0);
+        PlaceColumn(sidebar.Children, sidebar.Spacing, new Rect(-width + sidebar.Padding, top, width - (sidebar.Padding * 2), height));
 
         // A list at the end keeps to the window, and scrolls.
         if (sidebar.Children[^1] is ListElement { Height: null } list && areas[list.Index] is { } area)

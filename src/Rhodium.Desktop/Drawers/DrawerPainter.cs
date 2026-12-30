@@ -15,9 +15,9 @@ internal static class DrawerPainter
             return;
 
         var area = drawer.Area;
-        var isUnderBar = content.Edge is null;
-        var corners = isUnderBar ? look.WindowCorners with { Top = 0 } : Corners.Square;
-        var shadow = isUnderBar ? look.FrontShadow : look.DrawerShadow;
+        var isFromBar = content.Edge is null;
+        var corners = !isFromBar ? Corners.Square : content.IsUpwards ? look.WindowCorners with { Bottom = 0 } : look.WindowCorners with { Top = 0 };
+        var shadow = isFromBar ? look.FrontShadow : look.DrawerShadow;
         if (look.DrawerGlass is { } glass)
         {
             glass.Draw(painter, area, corners, Math.Min(SheenHeight, area.Height * 55 / 100), shadow, drawer.Rest);
@@ -29,7 +29,7 @@ internal static class DrawerPainter
         }
 
         // Only the sides that face something else have a line.
-        if (isUnderBar)
+        if (isFromBar)
             painter.Outline(area.Inset(-1), corners.Outset(1), look.WindowEdge);
         else
             painter.Fill(area with { X = content.Edge == DrawerEdge.Left ? area.Right : area.X - 1, Width = 1 }, Corners.Square, new Paint(look.WindowEdge));

@@ -2,6 +2,8 @@ using System.Diagnostics;
 using Cosmos.Executable.Lua;
 using Rhodium.Bundles;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Shells;
+using Rhodium.Desktop.Windows;
 using Rhodium.Scripting;
 using Rhodium.Shell;
 using Rhodium.Vdb;
@@ -21,8 +23,12 @@ namespace Rhodium.Desktop.Apps;
 /// <c>nil</c> and why. <c>icon</c> is a full path.</description></item>
 /// <item><description><c>apps()</c>: the system's apps, then the user's, each as <c>describe</c> has it, with <c>path</c>,
 /// <c>identifier</c>, and <c>open</c>.</description></item>
-/// <item><description><c>minimized()</c>: the windows that are, oldest first, each <c>{id, title, icon}</c>.</description></item>
-/// <item><description><c>restore(id)</c>: brings one back, and gives whether it was still there.</description></item>
+/// <item><description><c>windows()</c>: the ones someone could go to, in the order they were opened, each <c>{id, title, icon, front,
+/// minimized}</c>.</description></item>
+/// <item><description><c>raise(id)</c>: brings one forward, or back if it's minimized, and gives whether it was still there.</description></item>
+/// <item><description><c>minimize(id)</c>: takes one off the screen, and gives whether it could.</description></item>
+/// <item><description><c>shell()</c>, and <c>setShell(name)</c>: how the desktop is arranged, <c>dock</c> or <c>taskbar</c>. Someone is asked
+/// whether to keep a new one.</description></item>
 /// <item><description><c>look()</c>: how the desktop looks, each setting's value by its name, as <c>appearance</c> has them.</description></item>
 /// <item><description><c>choices(setting)</c>: what one can be, each <c>{name}</c>, with the <c>color</c> an accent, or no wallpaper, has in this
 /// theme, or the <c>picture</c> a wallpaper is.</description></item>
@@ -33,7 +39,7 @@ namespace Rhodium.Desktop.Apps;
 /// <item><description><c>vdb()</c>: <c>{on, address, port, problem, computers}</c>, where each computer is <c>{name, builtIn,
 /// connected}</c>, or <c>nil</c> where none can connect.</description></item>
 /// <item><description><c>setVdb(on)</c>, and <c>forget(name)</c>, which gives whether that computer was trusted.</description></item>
-/// <item><description><c>onChange(function)</c>: calls it with what changed: <c>apps</c> for either list, <c>look</c>, <c>shell</c>, <c>vdb</c>,
+/// <item><description><c>onChange(function)</c>: calls it with what changed: <c>apps</c>, <c>windows</c>, <c>look</c>, <c>shell</c>, <c>vdb</c>,
 /// or <c>clock</c>, as each minute starts.</description></item>
 /// </list>
 /// </remarks>
@@ -76,7 +82,7 @@ internal static class DesktopLibrary
             var count = 0;
             foreach (var listing in host.Opener.Available())
             {
-                if (listing.Bundle is not { } bundle)
+                if (listing.Bundle is not { HasPanel: false } bundle)
                     continue;
                 Push(lua, bundle, host.Root);
                 Set(lua, "path", FileRoot.Script(host.Root, listing.Path));
@@ -88,30 +94,57 @@ internal static class DesktopLibrary
 
             return 1;
         });
-        Add("minimized", lua =>
+        Add("windows", lua =>
         {
             lua.NewTable();
             var count = 0;
-            foreach (var window in host.Windows.Minimized)
+            var front = host.Windows.FrontListed;
+            foreach (var window in host.Windows.Listed)
             {
                 lua.NewTable();
                 lua.PushInteger(window.Id);
                 lua.SetField(-2, "id");
                 Set(lua, "title", window.Title);
                 Set(lua, "icon", window.App?.Icon is { } icon ? FileRoot.Script(host.Root, icon) : null);
+                SetFlag(lua, "front", window == front);
+                SetFlag(lua, "minimized", host.Windows.Minimized.Contains(window));
                 lua.RawSetI(-2, ++count);
             }
 
             return 1;
         });
-        Add("restore", lua =>
+        Add("raise", lua =>
         {
-            var id = lua.L_CheckInteger(1);
-            var window = host.Windows.Minimized.FirstOrDefault(window => window.Id == id);
+            var window = Listed(lua);
             if (window is not null)
                 host.Windows.Raise(window);
             lua.PushBoolean(window is not null);
             return 1;
+        });
+        Add("minimize", lua =>
+        {
+            lua.PushBoolean(Listed(lua) is { } window && host.Windows.Minimize(window));
+            return 1;
+        });
+        Add("shell", lua =>
+        {
+            lua.PushString(NameOf(host.Shell?.Shell ?? ShellKind.Dock));
+            return 1;
+        });
+        Add("setShell", lua =>
+        {
+            var name = LuaText.Decode(lua.L_CheckString(1));
+            if (host.Shell is not { } shell)
+                return LuaArguments.Fail(lua, "foundation.desktop.setShell: there's no desktop to arrange");
+            foreach (var kind in Enum.GetValues<ShellKind>())
+            {
+                if (NameOf(kind) != name)
+                    continue;
+                shell.ChooseShell(kind);
+                return 0;
+            }
+
+            return LuaArguments.Fail(lua, $"foundation.desktop.setShell: there's no shell called \"{name}\". They're dock and taskbar");
         });
         Add("look", lua =>
         {
@@ -275,6 +308,12 @@ internal static class DesktopLibrary
             throw new UnreachableException("Lua's own error should have been thrown.");
         }
 
+        DesktopWindow? Listed(ILuaState lua)
+        {
+            var id = lua.L_CheckInteger(1);
+            return host.Windows.Listed.FirstOrDefault(window => window.Id == id);
+        }
+
         string Directory() => owner.Interpreter.WorkingDirectory ?? "/";
 
         void Add(string name, Func<ILuaState, int> function)
@@ -286,6 +325,8 @@ internal static class DesktopLibrary
             state.SetField(-2, name);
         }
     }
+
+    private static string NameOf(ShellKind shell) => shell == ShellKind.Dock ? "dock" : "taskbar";
 
     private static void SetFlag(ILuaState lua, string name, bool value)
     {

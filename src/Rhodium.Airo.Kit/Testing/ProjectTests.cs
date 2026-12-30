@@ -1,6 +1,7 @@
 using Cosmos.Executable.Lua;
 using Rhodium.Airo.Projects;
 using Rhodium.Airo.Simulation;
+using Rhodium.Desktop.Shells;
 using Rhodium.Scripting;
 using Rhodium.Shell;
 
@@ -38,6 +39,9 @@ public sealed class ProjectTests(AppProject project, SystemVersion version, IShe
 
     /// <summary>How long a case, or a file declaring its cases, may take.</summary>
     public TimeSpan Limit { get; init; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>How the desktop the app opens on is arranged.</summary>
+    public ShellKind Shell { get; init; }
 
     /// <summary>The project's test files, in the order they run.</summary>
     public IReadOnlyList<string> Files => Directory.Exists(project.TestsFolder)
@@ -92,7 +96,7 @@ public sealed class ProjectTests(AppProject project, SystemVersion version, IShe
 
     private string? RunCase(ILuaState lua, int function)
     {
-        using var system = SimulatedSystem.Start(project, version, Notice);
+        using var system = SimulatedSystem.Start(project, version, Shell, Notice);
         if (!system.HasOpened)
             return $"the app didn't open: {string.Join(' ', system.Printed)}";
 

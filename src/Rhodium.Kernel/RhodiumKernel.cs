@@ -132,7 +132,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         Clipboard clipboard = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         appWindows.Opener = opened.Apps;
-        appWindows.Shell = new DesktopShell(appWindows, paths.DesktopApp, paths.PanelApp);
+        appWindows.Shell = new DesktopShell(appWindows, paths.DesktopApp, paths.DockApp, paths.TaskbarApp);
         opened.Register(new AppearanceCommand(look));
         opened.Register(new VdbCommand(vdb, Address));
         opened.Sessions.Output = held;

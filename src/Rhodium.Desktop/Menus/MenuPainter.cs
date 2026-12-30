@@ -1,42 +1,95 @@
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
+using Rhodium.Desktop.Windows;
 using Rhodium.Interface;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Menus;
 
-/// <summary>Draws the menu bar and what's open under it. It changes nothing.</summary>
+/// <summary>Draws the system's bar, a window's own row of menus, and what's open from either. It changes nothing.</summary>
 internal static class MenuPainter
 {
     private const int MarkTextSize = 9;
 
-    public static void Draw(IPainter painter, DesktopLook look, MenuBar bar, int width)
+    /// <summary>Draws the bar, without what's open from it.</summary>
+    public static void DrawBar(IPainter painter, DesktopLook look, MenuBar bar)
     {
-        Rect area = new(0, 0, width, DesktopLook.MenuBarHeight);
+        // Its line is along the side that faces the windows.
+        var area = bar.Room.Bar;
+        var isAtBottom = bar.Room.IsBarAtBottom;
+        var inside = area with { Y = isAtBottom ? area.Y + 1 : area.Y, Height = area.Height - 1 };
+        var line = area with { Y = isAtBottom ? area.Y : area.Bottom - 1, Height = 1 };
         if (look.MenuBarGlass is { } glass)
         {
-            glass.Draw(painter, area with { Height = area.Height - 1 }, Corners.Square, area.Height * 58 / 100);
-            painter.Fill(area with { Y = area.Bottom - 1, Height = 1 }, Corners.Square, new Paint(look.WindowEdge with { Alpha = 128 }));
+            glass.Draw(painter, inside, Corners.Square, area.Height * 58 / 100);
+            painter.Fill(line, Corners.Square, new Paint(look.WindowEdge with { Alpha = 128 }));
+        }
+        else if (isAtBottom)
+        {
+            painter.Fill(line, Corners.Square, new Paint(look.WindowEdge));
+            painter.Fill(inside, Corners.Square, look.MenuBar with { LastRow = default });
         }
         else
         {
             painter.Fill(area, Corners.Square, look.MenuBar);
         }
 
-        for (var index = 0; index < bar.Menus.Count; index++)
-            DrawTitle(painter, look, bar.Menus[index], bar.Titles[index], index == bar.OpenIndex);
+        if (!bar.Box.IsEmpty)
+            ViewPainter.DrawBox(painter, look, bar.Box);
+        for (var index = 0; index < bar.InBar; index++)
+        {
+            if (isAtBottom && bar.Menus[index].Kind == BarTitle.System)
+                DrawSystemKey(painter, look, bar.Menus[index], MenuBar.KeyOf(bar.Titles[index], isFirst: true), index == bar.OpenIndex);
+            else
+                DrawTitle(painter, look, bar.Menus[index], bar.Titles[index], index == bar.OpenIndex);
+        }
+
         for (var index = 0; index < bar.Items.Count; index++)
         {
             var place = index + bar.Menus.Count;
             if (!bar.Titles[place].IsEmpty)
-                DrawItem(painter, look, bar.Items[index], bar.Titles[place], bar.Items[index].IsOpened || place == bar.OpenIndex || place == bar.Pushed);
+                DrawItem(painter, look, bar.Items[index], isAtBottom ? MenuBar.KeyOf(bar.Titles[place], isFirst: false).Inset(0, 1) : bar.Titles[place] with { Height = area.Height - 1 }, bar.Items[index].IsOpened || place == bar.OpenIndex || place == bar.Pushed);
         }
 
         if (!bar.ClockArea.IsEmpty)
-            DrawLine(painter, bar.Clock, bar.ClockArea.X, bar.ClockArea with { Height = bar.ClockArea.Height - 1 }, look.Role(ColorRole.Text), isBold: false);
+            DrawLine(painter, bar.Clock, bar.ClockArea.X, isAtBottom ? bar.ClockArea : bar.ClockArea with { Height = area.Height - 1 }, look.Role(ColorRole.Text), isBold: false);
+    }
+
+    /// <summary>Draws what's open from the bar, or from the window in front.</summary>
+    public static void DrawOpen(IPainter painter, DesktopLook look, MenuBar bar)
+    {
         for (var level = 0; level < bar.Open.Count; level++)
-            DrawMenu(painter, look, bar.Open[level], level == 0 ? look.MenuCorners with { Top = 0 } : look.MenuCorners);
+        {
+            var menu = bar.Open[level];
+            DrawMenu(painter, look, menu, level > 0 ? look.MenuCorners : menu.IsUpwards ? look.MenuCorners with { Bottom = 0 } : look.MenuCorners with { Top = 0 });
+        }
+    }
+
+    /// <summary>Draws a window's own menus in the row it has for them, if it has one.</summary>
+    /// <param name="open">Which of them is open, or -1.</param>
+    public static void DrawRow(IPainter painter, DesktopLook look, DesktopWindow window, int open)
+    {
+        var row = window.MenuRow;
+        if (row.IsEmpty)
+            return;
+        painter.Fill(row, Corners.Square, look.TitleBarBehind);
+        if (window.Menus is not { } menus)
+            return;
+        for (var index = 0; index < menus.Titles.Count; index++)
+            DrawTitle(painter, look, menus.Shown[index], menus.Titles[index].Offset(row.X, row.Y), index == open);
+    }
+
+    // It's a button with the system's name on it, since there's room, and what's at the edge of the screen has to be found.
+    private static void DrawSystemKey(IPainter painter, DesktopLook look, BarMenu menu, Rect area, bool isOpen)
+    {
+        const int Side = 6;
+        var face = isOpen ? look.AccentFace : look.Standard;
+        painter.Fill(area.Offset(0, 1), look.ControlCorners, new Paint(look.Lip));
+        ViewPainter.DrawKey(painter, look.ControlCorners, area, face, default, isDown: false);
+        Rect mark = new(area.X + Side, area.Y, DesktopLook.SystemMarkSize, area.Height);
+        DrawMark(painter, menu.Title, mark, face.Text, face.Paint);
+        DrawLine(painter, SystemVersion.Name, mark.Right + 7, area, face.Text, isBold: false);
     }
 
     /// <summary>Draws what a popup has open. It sits on its button, with all of its corners round.</summary>
@@ -73,29 +126,28 @@ internal static class MenuPainter
         DrawLine(painter, title, inside.X, area with { Height = area.Height - 1 }, color, menu.Kind == BarTitle.App);
     }
 
-    private static void DrawItem(IPainter painter, DesktopLook look, BarMenu item, Rect area, bool isOpen)
+    private static void DrawItem(IPainter painter, DesktopLook look, BarMenu item, Rect row, bool isOpen)
     {
-        var row = area with { Height = area.Height - 1 };
         if (isOpen)
             painter.Fill(row, Corners.Square, look.Accent.Paint);
 
         var color = isOpen ? look.Accent.Text : look.Role(ColorRole.Text);
-        var inside = MenuBar.InsideItem(area);
+        var inside = MenuBar.InsideItem(row);
         if (item.Kind == BarTitle.Bell)
         {
-            painter.DrawMask(item.HasNews?.Invoke() == true ? Bell.Filled : Bell.Outline, inside.X, (row.Height - Bell.Height) / 2, color);
+            painter.DrawMask(item.HasNews?.Invoke() == true ? Bell.Filled : Bell.Outline, inside.X, row.Y + ((row.Height - Bell.Height) / 2), color);
             return;
         }
 
         if (item.Kind == BarTitle.Plug)
         {
-            painter.DrawMask(Plug.Shape, inside.X, (row.Height - Plug.Height) / 2, color);
+            painter.DrawMask(Plug.Shape, inside.X, row.Y + ((row.Height - Plug.Height) / 2), color);
             return;
         }
 
         if (item.Picture is { } picture)
         {
-            painter.DrawPicture(picture, new Rect(inside.X, (row.Height - MenuBar.PictureSize) / 2, MenuBar.PictureSize, MenuBar.PictureSize));
+            painter.DrawPicture(picture, new Rect(inside.X, row.Y + ((row.Height - MenuBar.PictureSize) / 2), MenuBar.PictureSize, MenuBar.PictureSize));
             var used = MenuBar.PictureSize + MenuBar.PictureGap;
             inside = inside with { X = inside.X + used, Width = Math.Max(0, inside.Width - used) };
         }
@@ -106,7 +158,7 @@ internal static class MenuPainter
 
     private static void DrawMark(IPainter painter, string mark, Rect inside, Color color, Paint behind)
     {
-        var box = inside with { Y = (DesktopLook.MenuBarHeight - DesktopLook.SystemMarkSize) / 2, Height = DesktopLook.SystemMarkSize };
+        var box = inside with { Y = inside.Y + ((inside.Height - DesktopLook.SystemMarkSize) / 2), Height = DesktopLook.SystemMarkSize };
         painter.Fill(box, Corners.All(3), new Paint(color));
         painter.Fill(box.Inset(1), Corners.All(2), behind);
         var x = box.X + ((box.Width - painter.Typeface.Measure(mark, MarkTextSize) - 1) / 2);
@@ -123,7 +175,7 @@ internal static class MenuPainter
             if (menu.Lines[index].IsSeparator)
                 painter.Fill(new Rect(row.X, row.Y + OpenMenu.Ends, row.Width, 1), Corners.Square, new Paint(look.Line));
             else
-                DrawRow(painter, look, menu.Lines[index], row, index == menu.Lit);
+                DrawRow(painter, look, menu.Lines[index], row, index == menu.Lit, menu.WordsLeft);
         }
     }
 
@@ -134,7 +186,7 @@ internal static class MenuPainter
         painter.Fill(area, corners, new Paint(look.Pane));
     }
 
-    private static void DrawRow(IPainter painter, DesktopLook look, MenuLine line, Rect row, bool isLit)
+    private static void DrawRow(IPainter painter, DesktopLook look, MenuLine line, Rect row, bool isLit, int wordsLeft = OpenMenu.TextLeft)
     {
         if (isLit)
             painter.Fill(row, Corners.Square, look.Accent.Paint);
@@ -143,6 +195,16 @@ internal static class MenuPainter
         var color = isDisabled ? look.Role(ColorRole.DisabledText) : isLit ? look.Accent.Text : look.Role(ColorRole.Text);
         if (line.IsChecked)
             CheckMark.Draw(painter, row.X + 8, row.Y + 7, color);
+
+        if (line.IsApp)
+        {
+            const int Size = DesktopLook.SmallIconSize;
+            Rect icon = new(row.X + OpenMenu.IconLeft, row.Y + ((row.Height - Size) / 2), Size, Size);
+            if (line.Icon is { } picture)
+                painter.DrawPicture(picture, icon);
+            else
+                Tile.Draw(painter, look, line.Title, icon);
+        }
 
         var right = row.Right - OpenMenu.TextRight;
         if (line.Submenu is not null)
@@ -158,7 +220,7 @@ internal static class MenuPainter
             right -= 10;
         }
 
-        var left = row.X + OpenMenu.TextLeft;
+        var left = row.X + wordsLeft;
         var title = TextLines.Break(line.Title, right - left, OpenMenu.TextSize, TextOverflow.Shorten, painter.Typeface)[0];
         DrawLine(painter, title, left, row, color, isBold: false);
     }

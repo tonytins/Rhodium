@@ -155,6 +155,28 @@ local function writeDesktopApp(app, name)
   app:write("/mnt/user/apps/" .. name .. ".app/Contents/Lua/main.lua", "")
 end
 
+test.case("Choosing another shell changes it at once, and asks", function(app)
+  app:choose("pages", "Desktop")
+  local before = app:chosen("shell")
+  local after = before == "Dock" and "Taskbar" or "Dock"
+  local note = app:text("shellNote")
+  app:choose("shell", after)
+  test.equal(app:text("heading"), "Keep " .. after .. "?")
+  app:press("Keep " .. after)
+  test.equal(app:title(), "Desktop")
+  test.equal(app:chosen("shell"), after)
+  test.expect(app:text("shellNote") ~= note)
+end)
+
+test.case("Going back puts the shell from before back", function(app)
+  app:choose("pages", "Desktop")
+  local before = app:chosen("shell")
+  app:choose("shell", before == "Dock" and "Taskbar" or "Dock")
+  app:key("Escape")
+  test.equal(app:title(), "Desktop")
+  test.equal(app:chosen("shell"), before)
+end)
+
 test.case("Any app with a desktop can have it", function(app)
   writeDesktopApp(app, "Cards")
   app:choose("pages", "Desktop")

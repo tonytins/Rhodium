@@ -56,13 +56,23 @@ public sealed class DesktopShellTests : IDisposable
         appWindows = new AppWindows(windows, dialogs, output, _ => { }) { Notifications = new(() => new DateTime(2026, 12, 30, 9, 0, 0)) };
         apps = new AppManager(root, new RuntimeCommands(_ => false), new Supervisor(() => now), addToApp: appWindows.AddTo);
         appWindows.Opener = apps;
-        shell = new DesktopShell(appWindows, PathOf("Home"), PathOf("Shelf"));
+        shell = new DesktopShell(appWindows, PathOf("Home"), PathOf("Shelf"), PathOf("Bar"));
         appWindows.Shell = shell;
         session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard(), showRunningApps: shell.ShowRunningApps);
 
         Write("Home", Both);
         Write("Cards", Both);
         Write("Shelf", """foundation.ui.open("main.uix"):setItems("shelf", { { name = "a", text = "A" } })""", Shelf, "needs=\"system\"");
+        Write("Bar", """
+            local shelf = foundation.ui.open("main.uix")
+            local function show()
+              local items = {}
+              for _, one in ipairs(foundation.desktop.windows()) do items[#items + 1] = { name = tostring(one.id), text = one.title, front = one.front } end
+              shelf:setItems("shelf", items)
+            end
+            foundation.desktop.onChange(show)
+            show()
+            """, Shelf, "needs=\"system\" panel=\"true\"");
         Write("Other", """foundation.ui.open("main.uix"):on("crash", function() foundation.nothing.here() end)""");
     }
 
@@ -507,6 +517,182 @@ public sealed class DesktopShellTests : IDisposable
 
         Frame(new KeyPress(DesktopKey.Escape));
         Assert.Equal("Well?", windows.Front!.View.TextOf((LabelledElement)windows.Front.View.Document.Find("heading")!));
+    }
+
+    private static string Asks(DesktopWindow question, string name = "heading") =>
+        question.View.TextOf((LabelledElement)question.View.Document.Find(name)!);
+
+    private void Wait(double seconds)
+    {
+        for (var passed = 0.0; passed < seconds; passed += 0.25)
+        {
+            now += TimeSpan.FromSeconds(0.23);
+            Frame();
+        }
+    }
+
+    private void Choose(ShellKind kind)
+    {
+        shell.ChooseShell(kind);
+        Frames();
+    }
+
+    [Fact]
+    public void ChoosingAShellChangesItAtOnceAndKeepsTheWindows()
+    {
+        Start();
+        apps.OpenApp("Other", root, output);
+        Frames();
+        var other = windows.Front!;
+        var place = other.Area;
+
+        Choose(ShellKind.Taskbar);
+
+        Assert.Equal("Bar", windows.Panel!.App!.Name);
+        Assert.Equal("Home", DesktopApp);
+        Assert.Same(other, Assert.Single(windows.Windows));
+        Assert.Equal("Keep Taskbar?", Asks(windows.Above!));
+        Assert.Equal("Dock comes back in 15 seconds.", Asks(windows.Above!, "message"));
+
+        Frame(new KeyPress(DesktopKey.Tab), new KeyPress(DesktopKey.Character, ' '));
+        Frames();
+        Assert.Null(windows.Above);
+        Wait(20);
+        Assert.Equal(ShellKind.Taskbar, shell.Shell);
+
+        // Back again, it's where it was.
+        Choose(ShellKind.Dock);
+        Assert.Equal(place, other.Area);
+        Assert.Equal("Shelf", windows.Panel!.App!.Name);
+        Assert.Equal("Keep Dock?", Asks(windows.Above!));
+        Assert.Empty(Said);
+    }
+
+    [Theory]
+    [InlineData(DesktopKey.Enter)]
+    [InlineData(DesktopKey.Escape)]
+    [InlineData(null)]
+    public void NotKeepingAShellBringsBackTheOneBefore(DesktopKey? key)
+    {
+        Start();
+        apps.OpenApp("Other", root, output);
+        Choose(ShellKind.Taskbar);
+        if (key is { } answer)
+        {
+            Frame(new KeyPress(answer));
+        }
+        else
+        {
+            Wait(13.9);
+            Assert.Equal("Dock comes back in 1 second.", Asks(windows.Above!, "message"));
+            Wait(1.5);
+        }
+
+        Frames();
+        Assert.Null(windows.Above);
+        Assert.Equal(ShellKind.Dock, shell.Shell);
+        Assert.Equal("Shelf", windows.Panel!.App!.Name);
+        Assert.Equal("Other", Assert.Single(windows.Windows).App!.Name);
+        Assert.Empty(output.All);
+        Assert.Empty(Said);
+    }
+
+    [Fact]
+    public void ChoosingTheOneBeforeWhileItAsksAnswersIt()
+    {
+        Start();
+        Choose(ShellKind.Taskbar);
+        Choose(ShellKind.Dock);
+
+        Assert.Null(windows.Above);
+        Wait(20);
+        Assert.Equal(ShellKind.Dock, shell.Shell);
+    }
+
+    [Fact]
+    public void TheQuestionWaitsForRunningAppsAndRunningAppsForTheQuestion()
+    {
+        Start();
+        Frame(runningApps);
+        shell.ChooseShell(ShellKind.Taskbar);
+        Wait(20);
+        Assert.NotNull(Running.Document.Find("apps"));
+
+        Frame(new KeyPress(DesktopKey.Escape));
+        Frames();
+        Assert.Equal("Keep Taskbar?", Asks(windows.Above!));
+        Frame(runningApps);
+        Assert.Equal("Keep Taskbar?", Asks(windows.Above!));
+    }
+
+    [Theory]
+    [InlineData("Home")]
+    [InlineData("Bar")]
+    public void APartThatKeepsStoppingInTaskbarBringsDockBackWithTheWindows(string name)
+    {
+        Start();
+        apps.OpenApp("Other", root, output);
+        Choose(ShellKind.Taskbar);
+        for (var crash = 0; crash < 3; crash++)
+        {
+            End(name, EndingKind.Crashed);
+            Frames();
+        }
+
+        Assert.Equal(ShellKind.Dock, shell.Shell);
+        Assert.Null(windows.Above);
+        Assert.Equal("Home", DesktopApp);
+        Assert.Equal("Shelf", windows.Panel!.App!.Name);
+        Assert.Equal("Other", Assert.Single(windows.Windows).App!.Name);
+        Assert.Equal($"{name} kept stopping, so Dock is back.", Said[0]);
+        Assert.DoesNotContain(apps.Running, app => app.Bundle.Name == "Bar");
+    }
+
+    [Fact]
+    public void RunningAppsGoesBackToDockWithNothingAsked()
+    {
+        Start();
+        Frame(runningApps);
+        Assert.Null(Running.Document.Find("goBack"));
+        Frame(new KeyPress(DesktopKey.Escape));
+
+        Choose(ShellKind.Taskbar);
+        Frame(new KeyPress(DesktopKey.Tab), new KeyPress(DesktopKey.Character, ' '));
+        Frame(runningApps);
+        Press("goBack");
+
+        Assert.Equal(ShellKind.Dock, shell.Shell);
+        Assert.Null(windows.Above);
+        Assert.Equal("Shelf", windows.Panel!.App!.Name);
+    }
+
+    [Fact]
+    public void ThePanelInTheBarHearsWhichWindowIsInFront()
+    {
+        Start();
+        Choose(ShellKind.Taskbar);
+        Frame(new KeyPress(DesktopKey.Tab), new KeyPress(DesktopKey.Character, ' '));
+        apps.OpenApp("Other", root, output);
+        Frames();
+        apps.OpenApp("Cards", root, output);
+        Frames();
+        Assert.Equal(["Other", "Cards*"], InBar());
+
+        // An alert about a window isn't one of them, and the window it's about is still in front.
+        appWindows.Dialogs.ShowAlert(windows.Front!.App, "Well?", "", ["Yes"], cancel: 0);
+        Frames();
+        Assert.Equal(["Other", "Cards*"], InBar());
+
+        Frame(new KeyPress(DesktopKey.Escape));
+        windows.Raise(windows.Desktop!);
+        Frames();
+        Assert.Equal(["Other", "Cards"], InBar());
+
+        string[] InBar()
+        {
+            var view = windows.Panel!.View;
+            return [.. view.ItemsOf((ShelfElement)view.Document.Find("shelf")!).Select(item => item.Text + (item.IsFront ? "*" : ""))];
+        }
     }
 
     private sealed class Lines : IShellOutput
