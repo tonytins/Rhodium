@@ -1,5 +1,6 @@
 using Cosmos.Executable.Lua;
 using Rhodium.Airo.Simulation;
+using Rhodium.Desktop.Automation;
 using Rhodium.Interface.Documents;
 using Rhodium.Scripting;
 using Rhodium.Shell;
@@ -163,7 +164,7 @@ internal static class TestLibrary
                 {
                     return run(state);
                 }
-                catch (Exception exception) when (exception is AppUseException or ArgumentException or IOException or UnauthorizedAccessException)
+                catch (Exception exception) when (exception is WindowUseException or ArgumentException or IOException or UnauthorizedAccessException)
                 {
                     problem = exception.Message;
                 }
@@ -182,7 +183,7 @@ internal static class TestLibrary
         var number = lua.L_CheckNumber(argument);
         return Math.Abs(number) <= InterfaceReader.LargestNumber && number == Math.Floor(number)
             ? (int)number
-            : throw new AppUseException($"{number} isn't a whole number of pixels");
+            : throw new WindowUseException($"{number} isn't a whole number of pixels");
     }
 
     private static string HostPath(ILuaState lua, SimulatedSystem system)
@@ -190,7 +191,7 @@ internal static class TestLibrary
         var path = Text(lua, 1);
         return ShellPaths.IsFull(path)
             ? system.HostPath(path)
-            : throw new AppUseException($"\"{path}\" isn't a full path, such as /mnt/user/notes.txt");
+            : throw new WindowUseException($"\"{path}\" isn't a full path, such as /mnt/user/notes.txt");
     }
 
     private static int PushText(ILuaState lua, string text)

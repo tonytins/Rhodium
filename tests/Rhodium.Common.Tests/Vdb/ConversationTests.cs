@@ -22,7 +22,7 @@ public sealed class ConversationTests : IDisposable
             Directory.Delete(root, recursive: true);
     }
 
-    public static TheoryData<string> Names => ["pair", "install"];
+    public static TheoryData<string> Names => ["pair", "install", "use"];
 
     [Theory]
     [MemberData(nameof(Names))]
@@ -43,6 +43,8 @@ public sealed class ConversationTests : IDisposable
             if (line.Length == 0 || line[0] is '#' or '=')
                 continue;
             var said = line[3..];
+            if (name == "use")
+                host.Answers = AnswerInUse;
             switch (line[..2])
             {
                 case "> ":
@@ -81,6 +83,14 @@ public sealed class ConversationTests : IDisposable
         }
     }
 
+    // The desktop's side of the last conversation. The windows take more than one message, which is what it's there to show.
+    private static VdbAnswer AnswerInUse(string command, string argument, string text) => (command, argument, text) switch
+    {
+        ("windows", "", "") => VdbAnswer.With(string.Concat(Enumerable.Range(1, 900).Select(number => $"window {number} \"Café {number}\"\n"))),
+        ("fill", "1 who", "Ada\nLovelace") => VdbAnswer.Done,
+        _ => VdbAnswer.Refused("there's nothing called \"whom\" in Dice"),
+    };
+
     private (VdbAccess, VdbSession, TestHost) Begin(Dictionary<string, string> facts, bool isTrusted)
     {
         Directory.CreateDirectory(root);
@@ -110,7 +120,8 @@ public sealed class ConversationTests : IDisposable
         var isPairing = name == "pair";
         if (isPairing)
             (facts["computer-number"], facts["rhodium-number"]) = (Next(), Next());
-        var (access, session, _) = Begin(facts, !isPairing);
+        var (access, session, host) = Begin(facts, !isPairing);
+        host.Answers = name == "use" ? AnswerInUse : null;
         TestComputer computer = new(new VdbKeyPair(Bytes(facts["computer"])), new VdbKeyPair(Bytes(facts["computer-once"])));
         StringBuilder talk = new();
 
@@ -129,7 +140,7 @@ public sealed class ConversationTests : IDisposable
             while (session.TryTakeOutgoing(out var bytes))
             {
                 computer.Take(bytes);
-                talk.Append(CultureInfo.InvariantCulture, $"<< {Hex.Encode(bytes)} {computer.Heard.Last()}\n");
+                talk.Append(CultureInfo.InvariantCulture, $"<< {Hex.Encode(bytes)} {computer.Heard.Last().Replace("\n", "\\n", StringComparison.Ordinal)}\n");
             }
         }
 
@@ -152,6 +163,19 @@ public sealed class ConversationTests : IDisposable
             access.Pairing!.Choose(true);
             Answers();
         }
+        else if (name == "use")
+        {
+            computer.OpenChannel();
+            Answers();
+            Say("log");
+            Say("windows");
+            Say("next");
+            talk.Append("! print six\n");
+            session.Print("six");
+            Say("next");
+            Say("fill 1 who\nAda\nLovelace");
+            Say("fill 1 whom\nAda");
+        }
         else
         {
             const string Info = "<App version=\"1\"><Info identifier=\"dev.example.dice\" name=\"Dice\"/></App>\n";
@@ -173,9 +197,12 @@ public sealed class ConversationTests : IDisposable
         }
 
         Say("bye");
-        var heading = isPairing
-            ? "# A computer pairs with Rhodium. Someone compares the codes, and agrees on both sides."
-            : "# A computer that's trusted sends Dice, opens it, and hears what it prints.";
+        var heading = name switch
+        {
+            "pair" => "# A computer pairs with Rhodium. Someone compares the codes, and agrees on both sides.",
+            "install" => "# A computer that's trusted sends Dice, opens it, and hears what it prints.",
+            _ => "# A computer that's trusted reads which windows are open, a part at a time, and types in one.",
+        };
         return $"{heading}\n# protocol.md, beside this folder, says how to read it. The keys are for this recording alone.\n\n"
             + string.Concat(facts.Select(fact => $"= {fact.Key} {fact.Value}\n")) + "\n" + talk;
     }

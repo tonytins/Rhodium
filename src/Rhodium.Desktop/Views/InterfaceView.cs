@@ -420,6 +420,9 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         control.PointerDown(x, y, isDouble ? 2 : 1);
     }
 
+    /// <summary>Forgets the last click, so that the next one can't make a double click of it.</summary>
+    internal void ForgetClick() => lastClick = null;
+
     /// <summary>The mouse moved, with its button still down.</summary>
     public void PointerMoved(int x, int y)
     {

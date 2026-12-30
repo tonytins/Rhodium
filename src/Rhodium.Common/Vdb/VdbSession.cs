@@ -37,6 +37,10 @@ public sealed class VdbSession
     private bool isLogging;
     private int unsent;
 
+    // What the last answer gives, and how much of it has gone.
+    private byte[]? body;
+    private int bodySent;
+
     private enum Stage
     {
         /// <summary>Nothing has been said.</summary>
@@ -160,8 +164,12 @@ public sealed class VdbSession
         stage = Stage.Closed;
         install?.Abandon();
         install = null;
+        body = null;
         once?.Forget();
     }
+
+    // The first sealed message, which says what it can do.
+    private string Welcome => string.Join(' ', ["ok", VdbProtocol.Features, .. host.Commands]);
 
     // Says why, then ends it.
     private void End(string reason, TimeSpan now)
@@ -170,9 +178,11 @@ public sealed class VdbSession
         Close(now);
     }
 
-    private void Send(string text)
+    private void Send(string text) =>
+        Enqueue(channel is null ? Encoding.UTF8.GetBytes(text + "\n") : channel.Seal(Encoding.UTF8.GetBytes(text)));
+
+    private void Enqueue(byte[] bytes)
     {
-        var bytes = channel is null ? Encoding.UTF8.GetBytes(text + "\n") : channel.Seal(Encoding.UTF8.GetBytes(text));
         waitingBytes += bytes.Length;
         outgoing.Enqueue(bytes);
     }
@@ -246,7 +256,7 @@ public sealed class VdbSession
         if (!OpenChannel(now))
             return;
         (computer, stage, stageStarted) = (known, Stage.Proving, now);
-        Send($"ok {VdbProtocol.Features}");
+        Send(Welcome);
     }
 
     private void BeginPairing(string own, string forNow, TimeSpan now)
@@ -342,7 +352,7 @@ public sealed class VdbSession
         access.Pairing = null;
         (stage, lastHeard) = (Stage.Ready, now);
         (access.Connected, access.IsDisconnecting) = (computer, false);
-        Send($"ok {VdbProtocol.Features}");
+        Send(Welcome);
     }
 
     private void Do(string text, ReadOnlySpan<byte> rest)
@@ -383,10 +393,42 @@ public sealed class VdbSession
                 isLogging = true;
                 Send("ok");
                 break;
+            case "next":
+                SendNextOfBody();
+                break;
+            case var known when host.Commands.Contains(known):
+                Answer(known, argument, rest);
+                break;
             default:
                 Send($"error Rhodium doesn't know {Shorten(command)}");
                 break;
         }
+    }
+
+    // The latest answer takes the place of one that wasn't asked for to its end.
+    private void Answer(string command, string argument, ReadOnlySpan<byte> rest)
+    {
+        var answer = host.Do(command, argument, Encoding.UTF8.GetString(rest));
+        (body, bodySent) = (answer.Body is { Length: > 0 } ? answer.Body : null, 0);
+        Send(answer.Problem is { } problem ? $"error {Shorten(problem)}" : answer.Body is null ? "ok" : $"ok {answer.Body.Length}");
+    }
+
+    // The computer asks for each part once it has the last. So no more is ever on its way than there's room to send, and one that
+    // stops reading can't make the desktop wait for it.
+    private void SendNextOfBody()
+    {
+        if (body is null)
+        {
+            Send("error there's nothing more to give");
+            return;
+        }
+
+        var prefix = "data\n"u8;
+        var part = body.AsSpan(bodySent, Math.Min(body.Length - bodySent, VdbProtocol.MostMessage - prefix.Length));
+        Enqueue(channel!.Seal([.. prefix, .. part]));
+        bodySent += part.Length;
+        if (bodySent == body.Length)
+            body = null;
     }
 
     private void SayWhatWasLeftOut()

@@ -1,16 +1,25 @@
+using System.Globalization;
+using System.Text;
 using Rhodium.Bundles;
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Automation;
 using Rhodium.Interface.Documents;
 using Rhodium.Shell;
+using Rhodium.Time;
 using Rhodium.Vdb;
 
 namespace Rhodium.Desktop.Vdb;
 
-/// <summary>The desktop's apps, as a computer that's connected reaches them.</summary>
+/// <summary>The desktop's apps, and what they've printed and said, as a computer that's connected reaches them.</summary>
 /// <param name="appWindows">What opens apps, and brings them forward.</param>
 /// <param name="output">Where apps write, and why one didn't open.</param>
 public sealed class VdbApps(SystemPaths paths, AppWindows appWindows, HeldOutput output) : IVdbHost
 {
+    /// <summary>Their windows, while the desktop shows.</summary>
+    public VdbWindows? Windows { get; set; }
+
+    public IReadOnlyList<string> Commands { get; } = [.. VdbWindows.Commands, "printed", "notifications"];
+
     public string IncomingFolder => paths.Incoming;
 
     public string AppsFolder => paths.UserApps;
@@ -30,6 +39,25 @@ public sealed class VdbApps(SystemPaths paths, AppWindows appWindows, HeldOutput
     {
         var path = new[] { $"{paths.UserApps}/{app}", $"{paths.Apps}/{app}" }.FirstOrDefault(Directory.Exists);
         return path is null ? $"there's no {app}" : Hear(heard => appWindows.OpenOrRaise(path, "/", heard));
+    }
+
+    public VdbAnswer Do(string command, string argument, string text) => command switch
+    {
+        "printed" => VdbAnswer.With(string.Concat(output.Lines.Select(line => WindowReport.Quote(line) + "\n"))),
+        "notifications" => VdbAnswer.With(Said()),
+        _ => Windows?.Do(command, argument, text) ?? VdbAnswer.Refused("the desktop isn't showing"),
+    };
+
+    private string Said()
+    {
+        StringBuilder said = new();
+        foreach (var notification in appWindows.Notifications.Kept)
+        {
+            said.Append(CultureInfo.InvariantCulture, $"{WindowReport.Quote(notification.App)}: {WindowReport.Quote(notification.Text)}");
+            said.Append(notification.Time is { } time ? $", {WallClock.FormatShort(time)}\n" : "\n");
+        }
+
+        return said.ToString();
     }
 
     // Whoever is at the shell can read all of it later. The computer has asked, so it hears the first thing that went wrong.

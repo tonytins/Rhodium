@@ -1,6 +1,6 @@
 # The 0.3 tools and settings
 
-**Status:** agreed, and phase 1 is built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+**Status:** agreed, and phases 1 and 2 are built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
 
 0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
 need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
@@ -280,6 +280,23 @@ ends the connection with nothing installed.
 - `vdb mcp`, snapshots, actions, keys, and pictures.
 
 **Done when** an agent installs Calculator, does a sum with it, reads the answer, and sees its window.
+
+**Found out:**
+
+- **Terminal could stop the desktop.** Typing a line long enough to wrap, whose second line had nothing Rhodium wrote on it, ended the
+  desktop and went back to the prompt. It had been there since 0.2. An agent typing 200 letters found it.
+- **Sending can wait forever.** Cosmos' sockets wait for room with no limit, so a computer that stopped reading could have frozen the
+  desktop. The computer now asks for each part of a long answer, and a send gives up after a second.
+- **Pictures are quick enough.** A window takes about a tenth of a second, and the whole screen, 1.2 MB as a PNG, about one.
+- **The Model Context Protocol changed in July 2026,** and no longer begins with a session. vdb answers both kinds of agent.
+
+**Built differently:**
+
+- **The agent installs a copy of Calculator** under another identifier, since the system's own apps can't be replaced.
+- **`act` and `key` read the front window afterwards,** so an agent doesn't have to ask what changed.
+- **`act` can also `type` and `click`.** airo has both, for a terminal and for what an app draws itself.
+- **An agent is refused while someone holds the mouse button down,** so it can't take a window out of their hand.
+- **vdb lets go of the connection after 10 seconds** with nothing to do, since there's only one.
 
 ### Phase 3: Choices
 

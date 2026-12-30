@@ -54,6 +54,14 @@ internal sealed class OpenDrawer(int screenWidth, int screenHeight)
         content.Closed();
     }
 
+    /// <summary>Puts it where it's going at once, for something that can't wait to use it.</summary>
+    public void Arrive()
+    {
+        if (Content is null || HasArrived)
+            return;
+        (shown, needsDrawing) = (1, true);
+    }
+
     /// <summary>Slides it as far as it should be by now.</summary>
     public void Tick(TimeSpan now, bool hasMotion)
     {

@@ -22,6 +22,9 @@ internal sealed class VdbListener(VdbAccess access, IVdbHost host, HeldOutput ou
     // interrupt between them makes it take several times as long.
     private static readonly TimeSpan Lull = TimeSpan.FromMilliseconds(100);
 
+    // How long a write can wait for room. A computer that has stopped reading leaves none, and is let go rather than waited for.
+    private static readonly TimeSpan LongestWrite = TimeSpan.FromSeconds(1);
+
     private readonly byte[] buffer = new byte[4096];
     private TcpListener? listener;
     private Connection? connection;
@@ -104,6 +107,7 @@ internal sealed class VdbListener(VdbAccess access, IVdbHost host, HeldOutput ou
         var client = listener!.AcceptTcpClient();
         if (connection is null)
         {
+            client.Client.SendTimeout = (int)LongestWrite.TotalMilliseconds;
             connection = new Connection(client, client.GetStream(), new VdbSession(access, host, Now));
             output.Written += connection.Session.Print;
             return;
@@ -137,7 +141,7 @@ internal sealed class VdbListener(VdbAccess access, IVdbHost host, HeldOutput ou
             }
 
             session.Tick(Now);
-            while (session.TryTakeOutgoing(out var bytes))
+            while (client.Client.Poll(TimeSpan.Zero, SelectMode.SelectWrite) && session.TryTakeOutgoing(out var bytes))
             {
                 stream.Write(bytes, 0, bytes.Length);
                 if (Stopwatch.GetElapsedTime(started) >= Turn)

@@ -15,7 +15,7 @@ public static class VdbProtocol
     /// <summary>The port Rhodium listens on.</summary>
     public const int Port = 28455;
 
-    /// <summary>What Rhodium says it can do once a computer is connected.</summary>
+    /// <summary>What Rhodium says it can do once a computer is connected, before what its desktop can.</summary>
     public const string Features = "install launch log";
 
     /// <summary>The longest line before anything is sealed, without its line break.</summary>

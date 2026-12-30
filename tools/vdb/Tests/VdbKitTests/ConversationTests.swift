@@ -43,6 +43,33 @@ struct ConversationTests {
         #expect(recording.isFinished)
     }
 
+    // The windows take more than one message, and an app prints a line in the middle of them.
+    @Test(arguments: [false, true])
+    func using(aByteAtATime: Bool) throws {
+        let recording = try Recording(named: "use")
+        recording.isTrickling = aByteAtATime
+        var printed: [String] = []
+        let client = try recording.client { printed.append($0) }
+
+        try client.connect(knownKey: VdbKeyPair(hex: recording.facts["rhodium"] ?? "")?.publicKey)
+        #expect(client.features == ["install", "launch", "log", "windows", "fill"])
+        try client.log()
+        let windows = String(decoding: try client.ask("windows"), as: UTF8.self)
+        #expect(windows == (1...900).map { "window \($0) \"Café \($0)\"\n" }.joined())
+        #expect(printed == ["six"])
+
+        // Neither of these is sent.
+        #expect(throws: VdbError.tooOld("dance")) { try client.ask("dance") }
+        #expect(throws: VdbError.self) { try client.ask("fill", "1 who\nAda") }
+
+        #expect(try client.ask("fill", "1 who", text: "Ada\nLovelace").isEmpty)
+        #expect(throws: VdbError.refused("there's nothing called \"whom\" in Dice")) {
+            try client.ask("fill", "1 whom", text: "Ada")
+        }
+        client.bye()
+        #expect(recording.isFinished)
+    }
+
     @Test func everythingWorksAByteAtATime() throws {
         let recording = try Recording(named: "pair")
         recording.isTrickling = true

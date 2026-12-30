@@ -41,7 +41,8 @@ the docs.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
   undo, and the clipboard, `Windows/` the windows and alerts, `Menus/` the menu bar, `Drawers/` what
-  slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, and `Apps/` what Lua can do with them.
+  slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
+  Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
   `Rhodium.Common` never refers to it.
 - `src/Rhodium.Interface` is the formats interfaces are written in: `Documents/`, which reads `.uix`, `Xml/`, which reads the
@@ -49,8 +50,8 @@ the docs.
 - `src/Rhodium.Airo.Kit` builds an app's project and runs its tests. `Projects/` turns a `.rproj` into an `.app`,
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
-- `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium. `VdbKit` is the protocol, and it shares no code with
-  the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
+- `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium, and lets an agent use them. `VdbKit` is the protocol,
+  `VdbMcp` the Model Context Protocol server, and neither shares code with the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in
   `wallpaper/`, and `init.lua`, which runs once before the prompt.

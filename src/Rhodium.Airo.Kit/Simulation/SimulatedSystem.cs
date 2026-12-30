@@ -3,6 +3,7 @@ using Rhodium.Airo.Projects;
 using Rhodium.Bundles;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Automation;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
@@ -17,7 +18,7 @@ namespace Rhodium.Airo.Simulation;
 
 /// <summary>
 /// The system with an app open on its desktop, put together as the kernel does it, but with nothing drawn. The mouse and
-/// keyboard are whoever calls <see cref="Click"/> and <see cref="Press"/>.
+/// keyboard are whatever <see cref="Hands"/> does.
 /// </summary>
 internal sealed class SimulatedSystem : IDisposable
 {
@@ -27,9 +28,6 @@ internal sealed class SimulatedSystem : IDisposable
 
     // How long a frame lasts by the desktop's clock. Nothing waits for it to pass.
     private static readonly TimeSpan Frame = TimeSpan.FromMilliseconds(20);
-
-    // Longer than a double click can take, so two things a test does in a row are never taken for one.
-    private static readonly TimeSpan BetweenClicks = InterfaceView.DoubleClick * 2;
 
     private readonly SimulatedDisk disk;
     private readonly Lines commandOutput = new();
@@ -56,9 +54,11 @@ internal sealed class SimulatedSystem : IDisposable
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance { HasMotion = false }), dialogs, new Clipboard(),
             notifications: appWindows.Notifications);
 
+        Hands = new DesktopHands(session, Update);
+
         if (shell.Apps.OpenApp(app, disk.Root.ToScript(paths.User), printed))
             process = shell.Apps.Running[0].Process;
-        Update();
+        Wait();
     }
 
     /// <summary>Whether the app opened. When it didn't, <see cref="Printed"/> says why.</summary>
@@ -69,6 +69,9 @@ internal sealed class SimulatedSystem : IDisposable
 
     /// <summary>What the app and the system have written, a line each.</summary>
     public IReadOnlyList<string> Printed => printed.All;
+
+    /// <summary>The mouse and the keyboard.</summary>
+    public DesktopHands Hands { get; }
 
     /// <summary>The window that has the keyboard, or the drawer or status panel that does.</summary>
     public DesktopWindow? Front => session.Focused;
@@ -104,56 +107,13 @@ internal sealed class SimulatedSystem : IDisposable
         }
     }
 
-    /// <summary>Whether the mouse can get to a point.</summary>
-    public static bool CanReach(int x, int y) => x is >= 0 and < ScreenWidth && y is >= 0 and < ScreenHeight;
-
-    /// <summary>Clicks a point on the screen, as many times as it's told, quickly enough to be a double click.</summary>
-    public void Click(int x, int y, int times = 1)
-    {
-        now += BetweenClicks;
-        pointer = (x, y);
-        for (var time = 0; time < times; time++)
-        {
-            Update(isButtonDown: true);
-            Update();
-        }
-    }
-
-    /// <summary>Holds the mouse button down at one point, and lets go of it at another.</summary>
-    public void Drag((int X, int Y) from, (int X, int Y) to)
-    {
-        now += BetweenClicks;
-        pointer = from;
-        Update(isButtonDown: true);
-        pointer = to;
-        Update(isButtonDown: true);
-        Update();
-    }
-
-    /// <summary>Presses a key, with whatever is held down with it.</summary>
-    public void Press(KeyPress key) => Update(isButtonDown: false, key);
-
-    /// <summary>Chooses one of a window's own menu items, or a status item's.</summary>
-    public void ChooseMenuItem(DesktopWindow window, string name)
-    {
-        window.ReportMenu(name);
-        Update();
-    }
-
-    /// <summary>Clicks a status item in the menu bar.</summary>
-    public void ClickStatusItem(DesktopWindow item)
-    {
-        var place = session.PlaceOf(item);
-        Click(place.X + (place.Width / 2), place.Y + (place.Height / 2));
-    }
-
     /// <summary>Runs a line at the prompt.</summary>
     /// <returns>What it wrote.</returns>
     public IReadOnlyList<string> Run(string line)
     {
         commandOutput.Clear();
         shell.Execute(line);
-        Update();
+        Wait();
         return [.. commandOutput.All];
     }
 
@@ -166,11 +126,11 @@ internal sealed class SimulatedSystem : IDisposable
         {
             if (Stopwatch.GetElapsedTime(started) >= limit)
                 return false;
-            Update();
+            Wait();
         }
 
         // What the last of them did can still be on its way to the window.
-        Update();
+        Wait();
         return true;
     }
 
@@ -195,14 +155,18 @@ internal sealed class SimulatedSystem : IDisposable
         return null;
     }
 
+    // A frame with nobody at the mouse or the keyboard.
+    private void Wait() => Update(pointer.X, pointer.Y, isButtonDown: false, []);
+
     // A frame, as the kernel's loop has it: the desktop hears what happened, then apps that have finished are ended. A
     // second one shows what that changed.
-    private void Update(bool isButtonDown = false, params KeyPress[] keys)
+    private void Update(int x, int y, bool isButtonDown, IReadOnlyList<KeyPress> keys)
     {
+        pointer = (x, y);
         for (var frame = 0; frame < 2; frame++)
         {
             now += Frame;
-            session.Update(new DesktopInput(pointer.X, pointer.Y, isButtonDown, frame == 0 ? keys : [], now));
+            session.Update(new DesktopInput(x, y, isButtonDown, frame == 0 ? keys : [], now));
             appWindows.Tick();
             shell.Sessions.Tick();
         }

@@ -15,7 +15,8 @@ of early Aqua and apps written in Lua.
 - **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
 - **Its own tools:** Roundhouse, an IDE with an interface designer. Two others are here: [airo](docs/airo/README.md) builds apps and
-  runs their tests without booting anything, and [vdb](docs/vdb/README.md) sends them to a running system.
+  runs their tests without booting anything, and [vdb](docs/vdb/README.md) sends them to a running system, where
+  [an agent](docs/vdb/README.md#letting-an-agent-use-it) can use them.
 
 [The architecture](docs/architecture.md) is how it works today. [The design](docs/design/2026-12-27-rhodium-design.md)
 says how the rest will, and [the roadmap](docs/ROADMAP.md) says in what order.

@@ -10,6 +10,12 @@ public enum VdbProtocol {
     /// The longest message, before it's sealed.
     public static let mostMessage = 16 * 1024
 
+    /// The most an answer can give, in bytes. A picture of the largest screen is far less.
+    public static let mostAnswer = 64 * 1024 * 1024
+
+    /// The most that can be typed with one message, in UTF-16 units, as Rhodium counts.
+    public static let mostTyped = 200
+
     /// The longest line before anything is sealed.
     public static let mostLine = 512
 

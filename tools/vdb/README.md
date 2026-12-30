@@ -1,6 +1,6 @@
 # vdb
 
-Sends apps to a running Rhodium. [The guide](../../docs/vdb/README.md) says how to use it, and
+Sends apps to a running Rhodium, and lets an agent use them. [The guide](../../docs/vdb/README.md) says how to use it, and
 [the protocol](../../docs/vdb/protocol.md) how it talks.
 
 ```sh

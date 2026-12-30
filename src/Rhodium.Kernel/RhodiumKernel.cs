@@ -129,8 +129,9 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         opened.Register(appearance);
         opened.Register(new VdbCommand(vdb, () => SystemNetwork.Describe()?.Address));
         opened.Sessions.Output = held;
+        VdbApps reached = new(paths, appWindows, held);
         opened.Register(new DesktopCommand(windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths.DesktopApp,
-            wallpapers, vdb, new VdbListener(vdb, new VdbApps(paths, appWindows, held), held), () => appearance.Current, () => isHalted));
+            wallpapers, vdb, reached, new VdbListener(vdb, reached, held), () => appearance.Current, () => isHalted));
         return opened;
     }
 

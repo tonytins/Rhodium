@@ -24,6 +24,9 @@ public enum VdbError: Error, Equatable, CustomStringConvertible {
     /// Rhodium said something vdb doesn't understand.
     case unexpected(String)
 
+    /// Rhodium can't do something that this vdb knows of.
+    case tooOld(String)
+
     /// The connection couldn't be made, or broke.
     case connection(String)
 
@@ -47,6 +50,7 @@ public enum VdbError: Error, Equatable, CustomStringConvertible {
         case .codesDiffer: return "Not paired. If the codes were different, something may be in between."
         case .tampered: return "What arrived couldn't be opened, so the connection was ended."
         case .unexpected(let line): return "Rhodium said something vdb doesn't understand: \(line)"
+        case .tooOld(let command): return "This Rhodium is older than vdb, and doesn't know \(command)."
         case .silent: return "Rhodium didn't answer. It listens while its desktop shows and vdb is on there."
         case .timedOut(let what): return "Rhodium didn't answer \(what) in time."
         }

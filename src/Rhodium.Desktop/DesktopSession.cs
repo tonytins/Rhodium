@@ -124,6 +124,12 @@ public sealed class DesktopSession
     /// <summary>Where a status item is in the menu bar. It's empty when there's no room for it.</summary>
     public Rect PlaceOf(DesktopWindow statusItem) => statusItems.TryGetValue(statusItem, out var item) ? menus.PlaceOf(item) : default;
 
+    /// <summary>How big the screen is.</summary>
+    public (int Width, int Height) Size => (width, height);
+
+    /// <summary>Whether the mouse button is held down, so whatever is under it is in use.</summary>
+    internal bool IsButtonDown => wasButtonDown;
+
     internal MenuBar Menus => menus;
 
     internal OpenDrawer Drawer => drawer;
@@ -175,15 +181,56 @@ public sealed class DesktopSession
         return needsDrawing;
     }
 
+    /// <summary>
+    /// Puts a window where it can be used, as someone going to it would: in front, with nothing open over it, and with the keyboard.
+    /// </summary>
+    /// <returns>Why it can't be, or <see langword="null"/>.</returns>
+    internal string? GoTo(DesktopWindow window)
+    {
+        KeepUp();
+        var isDrawer = drawer.Content is AppContent { Window: var beside } && beside == window;
+        if (windows.IsWaiting(window) || (isDrawer && !IsOnDrawer))
+            return "it's waiting for an alert to be answered";
+
+        menus.Close();
+        LeavePanel();
+        if (isDrawer)
+        {
+            drawer.Arrive();
+            return null;
+        }
+
+        // Closing a drawer runs its app's code, which can do anything to the windows.
+        drawer.Close();
+        windows.Raise(window);
+        KeepUp();
+        return windows.Front == window ? null : "it closed, or something opened in front of it";
+    }
+
+    /// <summary>Forgets the clicks so far, so that the next one is never the second of two.</summary>
+    internal void ForgetClicks()
+    {
+        foreach (var window in windows.All)
+            window.View.ForgetClick();
+    }
+
+    /// <summary>Whether a click at a point would land on a window, rather than on something over it or off the screen.</summary>
+    internal bool CanReach(DesktopWindow window, int x, int y)
+    {
+        if (x < 0 || x >= width || y < 0 || y >= height)
+            return false;
+        return IsDrawerAt(x, y) ? drawer.Content is AppContent { Window: var beside } && beside == window : windows.At(x, y) == window;
+    }
+
+    /// <summary>Whether a key would go to an app's window or its menus, or move the window, rather than leave it for something else.</summary>
+    internal bool IsForWindow(KeyPress key) =>
+        OwnerOf(key, menus.Find(key)) is KeyOwner.Window or KeyOwner.Shortcut or KeyOwner.Drawer or KeyOwner.Windows;
+
     /// <summary>Draws the desktop as it is. It changes nothing.</summary>
     public void Draw(IPainter painter)
     {
         ArgumentNullException.ThrowIfNull(painter);
-        Rect screen = new(0, 0, width, height);
-        if (wallpaper is not null)
-            painter.DrawPicture(wallpaper, screen);
-        else
-            painter.Fill(screen, Corners.Square, new Paint(look.Backdrop));
+        DrawBackdrop(painter);
 
         // A drawer is over the windows and under the alerts at the front. What's under a status item is part of the menu bar.
         var isUnderBar = drawer.Content is { Edge: null };
@@ -205,6 +252,25 @@ public sealed class DesktopSession
         if (notifications.Toast is { } toast)
             DrawToast(painter, toast);
         MenuPainter.Draw(painter, look, menus, width);
+    }
+
+    /// <summary>Draws one window on the backdrop, as if nothing else were open.</summary>
+    internal void Draw(IPainter painter, DesktopWindow window)
+    {
+        DrawBackdrop(painter);
+        if (drawer.Content is AppContent { Window: var beside } && beside == window)
+            DrawerPainter.Draw(painter, look, drawer);
+        else
+            WindowPainter.Draw(painter, look, window, window == windows.Front, down: null);
+    }
+
+    private void DrawBackdrop(IPainter painter)
+    {
+        Rect screen = new(0, 0, width, height);
+        if (wallpaper is not null)
+            painter.DrawPicture(wallpaper, screen);
+        else
+            painter.Fill(screen, Corners.Square, new Paint(look.Backdrop));
     }
 
     // It's only to be read, so a click goes to whatever it's over.
@@ -404,11 +470,16 @@ public sealed class DesktopSession
             && !(windows.Front is { IsAlert: true } && windows.At(x, y) is { IsAlert: true }));
     }
 
+    private KeyOwner OwnerOf(KeyPress key, MenuLine? shortcut)
+    {
+        var isWanted = IsOnDrawer ? drawer.Content!.Wants(key) : windows.Front?.View.Wants(key) == true;
+        return KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer));
+    }
+
     private void Press(KeyPress key, TimeSpan now)
     {
         var shortcut = menus.Find(key);
-        var isWanted = IsOnDrawer ? drawer.Content!.Wants(key) : windows.Front?.View.Wants(key) == true;
-        switch (KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer)))
+        switch (OwnerOf(key, shortcut))
         {
             case KeyOwner.Exit:
                 IsFinished = true;

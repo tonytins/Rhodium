@@ -24,7 +24,7 @@ Each phase leaves the project building, with its tests passing. [The plan](desig
 each one holds.
 
 - [x] Phase 1: Sending apps. Pairing, an encrypted connection, and vdb's `install` and `launch`.
-- [ ] Phase 2: Agents. vdb's MCP server, which reads windows, uses their controls, and takes pictures.
+- [x] Phase 2: Agents. vdb's MCP server, which reads windows, uses their controls, and takes pictures.
 - [ ] Phase 3: Choices. Checkboxes, popups, forms, and swatches, with Settings.
 - [ ] Phase 4: Longer windows. Scrolling pages and tabs, with Notes.
 - [ ] Phase 5: Finish. Contrast, long runs, and the documentation.

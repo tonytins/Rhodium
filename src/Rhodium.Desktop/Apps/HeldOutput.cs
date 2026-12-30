@@ -14,6 +14,9 @@ public sealed class HeldOutput : IShellOutput
     private readonly Queue<string> lines = [];
     private int dropped;
 
+    /// <summary>The lines that are kept, oldest first.</summary>
+    public IReadOnlyCollection<string> Lines => lines;
+
     /// <summary>Told of each line as it's written, for whoever wants them now.</summary>
     public event Action<string>? Written;
 

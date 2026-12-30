@@ -1,6 +1,7 @@
 # vdb
 
-vdb sends an app to a running Rhodium and opens it, with nothing to build or boot again. It's a command for your computer, and
+vdb sends an app to a running Rhodium and opens it, with nothing to build or boot again. It also lets
+[an agent](#letting-an-agent-use-it) use the apps there. It's a command for your computer, and
 Rhodium has the other half built in. [The protocol](protocol.md) says how they talk.
 
 It works on macOS and Linux. It's written to work on Windows, where nobody has tried it.
@@ -44,6 +45,7 @@ An app sent this way goes in `/mnt/user/apps`, which is gone when Rhodium restar
 | `vdb install <Name.app> [--launch] [--log]` | Sends an app. `--launch` opens it, and `--log` prints what apps print until Ctrl+C |
 | `vdb launch <Name.app> [--log]` | Opens an app that's there, or brings it forward |
 | `vdb log` | Prints what apps print, until Ctrl+C |
+| `vdb mcp` | Lets [an agent](#letting-an-agent-use-it) use Rhodium. The agent runs it, not you |
 | `vdb key [--build]` | Prints this computer's public key. `--build` adds it to `developer.local`, for [a development build](#a-development-build) |
 
 - `--host` and `--port` say where Rhodium is. Without them, it's port 28455 on this computer.
@@ -62,6 +64,57 @@ For ARM64, build with `-a arm64`, then forward the port by hand:
 ```sh
 cosmos run -a arm64 -p src/Rhodium.Kernel --nic virtio-net-device --hostfwd tcp:127.0.0.1:28455-:28455
 ```
+
+## Letting an agent use it
+
+`vdb mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server, so an agent can read windows on Rhodium, use what's in
+them, and see how they look. Pair first, or use [a development build](#a-development-build), since an agent can't compare the code for
+you. Then tell your agent about it. In Claude Code:
+
+```sh
+claude mcp add rhodium -- vdb mcp
+```
+
+Others usually take this, in a file of their own:
+
+```json
+{ "mcpServers": { "rhodium": { "command": "vdb", "args": ["mcp"] } } }
+```
+
+An app that isn't started from a terminal may not find `vdb` by name. Give it the full path then, which `which vdb` prints. `--host`
+and `--port` go after `mcp`.
+
+| Tool | Does |
+| --- | --- |
+| `windows` | Lists the windows apps have open, the front one first |
+| `snapshot` | Reads a window: each control's kind, name, text, and state, and what's in its lists and menus |
+| `act` | Uses controls by name, a step at a time: `press`, `fill`, `type`, `choose`, `open`, `slide`, and `click`. It stops at the first that can't be done, and says which were |
+| `key` | Presses keys in a window |
+| `screenshot` | Takes a picture of a window, or of the whole screen |
+| `install`, `launch` | Sends an app from this computer, and opens one |
+| `output`, `notifications` | What apps printed, and what they've said |
+
+A snapshot of Calculator has lines like these:
+
+```
+window 3 "Calculator", in front
+- text display "36"
+- button clear "C"
+- button equals "=", default
+```
+
+- **The words mean what they do in [an app's tests](../airo/testing.md#using-the-app).** What a person couldn't press, an agent can't
+  either.
+- **It uses the desktop you're looking at.** A window comes to the front to be used. While you hold the mouse button down, an agent is
+  told to wait.
+- **It reaches apps' windows, their alerts, and their drawers.** The menu bar, the dock, and Rhodium's own alerts are yours, so an agent
+  can't trust another computer for you. A picture of the screen does show them.
+- **What an app says is marked as data.** That warns an agent about an app that tries to give it orders. It can't stop an agent from
+  following them.
+- **What's in a password field stays there.** A snapshot only says how long it is, and a picture shows dots.
+- **It connects when it's asked for something,** and lets go after 10 seconds with nothing to do, so other vdb commands work in between.
+
+An agent that can use Rhodium can use Terminal. [Trusting its computer](#what-trusting-a-computer-means) means that too.
 
 ## A development build
 
@@ -102,5 +155,5 @@ cd tools/vdb
 swift test
 ```
 
-`VdbKit` is the protocol and the files, and `vdb` is the command line over it. The tests play back
+`VdbKit` is the protocol, the files, and reading pictures. `VdbMcp` is what an agent can do with it, and `vdb` is the command line over both. The tests play back
 [whole conversations](protocol.md#recorded-conversations), so they need no Rhodium.

@@ -49,7 +49,7 @@ public sealed class VdbSessionTests : IDisposable
         access.Pairing.Choose(true);
         connection.Tick();
 
-        Assert.Equal("ok install launch log", connection.Last);
+        Assert.Equal("ok install launch log windows fill", connection.Last);
         Assert.Equal(connection.Computer.Own.Public, Assert.Single(access.Computers).Key);
         Assert.Equal("Computer 1", access.Connected!.Name);
         Assert.Null(access.Pairing);
@@ -496,5 +496,54 @@ public sealed class VdbSessionTests : IDisposable
 
         connection.Tick();
         Assert.StartsWith("skipped ", connection.Last);
+    }
+
+    [Fact]
+    public void WhatTheDesktopKnowsIsPassedToIt()
+    {
+        var connection = Connected();
+        connection.Say("fill 3 Start Over\nCaf\u00e9\nand more");
+        Assert.Equal(("fill", "3 Start Over", "Caf\u00e9\nand more"), Assert.Single(host.Asked));
+        Assert.Equal("ok", connection.Last);
+
+        host.Answer = VdbAnswer.Refused("no\nluck");
+        connection.Say("fill");
+        Assert.Equal("error no luck", connection.Last);
+
+        connection.Say("dance");
+        Assert.Equal("error Rhodium doesn't know dance", connection.Last);
+    }
+
+    [Fact]
+    public void ALongAnswerIsAskedForAPartAtATime()
+    {
+        var connection = Connected();
+        var text = string.Concat(Enumerable.Range(0, 5000).Select(number => $"{number},"));
+        host.Answer = VdbAnswer.With(text);
+        connection.Say("windows");
+        Assert.Equal($"ok {text.Length}", connection.Last);
+
+        var before = connection.Computer.Heard.Count;
+        connection.Say("next");
+        Assert.Equal(before + 1, connection.Computer.Heard.Count);
+        connection.Say("next");
+        Assert.Equal(text, string.Concat(connection.Computer.Heard.Skip(before).Select(part => part["data\n".Length..])));
+
+        connection.Say("next");
+        Assert.Equal("error there's nothing more to give", connection.Last);
+    }
+
+    [Fact]
+    public void AnAnswerThatIsLeftUnfinishedIsForgotten()
+    {
+        var connection = Connected();
+        host.Answer = VdbAnswer.With(new byte[40_000]);
+        connection.Say("windows");
+        connection.Say("next");
+        host.Answer = VdbAnswer.With("");
+        connection.Say("windows");
+        Assert.Equal("ok 0", connection.Last);
+        connection.Say("next");
+        Assert.Equal("error there's nothing more to give", connection.Last);
     }
 }

@@ -28,7 +28,8 @@ Rhodium   hello vdb/2 <its key> <its key for now>
 ```
 
 A computer Rhodium doesn't trust gets the line `unpaired` instead, and the connection ends. After hello, everything is sealed.
-Rhodium's first message is `ok` and what it can do, now `ok install launch log`. The computer's first message proves it has the
+Rhodium's first message is `ok` and what it can do: `install launch log`, then each command in
+[Using windows](#using-windows). The computer's first message proves it has the
 private half of its key, and until then Rhodium does nothing for it.
 
 The computer checks that Rhodium's key is the one it paired with. If it isn't, it goes on only when the address is on the same
@@ -48,7 +49,7 @@ Rhodium   number <its number>
    connection if it doesn't match.
 3. Both work out the code, and show it. From here on, everything is sealed.
 4. The computer sends `agree` once someone has said there that the codes match.
-5. When it has, and someone has pressed Trust, Rhodium keeps the computer's key and sends `ok install launch log`. The
+5. When it has, and someone has pressed Trust, Rhodium keeps the computer's key and sends the same `ok` as when connecting. The
    connection carries on like any other. Only then does the computer keep Rhodium's key.
 
 The commitment is SHA-256 of this text, with the keys in the order they were sent:
@@ -92,7 +93,7 @@ additional data. A message that doesn't open ends the connection at once, with n
 
 ## Messages
 
-A message is one line of text without a line feed. Only `data` has more: a line feed, then bytes as they are.
+A message is one line of text without a line feed. Some have more: a line feed, then bytes as they are.
 
 | The computer says | Rhodium answers | |
 | --- | --- | --- |
@@ -102,6 +103,7 @@ A message is one line of text without a line feed. Only `data` has more: a line 
 | `commit` | `ok`, or `error <reason>` | Puts the app in place, once every file has arrived and its bundle can be read |
 | `launch <Name.app>` | `ok`, or `error <reason>` | Opens the app, or brings it forward |
 | `log` | `ok` | Asks for what apps print from now on |
+| `next` | `data` and bytes, or `error <reason>` | The next part of [a longer answer](#longer-answers) |
 | `agree` | | Only while pairing |
 | `bye` | | Ends the connection |
 | An empty message | Nothing | Keeps the connection open |
@@ -115,6 +117,45 @@ Something Rhodium doesn't know gets `error Rhodium doesn't know <word>`, and the
 - `out <text>`: a line an app printed. It's cut at 2,000 characters, and a line break in it becomes a space.
 - `skipped <count>`: how many lines there was no room for, when apps print faster than the connection takes.
 
+### Longer answers
+
+An answer that gives something is `ok <size>`, in bytes. The computer then sends `next`, and gets a part of it in a `data` message, until
+it has them all. A part is as much as fits in a message. The next answer that gives something takes the place of one that wasn't
+finished.
+
+Rhodium's connection is served by the same thread that draws its desktop, and a send there waits for room. Asking for each part means
+there's never more than one on its way, so a computer that stops reading can't stop the desktop.
+
+### Using windows
+
+Each of these answers `ok`, or `error <reason>` when it can't be done. `<window>` is a number from `windows`, or `front`. Names are the
+ones in the window's document, and can have spaces, so they come last. An alert's buttons go by what they say.
+
+| The computer says | After a line feed | Does |
+| --- | --- | --- |
+| `windows` | | Gives a line for each window, the front one first |
+| `snapshot <window>` | | Gives what's in a window, a line for each thing |
+| `picture <window>` | | Gives a picture of it, in [QOI](https://qoiformat.org), as if nothing were over it. `picture screen` is the whole screen |
+| `press <window> <name>` | | Clicks a button, or chooses a menu item |
+| `fill <window> <name>` | The text | Clicks a field or an area, and types in place of what's there |
+| `append <window> <name>` | The text | The same, after what's there |
+| `type <window>` | The text | Types wherever the keyboard is. A line feed is Enter |
+| `choose <window> <name>` | The item, by its text or its name | Clicks something in a list or a grid |
+| `open <window> <name>` | The item | Double-clicks it |
+| `slide <window> <value> <name>` | | Drags a slider |
+| `click <window> <x> <y> <name>` | | Clicks a point in a region, from its top left corner |
+| `key <window> <key>` | | Presses a key, such as `7`, `Enter`, or `Ctrl+S` |
+| `printed` | | Gives the latest lines apps printed, up to 200, each in quotation marks |
+| `notifications` | | Gives what apps have said, a line each |
+
+- **What an app wrote is in quotation marks,** with its line breaks, quotation marks, and backslashes escaped as JSON has them. So a
+  line of a report is always Rhodium's own.
+- **Reading changes nothing.** The rest bring the window to the front, and close any menu or drawer that's open over it.
+- **A person comes first.** Nothing is used while someone there holds the mouse button down.
+- **Only apps' windows, alerts, and drawers can be reached.** Rhodium's own alerts and the dock aren't listed.
+
+The words in a report are for reading, and can change. A program that needs one part of it should ask for a command of its own.
+
 ## Limits
 
 | What | Most |
@@ -124,6 +165,8 @@ Something Rhodium doesn't know gets `error Rhodium doesn't know <word>`, and the
 | Saying nothing | 30 seconds |
 | An app | 256 files, and 16 MiB |
 | A path, or an app's name | 255 characters |
+| Typing in one message | 200 UTF-16 units. `append` and `type` carry on a longer text |
+| A text in a snapshot | 4,000 characters, and 200 items of a list |
 
 Rhodium checks a size before it makes room for it. An app is gathered in `/mnt/incoming`, and moves to `/mnt/user/apps` only when it's
 whole. If it's cut off or refused, the copy that was there stays.

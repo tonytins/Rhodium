@@ -238,7 +238,7 @@ or Delete, so they do nothing.
 
 [airo](airo/README.md) runs an app's tests on the same shell, app manager, and desktop session the kernel uses.
 `SimulatedSystem` puts them together in the kernel's place, and hands the session clicks and keys instead of a mouse and
-keyboard. Nothing is drawn.
+keyboard, through the same [`Automation/`](#vdb) vdb uses. Nothing is drawn.
 
 - **Each case has a disk of its own:** a temporary folder with a copy of `rootfs/system/`, deleted afterwards. A `FileRoot`
   makes it `/` to Lua, and takes away Lua's own ways to the computer's files. The kernel has no `FileRoot`.
@@ -259,7 +259,7 @@ Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rat
 
 ## vdb
 
-[vdb](vdb/README.md) sends apps to a running Rhodium, over [a protocol](vdb/protocol.md) of its own.
+[vdb](vdb/README.md) sends apps to a running Rhodium, and lets an agent use them, over [a protocol](vdb/protocol.md) of its own.
 
 | Part | Decides |
 | --- | --- |
@@ -269,11 +269,17 @@ Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rat
 | `VdbAccess` | Whether vdb is on, which computers are trusted, and which pairing is waiting for an answer |
 | `VdbInstall` | Whether an app arrived whole, and putting it in place |
 | `VdbApps`, in the desktop | Closing, opening, and what apps print, as an `IVdbHost` |
+| `VdbWindows`, in the desktop | Which windows a computer can reach, and what each command does with one |
 | `VdbQuestion`, in the desktop | The alert that asks whether to trust a computer |
 
 - **It listens only while the desktop shows and vdb is on.** `vdb on` and the `vdb` command work at the prompt too.
 - **It's read between frames, for 8 ms at most,** on the desktop's own thread. While an app is arriving, it waits up to 4 ms for the next
   piece, since Cosmos' network thread needs a turn to bring it.
+- **Nothing it does waits for the other side.** The computer asks for each part of a long answer, and a send that finds no room gives up
+  after a second.
+- **`Automation/`, in the desktop, uses windows by name,** for vdb and airo alike. `WindowUser` finds a control and checks that a person
+  could use it, and `DesktopHands` gives the session the clicks and keys. `WindowReport` puts a window into words, and `DesktopCamera`
+  draws one again off the screen.
 - **Everything but the socket is plain C#.** `VdbSession` is given bytes and the time, and gives bytes back, so a test can play a whole
   conversation, and does.
 - **Trust lasts until a restart,** as does Rhodium's own key, since the disk does too.

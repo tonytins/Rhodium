@@ -2,19 +2,20 @@ import ArgumentParser
 import Foundation
 import Logging
 import VdbKit
+import VdbMcp
 
-/// The `vdb` command: sends apps to a running Rhodium, over vdb/2.
+/// The `vdb` command: sends apps to a running Rhodium, and lets an agent use them, over vdb/2.
 @main
 struct Vdb: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "vdb",
-        abstract: "Sends apps to a running Rhodium.",
+        abstract: "Sends apps to a running Rhodium, and lets an agent use them.",
         discussion: """
             Rhodium listens while its desktop shows, once vdb on has been typed at its prompt. Under QEMU, ./run.sh --vdb \
             forwards its port, \(VdbProtocol.port), to this computer. Run vdb pair first, so that each trusts the other.
             """,
         version: "\(GitVersion.version) (\(VdbProtocol.version))",
-        subcommands: [Pair.self, Install.self, Launch.self, Log.self, Key.self]
+        subcommands: [Pair.self, Install.self, Launch.self, Log.self, Mcp.self, Key.self]
     )
 }
 
@@ -67,6 +68,7 @@ struct Pair: ParsableCommand {
 
     func run() throws {
         try Session.reporting {
+            Session.startLog(connection)
             let client = try Session.open(connection)
             defer { client.bye() }
             let key = try client.pair { code in
@@ -162,6 +164,40 @@ struct Log: ParsableCommand {
     }
 }
 
+struct Mcp: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        abstract: "Lets an agent use Rhodium, as a Model Context Protocol server.",
+        discussion: """
+            An agent runs this itself, and talks to it over standard input and output. It connects to Rhodium when the agent asks \
+            for something, and lets go after a few seconds, so other commands still work. Run vdb pair first.
+            """)
+
+    @OptionGroup var connection: ConnectionOptions
+
+    func run() throws {
+        Session.startLog(connection)
+        #if !os(Windows)
+        if isatty(FileHandle.standardInput.fileDescriptor) == 1 {
+            Session.status("This is for an agent to run. It's waiting for one's messages, until Ctrl+D.")
+        }
+        #endif
+
+        // Read apart from the work, so that an agent can call something off part way.
+        let input = McpInput()
+        Thread.detachNewThread {
+            while let line = readLine() { input.add(line) }
+            input.end()
+        }
+        let tools = RhodiumTools { [connection] in
+            // What apps print isn't asked for, and standard output is the agent's.
+            try Session.trusted(connection) { _ in }
+        }
+        McpServer(version: "\(GitVersion.version)", tools: tools).run(input) {
+            FileHandle.standardOutput.write(Data(($0 + "\n").utf8))
+        }
+    }
+}
+
 struct Key: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Prints this computer's public key, making one the first time.",
@@ -193,24 +229,39 @@ struct Key: ParsableCommand {
 enum Session {
     /// Runs something with a Rhodium that trusts this computer.
     static func connected(_ options: ConnectionOptions, _ body: (VdbClient) throws -> Void) throws {
-        let client = try open(options)
-        try client.connect(knownKey: VdbFiles.standard().pairedKey(at: options.address))
+        startLog(options)
+        let client = try trusted(options, output: print)
         defer { client.bye() }
         try body(client)
     }
 
-    static func open(_ options: ConnectionOptions) throws -> VdbClient {
+    /// Connects to a Rhodium that trusts this computer.
+    static func trusted(_ options: ConnectionOptions, output: @escaping (String) -> Void) throws -> VdbClient {
+        let client = try open(options, output: output)
+        try client.connect(knownKey: VdbFiles.standard().pairedKey(at: options.address))
+        return client
+    }
+
+    /// Sends what each side says to standard error, if it was asked for. It can only be done once.
+    static func startLog(_ options: ConnectionOptions) {
         LoggingSystem.bootstrap { label in
             var handler = StreamLogHandler.standardError(label: label)
             handler.logLevel = options.verbose ? .debug : .warning
             return handler
         }
+    }
+
+    // Written straight away, so each line shows as the app prints it.
+    private static func print(_ line: String) {
+        FileHandle.standardOutput.write(Data((line + "\n").utf8))
+    }
+
+    static func open(_ options: ConnectionOptions, output: @escaping (String) -> Void = { _ in }) throws -> VdbClient {
         let log = Logger(label: "vdb")
         return VdbClient(
             transport: try TCPConnection(host: options.host, port: options.port),
             own: try VdbFiles.standard().keyPair(),
-            // Written straight away, so each line shows as the app prints it.
-            output: { FileHandle.standardOutput.write(Data(($0 + "\n").utf8)) },
+            output: output,
             trace: { log.debug("\($0)") })
     }
 

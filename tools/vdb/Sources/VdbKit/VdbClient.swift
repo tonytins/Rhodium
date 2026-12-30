@@ -34,6 +34,9 @@ public final class VdbClient {
     private var transcript = ""
     private var channel: VdbChannel?
 
+    /// What Rhodium said it can do, once connected.
+    public private(set) var features: Set<String> = []
+
     /// - Parameters:
     ///   - own: This computer's key pair.
     ///   - once: A pair for this conversation alone, which only a test chooses.
@@ -123,7 +126,7 @@ public final class VdbClient {
 
     // Its first sealed message is what proves it has the private half of its key.
     private func begin(timeout: Double? = nil) throws {
-        _ = try answer(to: "this computer", timeout: timeout)
+        features = Set(try answer(to: "this computer", timeout: timeout).split(separator: " ").map(String.init))
     }
 
     // MARK: - Asking for things
@@ -164,13 +167,44 @@ public final class VdbClient {
         _ = try answer(to: "log")
     }
 
+    /// Asks for one of the things Rhodium said it can do, and gives what it answers, which can be nothing.
+    ///
+    /// - Parameter text: What to type, for the commands that do.
+    public func ask(_ command: String, _ argument: String = "", text: String? = nil) throws -> [UInt8] {
+        guard features.contains(command) else { throw VdbError.tooOld(command) }
+        // A line break would end the command, and start what's typed.
+        guard !argument.contains(where: \.isNewline) else { throw VdbError.refused("a name has no line breaks") }
+        try say(command + (argument.isEmpty ? "" : " " + argument) + (text.map { "\n" + $0 } ?? ""))
+        let answer = try answer(to: command)
+        guard !answer.isEmpty else { return [] }
+        guard let size = Int(answer), (0...VdbProtocol.mostAnswer).contains(size) else { throw VdbError.unexpected("ok \(answer)") }
+
+        // Rhodium only sends a part when it's asked, so one that's slow to read never holds it up.
+        var body: [UInt8] = []
+        body.reserveCapacity(size)
+        while body.count < size {
+            try say("next")
+            let part = try bytes(of: command)
+            guard !part.isEmpty, body.count + part.count <= size else { throw VdbError.unexpected("more than it said it would") }
+            body += part
+        }
+        return body
+    }
+
+    /// Finds out whether the connection has ended since it was last used.
+    public func check() throws {
+        while let said = try message(timeout: 0) {
+            guard try isOutput(Self.text(said)) else { throw VdbError.unexpected(Self.text(said)) }
+        }
+    }
+
     /// Passes on what apps print for a time, in seconds, or until the connection ends.
     public func follow(for seconds: Double?) throws {
         let end = seconds.map { Date().addingTimeInterval($0) }
         while true {
             let left = end?.timeIntervalSinceNow ?? .infinity
             guard left > 0 else { return }
-            if let said = try message(timeout: min(left, VdbProtocol.silenceLimit / 3)) {
+            if let said = try message(timeout: min(left, VdbProtocol.silenceLimit / 3)).map(Self.text) {
                 guard try !isOutput(said) else { continue }
                 throw VdbError.unexpected(said)
             }
@@ -188,7 +222,7 @@ public final class VdbClient {
 
     private func answer(to what: String, timeout: Double? = nil) throws -> String {
         let end = Date().addingTimeInterval(timeout ?? answerTimeout)
-        while let said = try message(timeout: end.timeIntervalSinceNow) {
+        while let said = try message(timeout: end.timeIntervalSinceNow).map(Self.text) {
             if try isOutput(said) { continue }
             if said == "ok" || said.hasPrefix("ok ") { return String(said.dropFirst(3)) }
             if said.hasPrefix("error ") { throw VdbError.refused(String(said.dropFirst(6))) }
@@ -196,6 +230,19 @@ public final class VdbClient {
         }
         throw VdbError.timedOut(what)
     }
+
+    // The next part of what an answer gives, as it is.
+    private func bytes(of what: String) throws -> [UInt8] {
+        let prefix = Array("data\n".utf8)
+        let end = Date().addingTimeInterval(answerTimeout)
+        while let said = try message(timeout: end.timeIntervalSinceNow) {
+            if said.starts(with: prefix) { return Array(said.dropFirst(prefix.count)) }
+            guard try isOutput(Self.text(said)) else { throw VdbError.unexpected(Self.text(said)) }
+        }
+        throw VdbError.timedOut(what)
+    }
+
+    private static func text(_ message: [UInt8]) -> String { String(decoding: message, as: UTF8.self) }
 
     // Also where the end is noticed, since either can come at any time.
     private func isOutput(_ said: String) throws -> Bool {
@@ -249,7 +296,7 @@ public final class VdbClient {
         }
     }
 
-    private func message(timeout: Double) throws -> String? {
+    private func message(timeout: Double) throws -> [UInt8]? {
         let end = Date().addingTimeInterval(timeout)
         while true {
             if waiting.count >= VdbChannel.lengthSize {
@@ -259,9 +306,8 @@ public final class VdbClient {
                 if waiting.count >= whole {
                     guard let opened = channel?.open(Array(waiting[VdbChannel.lengthSize..<whole])) else { throw VdbError.tampered }
                     waiting.removeSubrange(..<whole)
-                    let text = String(decoding: opened, as: UTF8.self)
-                    trace("< \(text)")
-                    return text
+                    trace("< \(opened.starts(with: Array("data\n".utf8)) ? "data, \(opened.count - 5) bytes" : Self.text(opened))")
+                    return opened
                 }
             }
             guard let bytes = try transport.receive(timeout: end.timeIntervalSinceNow) else { return nil }

@@ -2,7 +2,7 @@
 
 import PackageDescription
 
-// vdb: sends apps to a running Rhodium. It meets Rhodium only over the network, so docs/vdb/protocol.md is all they
+// vdb: sends apps to a running Rhodium, and lets an agent use them. It meets Rhodium only over the network, so docs/vdb/protocol.md is all they
 // share. These packages are approved for vdb alone.
 let package = Package(
     name: "vdb",
@@ -20,10 +20,13 @@ let package = Package(
     targets: [
         // What vdb/2 is, apart from the command line, so it can be tested.
         .target(name: "VdbKit", dependencies: [.product(name: "Crypto", package: "swift-crypto")]),
+        // What an agent can do with it, as a Model Context Protocol server.
+        .target(name: "VdbMcp", dependencies: ["VdbKit"]),
         .executableTarget(
             name: "vdb",
             dependencies: [
                 "VdbKit",
+                "VdbMcp",
                 .product(name: "ArgumentParser", package: "swift-argument-parser"),
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "GitVersion", package: "GitVersion"),
@@ -31,5 +34,6 @@ let package = Package(
             plugins: [.plugin(name: "GitVersionPlugin", package: "GitVersion")]
         ),
         .testTarget(name: "VdbKitTests", dependencies: ["VdbKit"]),
+        .testTarget(name: "VdbMcpTests", dependencies: ["VdbKit", "VdbMcp"]),
     ]
 )

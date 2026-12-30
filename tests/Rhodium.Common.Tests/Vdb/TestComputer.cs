@@ -115,6 +115,16 @@ internal sealed class TestHost(string root) : IVdbHost
 
     public string? LaunchProblem { get; set; }
 
+    public IReadOnlyList<string> Commands => ["windows", "fill"];
+
+    /// <summary>What it's asked for, and what it answers.</summary>
+    public List<(string Command, string Argument, string Text)> Asked { get; } = [];
+
+    public VdbAnswer Answer { get; set; } = VdbAnswer.Done;
+
+    /// <summary>What it answers instead, when that depends on what's asked.</summary>
+    public Func<string, string, string, VdbAnswer>? Answers { get; set; }
+
     public string IncomingFolder => $"{root}/incoming";
 
     public string AppsFolder => $"{root}/apps";
@@ -126,6 +136,12 @@ internal sealed class TestHost(string root) : IVdbHost
         if (CloseProblem is null)
             Closed.Add(identifier);
         return CloseProblem;
+    }
+
+    public VdbAnswer Do(string command, string argument, string text)
+    {
+        Asked.Add((command, argument, text));
+        return Answers?.Invoke(command, argument, text) ?? Answer;
     }
 
     public string? Launch(string app)

@@ -30,6 +30,7 @@ internal sealed class DesktopCommand(
     string desktopApp,
     Wallpapers wallpapers,
     VdbAccess vdb,
+    VdbApps reached,
     VdbListener listener,
     Func<Appearance> appearance,
     Func<bool> isStopping) : IShellCommand
@@ -82,6 +83,7 @@ internal sealed class DesktopCommand(
         }
 
         listener.Stop();
+        reached.Windows = null;
         KernelLog.InPlaceOfConsole = null;
         Console.Clear();
         if (failure is not null)
@@ -119,6 +121,7 @@ internal sealed class DesktopCommand(
         MouseManager.ResetScrollDelta();
         var opened = Stopwatch.GetTimestamp();
         var (x, y) = (-1, -1);
+        reached.Windows = new VdbWindows(session, windows, typeface, () => Stopwatch.GetElapsedTime(opened));
         KernelLog.WriteSerialLine($"The desktop opened at {canvas.Width} by {canvas.Height}.");
 
         // A command in a window can stop the system, which happens once this returns.

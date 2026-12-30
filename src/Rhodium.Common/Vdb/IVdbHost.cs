@@ -19,4 +19,16 @@ public interface IVdbHost
     /// <summary>Opens an app by its folder's name, or brings it forward.</summary>
     /// <returns>Why it couldn't, or <see langword="null"/>.</returns>
     string? Launch(string app);
+
+    /// <summary>
+    /// The commands <see cref="Do"/> knows, each one word. They're told to a computer as it connects, so it can tell what this Rhodium
+    /// can do without trying it.
+    /// </summary>
+    IReadOnlyList<string> Commands { get; }
+
+    /// <summary>Does something about the desktop that isn't an app to install or open.</summary>
+    /// <param name="command">One of <see cref="Commands"/>.</param>
+    /// <param name="argument">The rest of its line.</param>
+    /// <param name="text">What came after its line, which can be anything.</param>
+    VdbAnswer Do(string command, string argument, string text);
 }
