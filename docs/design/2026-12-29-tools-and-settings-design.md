@@ -44,7 +44,8 @@ what 0.3 adds, how vdb keeps its conversations private, and the order it's built
 | What's sent | Framed bytes | VentureOS's lines of base64 inside base64, which take 1.8 times the room. x64 can't spare it |
 | Trust in advance | The computer's public key, as Android and Fuchsia do | A secret shared by both, which anyone with a copy of the kernel could use |
 | MCP | By hand in vdb, over stdio | The official Swift package, a dependency for three methods |
-| Tabs | Joined buttons on the edge of a box | Folder tabs. Joined buttons match the toolbars |
+| How tabs look | Joined buttons on the edge of a box | Folder tabs. Joined buttons match the toolbars |
+| What tabs are | `<Tabs>`, which holds its own | Panes, chosen by a joined row. They'd conflict with a sidebar's |
 
 ## vdb
 
@@ -179,12 +180,15 @@ These are as the mockup has them. Each works by mouse and keyboard, in light and
 | `<Form>` | Rows of a name and its controls. Names keep to the right of their column, which is as wide as the longest | Tab, as usual |
 | `<Swatches>` | A row of colours to choose one of, each with a name | The arrows |
 | `<Scroll>` | A page that can be longer than its room, with the scroll bar lists have | Page Up, Page Down, and whatever Tab reaches comes into view |
-| Tabs | A joined row whose panes are in a box, with the row on its top edge. The chosen one is graphite | The arrows, once Tab is on the row |
+| `<Tabs>` | A box with a joined row of buttons on its top edge, one for each `<Tab>` it holds. The chosen one is graphite | The arrows, once Tab is on the row |
 
 Writing this changed three things from the main design:
 
-- **There's no `<Tab>`.** A joined row of buttons already switches panes. It gains `tabs="true"`, which draws the box, rather than
-  the format gaining a second way to do the same thing.
+- **`<Tabs>` holds its own `<Tab>`s, apart from panes.** A pane changes what the whole window shows, and tabs divide up one part of
+  it. One thing in a document chooses panes, so if tabs were panes, a window with a sidebar could never have them. Only a `<Tabs>`
+  switches its `<Tab>`s, and nothing else can name one. It can be in a pane, and there can be more than one. Places in a tab are
+  measured from its box. There are no tabs in tabs, and no panes in a tab. An earlier version of this plan had `tabs="true"` on a joined
+  row of buttons, which ran into this. Hudini's tabs are chosen from the toolbar, which can wait until an app needs it.
 - **`<Form>` only lays things out.** `default="true"` is already on the button that Enter presses, so Escape's gets
   `cancel="true"` beside it. The form doesn't name either.
 - **`<Swatches>` is new.** Nothing in the format could make the row of accents. A region can't be used from the keyboard.
@@ -307,7 +311,7 @@ ends the connection with nothing installed.
 
 ### Phase 4: Longer windows
 
-- `<Scroll>` and tabs, the same way. Settings' pages scroll when they need to.
+- `<Scroll>` and `<Tabs>`, the same way. Settings' pages scroll when they need to.
 - Notes.
 
 **Done when** someone can write, find, delete, and bring back a note, and a page longer than its window can be used from the
