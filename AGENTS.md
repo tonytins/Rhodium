@@ -34,11 +34,11 @@ the docs.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
   the whole shell together, and `Commands/` holds the commands built into it, and `Sessions/`
-  runs commands for windows, beside the desktop. `Scripting/` runs Lua and gives it the
+  runs commands for windows, and other slow work, beside the desktop. `Scripting/` runs Lua and gives it the
   `foundation` table, `Vdb/` is Rhodium's side of vdb, with its hashes and ciphers in `Cryptography/`, `Bundles/` reads and opens `.app` bundles, and `Processes/` keeps the running ones. `SystemPaths` says
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
-- `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
+- `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours, the accent rule, and the wallpaper, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
   undo, and the clipboard, `Windows/` the windows and alerts, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
@@ -64,7 +64,7 @@ the docs.
   writes itself, and runs the example in the guide to testing.
 - `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
-- `.agents/skills/` holds the guides to .NET and Cosmos.
+- `.agents/skills/` holds the guides to .NET, Cosmos, Swift, and Swift's documentation.
 
 Each .NET project gets a folder of its own under `src/`, or `tests/` for tests, with namespaces that start with `Rhodium`.
 List each one here in the change that adds it, with what it's for and what it may depend on.
@@ -113,6 +113,7 @@ cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time
 
 - Follow the `dotnet-guidelines` and `cosmos-gen3` skills in `.agents/skills`, and [.editorconfig](.editorconfig). Where
   they disagree with this file, this file wins.
+- vdb is written in Swift, and follows `swift-guidelines` the same way.
 - There's no JIT. Avoid reflection, `dynamic`, runtime code generation, and .NET APIs Cosmos doesn't implement. Prefer
   simple types, `Span<T>`, and explicit control flow.
 - Cosmos' documentation follows its latest release. Check that an API exists in the pinned version before using it, and

@@ -41,8 +41,7 @@ On Windows, Cosmos has [an installer](https://github.com/CosmosOS/Cosmos/release
 ## Where it comes from
 
 Rhodium starts over from [VentureOS](https://github.com/tonytins/VentureOS), by the same author. The parts that worked
-come across, and the interface format, the look, and the desktop's structure are rebuilt. To try something that boots
-today, try that.
+come across, and the interface format, the look, and the desktop's structure are rebuilt.
 
 ## Contributing
 

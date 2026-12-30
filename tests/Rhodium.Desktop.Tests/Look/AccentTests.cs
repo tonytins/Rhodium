@@ -54,6 +54,28 @@ public sealed class AccentTests
         }
     }
 
+    /// <summary>A checked box, a filled slider, and a progress bar have no words, so the accent has to show by itself.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatsFilledWithTheAccentShowsOnEveryAccent(bool isDark)
+    {
+        List<string> faint = [];
+        foreach (var color in Chosen())
+        {
+            DesktopLook look = new(new Appearance { IsDark = isDark, Accent = color });
+            foreach (var behind in (Color[])[look.Role(ColorRole.Panel), look.Box, look.Track])
+            {
+                // The edge is around it, and the middle is most of it. Either one is enough.
+                var ratio = Math.Max(Contrast.Between(look.AccentFace.Edge, behind), Contrast.Between(look.Accent.Middle, behind));
+                if (ratio < Contrast.ForShapes)
+                    faint.Add($"{color} on {behind} is {ratio:0.00} to 1.");
+            }
+        }
+
+        Assert.True(faint.Count == 0, $"{faint.Count}: {string.Join(' ', faint.Take(8))}");
+    }
+
     // The lightest and darkest a drawer's glass can come out, over any wallpaper.
     private static IEnumerable<Color> OnDrawer(DesktopLook look) =>
         [Paint.Over(Color.Black, look.DrawerGlass!.Value.Tint), Paint.Over(Color.White, look.DrawerGlass!.Value.Tint)];

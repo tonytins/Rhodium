@@ -41,7 +41,7 @@ public sealed class AppWindows(
     public FileRoot? Root { get; init; }
 
     /// <summary>How the desktop looks, for an app that changes it.</summary>
-    public LookSettings Look { get; init; } = new(new Wallpapers("", _ => null));
+    public LookSettings Look { get; init; } = new(new Wallpapers("", _ => null, _ => { }));
 
     /// <summary>Which computers can connect, and this machine's address, for an app that shows them. Left out, none ever can.</summary>
     public (VdbAccess Access, Func<string?> Address)? Vdb { get; init; }

@@ -274,13 +274,18 @@ public sealed class FramePainterTests
         int[] colours = [unchecked((int)0xFFFF0000), unchecked((int)0xFF00FF00), unchecked((int)0xFF0000FF)];
         Picture wide = new(90, 30, [.. Enumerable.Range(0, 90 * 30).Select(index => colours[index % 90 / 30])]);
 
-        painter.DrawPicture(wide.Covering(Size, Size, Color.White, new Color(0, 0, 0, 0)), new Rect(0, 0, Size, Size));
+        painter.DrawPicture(wide.Covering(Size, Size).Veiled(Color.White, new Color(0, 0, 0, 0)), new Rect(0, 0, Size, Size));
         Assert.All(pixels, pixel => Assert.Equal(colours[1], pixel));
 
         // A veil darkens it, what's clear shows the colour behind, and one far too long to scale is only that.
         Picture clear = new(1, 1, [0]);
-        Assert.Equal(Color.White.Packed, clear.Covering(4, 4, Color.White, new Color(0, 0, 0, 0)).Pixels[5]);
-        Assert.Equal(Color.Black.Packed, clear.Covering(4, 4, Color.White, Color.Black).Pixels[5]);
-        Assert.Equal(1024 * 768, new Picture(4096, 1, new int[4096]).Covering(1024, 768, Color.White, Color.Black).Pixels.Length);
+        Assert.Equal(Color.White.Packed, clear.Covering(4, 4).Veiled(Color.White, new Color(0, 0, 0, 0)).Pixels[5]);
+        Assert.Equal(Color.Black.Packed, clear.Covering(4, 4).Veiled(Color.White, Color.Black).Pixels[5]);
+        Assert.Equal(1024 * 768, new Picture(4096, 1, new int[4096]).Covering(1024, 768).Pixels.Length);
+
+        // Each part of a colour keeps its place, and is worked out as it is anywhere else.
+        Color veil = new(8, 12, 20, 82);
+        Color sea = new(10, 120, 230);
+        Assert.Equal(Paint.Over(sea, veil).Packed, new Picture(1, 1, [sea.Packed]).Veiled(Color.White, veil).Pixels[0]);
     }
 }

@@ -62,7 +62,8 @@ public final class McpServer {
             guard message != .null else { throw Problem(code: -32700, message: "That isn't JSON.") }
             let given = message["id"]
             switch given {
-            case .string, .integer: id = given!
+            case .string(let text)?: id = .string(text)
+            case .integer(let number)?: id = .integer(number)
             case nil: break
             default: throw Problem(code: -32600, message: "An id is a string or a whole number.")
             }

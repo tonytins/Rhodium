@@ -8,8 +8,8 @@ There are two implementations: `Rhodium.Common/Vdb` in C#, and `VdbKit` in Swift
 
 ## A connection
 
-Rhodium listens on TCP port 28455 while its desktop shows and vdb is on. It has one connection at a time, and tells a second
-one `error closing another vdb is connected`.
+Rhodium listens on TCP port 28455 while its desktop shows and vdb is on. It has one connection at a time. A second
+one waits up to a second for the first to end, and is then told `error closing another vdb is connected`.
 
 A connection starts with lines of text, and carries on in sealed messages. The computer speaks first.
 

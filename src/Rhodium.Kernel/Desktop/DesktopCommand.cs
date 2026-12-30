@@ -34,6 +34,8 @@ internal sealed class DesktopCommand(
     VdbListener listener,
     Func<bool> isStopping) : IShellCommand
 {
+    private readonly Backdrop backdrop = new(chosen.Wallpapers);
+
     public string Name => "desktop";
     public string Summary => "Show the desktop. Ctrl+Shift+Q leaves it.";
     public string Usage => "desktop [app...]";
@@ -112,7 +114,8 @@ internal sealed class DesktopCommand(
             (Path.GetFileNameWithoutExtension(paths.DesktopApp), AskForDesktopApp), appWindows.Notifications, vdb,
             page => appWindows.Ask(paths.SettingsApp, "/", page));
         VdbQuestion question = new(vdb, windows, dialogs);
-        session.Show(session.Look, chosen.Wallpapers.For(session.Look, canvas.Width, canvas.Height));
+        backdrop.Prepare(session.Look, canvas.Width, canvas.Height);
+        session.Show(session.Look, backdrop.Picture);
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
 
@@ -137,13 +140,10 @@ internal sealed class DesktopCommand(
 
             appWindows.Tick();
 
-            // Someone can change it from a window. Reading a wallpaper takes a moment, so it's only read again for that.
-            if (chosen.Current is var wanted && wanted != session.Look.Appearance)
-            {
-                var isSamePicture = wanted.Wallpaper == session.Look.Appearance.Wallpaper && wanted.IsDark == session.Look.Appearance.IsDark;
-                DesktopLook look = new(wanted);
-                session.Show(look, isSamePicture ? session.Wallpaper : chosen.Wallpapers.For(look, canvas.Width, canvas.Height));
-            }
+            // Someone can change it from a window. A new wallpaper follows once it has been read.
+            var look = chosen.Current == session.Look.Appearance ? session.Look : new DesktopLook(chosen.Current);
+            if (backdrop.Tick(look, canvas.Width, canvas.Height) || look != session.Look)
+                session.Show(look, backdrop.Picture);
 
             // Commands running in windows take their turns here, so what they print is drawn with the next frame.
             var isBusy = sessions.Tick();

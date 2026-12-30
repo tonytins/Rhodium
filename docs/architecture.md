@@ -123,11 +123,12 @@ An app can open a shell of its own, a `ShellSession`. It has the same commands b
 
 **Each command has a thread, and only one thread runs at a time.** Between frames, the desktop hands each command a turn of up to
 8 ms and waits until it's back. A command gives its turn up when Lua checks whether to stop, so nothing else in the system has to be
-safe with two threads. Three things follow from how Cosmos behaves:
+safe with two threads. Four things follow from how Cosmos behaves:
 
 - **Files can't be written by two threads at once.** Their contents come out wrong, which is why commands take turns.
 - **A finished thread's memory is never given back,** so threads are kept and used again. Eight commands at once is the most.
-- **Waiting on the network happens apart,** beside the desktop, one command at a time. It can't be interrupted, so stopping one
+- **Slow work that shares nothing happens apart,** at the same time as the desktop. Decoding a wallpaper does, through `BackgroundWork`.
+- **Waiting on the network happens apart** too, beside the desktop, one command at a time. It can't be interrupted, so stopping one
   leaves it to finish out of sight.
 
 A command written in C# doesn't give up its turn part way. Those are all quick.
@@ -177,6 +178,7 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `DesktopLook` | Every colour, corner, and size, from the `Appearance` someone chose |
 | `LookSettings` | Every setting of the look, and what each can be. `appearance` and Settings both ask it |
 | `Wallpapers` | Which pictures can go behind the windows, and how one covers the screen |
+| `Backdrop` | Which picture is behind the windows now, and which is being read to take its place |
 | `AppWindows` | Which windows are whose, when an app is finished, and when one that was asked for opens |
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
@@ -205,8 +207,9 @@ control with the keyboard comes first, then the buttons.
 - **The wheel** scrolls whatever is under the pointer, in any window, and leaves the order of the windows alone.
 - **Glass** is what's behind it, blurred, with a tint strong enough that what's on it reads over any wallpaper. `Frosting` keeps each
   blur and works it out again only when what's behind changes. A drawer's is worked out once, for where it comes to rest.
-- **A change to the look** made in a window shows with the next frame. A wallpaper is read then, or as the desktop opens, which takes
-  about half a second, and is kept at the size of the screen.
+- **A change to the look** made in a window shows with the next frame. A new wallpaper takes about half a second to read, so
+  `Backdrop` reads it beside the desktop, and the one before stays until it's ready. It keeps the picture at the size of the screen, and lays
+  the theme's veil over it, so another theme reads nothing. Only the first one is waited for, as the desktop opens.
 - **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.

@@ -65,9 +65,7 @@ public sealed class Picture
         : (Math.Max(1, (int)((long)Width * height / Height)), height);
 
     /// <summary>A copy that covers a screen, with what doesn't fit left off both sides alike.</summary>
-    /// <param name="behind">What shows where it's clear.</param>
-    /// <param name="veil">What's laid over it.</param>
-    internal Picture Covering(int width, int height, Color behind, Color veil)
+    internal Picture Covering(int width, int height)
     {
         var (across, down) = (long)Width * height > (long)Height * width
             ? ((int)(((long)Width * height + Height - 1) / Height), height)
@@ -75,31 +73,41 @@ public sealed class Picture
 
         // A long thin one would be enormous at that size, and there'd be nothing to see in it.
         if (!IsUsable(across, down))
-            return Plain(width, height, Paint.Over(behind, veil));
+            return new Picture(width, height, new int[width * height]);
 
         var scaled = (across, down) == (Width, Height) ? this : Scaled(across, down);
+        if ((across, down) == (width, height))
+            return scaled;
         var (left, top) = ((across - width) / 2, (down - height) / 2);
         var pixels = new int[width * height];
         for (var y = 0; y < height; y++)
-        {
-            var from = scaled.Pixels.AsSpan(((y + top) * across) + left, width);
-            var into = pixels.AsSpan(y * width, width);
-            for (var x = 0; x < width; x++)
-            {
-                var pixel = from[x];
-                Color color = new((byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel, (byte)(pixel >> 24));
-                into[x] = Paint.Over(Paint.Over(behind, color), veil).Packed;
-            }
-        }
-
-        return new Picture(width, height, pixels) { IsOpaque = true };
+            scaled.Pixels.AsSpan(((y + top) * across) + left, width).CopyTo(pixels.AsSpan(y * width));
+        return new Picture(width, height, pixels);
     }
 
-    private static Picture Plain(int width, int height, Color color)
+    /// <summary>A solid copy, with something behind it and something laid over it.</summary>
+    /// <param name="behind">What shows where it's clear.</param>
+    /// <param name="veil">What's laid over it.</param>
+    internal Picture Veiled(Color behind, Color veil)
     {
-        var pixels = new int[width * height];
-        pixels.AsSpan().Fill(color.Packed);
-        return new Picture(width, height, pixels) { IsOpaque = true };
+        // Where nothing shows through, each part of a pixel only depends on itself, so all it can become is worked out once.
+        Span<int> red = stackalloc int[256], green = stackalloc int[256], blue = stackalloc int[256];
+        for (var value = 0; value < 256; value++)
+        {
+            var color = Paint.Over(new Color((byte)value, (byte)value, (byte)value), veil);
+            (red[value], green[value], blue[value]) = (color.Red << 16, color.Green << 8, color.Blue);
+        }
+
+        var pixels = new int[Pixels.Length];
+        for (var index = 0; index < pixels.Length; index++)
+        {
+            var pixel = Pixels[index];
+            if ((pixel >>> 24) != 255)
+                pixel = Paint.Over(behind, new Color((byte)(pixel >> 16), (byte)(pixel >> 8), (byte)pixel, (byte)(pixel >> 24))).Packed;
+            pixels[index] = (255 << 24) | red[(pixel >> 16) & 0xFF] | green[(pixel >> 8) & 0xFF] | blue[pixel & 0xFF];
+        }
+
+        return new Picture(Width, Height, pixels) { IsOpaque = true };
     }
 
     /// <summary>A copy at another size, where each pixel is the average of those it covers, so a small icon stays smooth.</summary>

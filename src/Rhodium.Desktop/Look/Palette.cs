@@ -31,6 +31,9 @@ internal sealed record Palette
     public required Color Sidebar { get; init; }
     public required Color Box { get; init; }
     public required Color BoxEdge { get; init; }
+
+    /// <summary>The edge of something without words, such as an empty checkbox, which a button's is too faint for.</summary>
+    public required Color ShapeEdge { get; init; }
     public required Color Track { get; init; }
     public required Color TrackEdge { get; init; }
 
@@ -85,6 +88,7 @@ internal sealed record Palette
         Sidebar = Hex(0xE7E9ED),
         Box = Hex(0xE2E4E9),
         BoxEdge = Hex(0xB9BDC6),
+        ShapeEdge = Hex(0x6A6E79),
         Track = Hex(0xCBCFD7),
         TrackEdge = Hex(0x8A8E98),
         Thumb = (Hex(0xFDFDFE), Hex(0xE6E8ED), Hex(0x6A6E79)),
@@ -132,6 +136,7 @@ internal sealed record Palette
         Sidebar = Hex(0x20232A),
         Box = Hex(0x1F2229),
         BoxEdge = Hex(0x14161B),
+        ShapeEdge = Hex(0x7C8290),
         Track = Hex(0x111318),
         TrackEdge = Hex(0x424651),
         Thumb = (Hex(0x6A7080), Hex(0x606674), Hex(0x16181E)),

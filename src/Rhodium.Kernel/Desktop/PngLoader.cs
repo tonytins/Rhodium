@@ -1,5 +1,6 @@
 using Cosmos.Kernel.System.Graphics;
 using Rhodium.Desktop.Drawing;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Kernel.Desktop;
 
@@ -8,7 +9,12 @@ namespace Rhodium.Kernel.Desktop;
 internal static class PngLoader
 {
     /// <summary>Reads a picture, or says on the serial port why it couldn't, since the desktop has the screen.</summary>
-    public static Picture? Load(string path)
+    public static Picture? Load(string path) => Load(path, isApart: false);
+
+    /// <summary>The same, with the slow part done beside the desktop when it's called from background work.</summary>
+    public static Picture? LoadApart(string path) => Load(path, isApart: true);
+
+    private static Picture? Load(string path, bool isApart)
     {
         try
         {
@@ -17,7 +23,7 @@ internal static class PngLoader
             if (Picture.PngSize(file, out var problem) is not { } size)
                 return Fail(path, problem);
 
-            Png png = new(file);
+            var png = isApart ? BackgroundWork<Png>.Apart(() => new Png(file)) : new Png(file);
             return (png.Width, png.Height) == size && png.RawData is { } pixels
                 ? new Picture(size.Width, size.Height, pixels)
                 : Fail(path, "it doesn't decode to the size it says");

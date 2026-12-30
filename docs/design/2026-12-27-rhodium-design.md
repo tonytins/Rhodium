@@ -1,6 +1,6 @@
 # Rhodium
 
-**Status:** agreed; the parts for 0.1 and 0.2 are built, and [the architecture](../architecture.md) says how they work. **For:** 0.1 to 0.6.
+**Status:** agreed; the parts for 0.1 to 0.3 are built, and [the architecture](../architecture.md) says how they work. **For:** 0.1 to 0.6.
 **Date:** 2026-12-27, with the look of the desktop's parts, the pinstripes, the drawer, and the order of releases settled
 2026-12-29.
 
@@ -230,6 +230,7 @@ These values, and those below, came from mockups Tony Bark reviewed. They're a s
 | Sidebar | `#E7E9ED` | `#20232A` |
 | Line | `#C8CBD2` | `#3D414C` |
 | Window edge | `#797D87` | `#07090D` |
+| Shape edge | `#6A6E79` | `#7C8290` |
 | Field, and its edge | `#FFFFFF`, `#8A8E98` | `#121419`, `#4A4F5B` |
 | Slider track, and its edge | `#CBCFD7`, `#8A8E98` | `#111318`, `#424651` |
 | Readout, its text, and its edge | `#DFE2E7`, `#1C1C1F`, `#858993` | `#15171C`, `#F1F2F5`, `#4A4F5B` |
@@ -243,6 +244,9 @@ to 1 on dark mode's alternate button, so it never goes there.
 
 The scroll bar's thumb has colours of its own because the standard button's are too faint on the track. Its edge in light,
 and its face in dark, reach 3 to 1.
+
+The shape edge goes round what has no words and no accent: an empty checkbox, a slider's knob, and a swatch. It reaches 3 to 1
+on every surface they sit on. The window edge is nearly black in dark, so an empty checkbox couldn't be made out with it.
 
 ### Buttons
 

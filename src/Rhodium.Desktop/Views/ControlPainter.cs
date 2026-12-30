@@ -327,7 +327,7 @@ internal readonly struct ControlPainter(
 
         var face = checkbox.IsDisabled ? look.Disabled
             : checkbox.IsChecked && isFront ? look.AccentFace
-            : checkbox.IsDown ? look.Alternate : look.Standard;
+            : (checkbox.IsDown ? look.Alternate : look.Standard) with { Edge = look.ShapeEdge };
         painter.Fill(box, corners, new Paint(face.Edge));
         painter.Fill(box.Inset(1), corners.Inset(1), face.Paint);
         if (checkbox.IsChecked)
@@ -409,7 +409,7 @@ internal readonly struct ControlPainter(
             }
 
             var color = look.Resolve(swatches.Items[index].Color!.Value);
-            painter.Fill(place, round, new Paint(look.WindowEdge));
+            painter.Fill(place, round, new Paint(look.ShapeEdge));
             painter.Fill(place.Inset(1), round.Inset(1), new Paint(swatches.IsDisabled ? Paint.Mix(color, Role(ColorRole.Panel), 140) : color));
             if (isChosen)
                 CheckMark.Draw(painter, place.X + ((Size - CheckMark.Width) / 2), place.Y + 3, InkOn(color));
@@ -473,7 +473,7 @@ internal readonly struct ControlPainter(
 
         Rect knob = new(knobX - (Knob / 2), middle - (Knob / 2), Knob, Knob);
         var round = Corners.All((Knob + 1) / 2);
-        var face = slider.IsDisabled || !isFront ? look.Disabled : slider.IsHeld ? look.Alternate : look.Standard;
+        var face = slider.IsDisabled || !isFront ? look.Disabled : (slider.IsHeld ? look.Alternate : look.Standard) with { Edge = look.ShapeEdge };
         if (HasKeyboard(slider))
         {
             DrawRingAround(knob, round);

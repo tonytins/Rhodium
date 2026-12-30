@@ -1,6 +1,7 @@
 # The 0.3 tools and settings
 
-**Status:** agreed, and phases 1 to 4 are built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+**Status:** built, and documented in [the architecture](../architecture.md), [the format's spec](../interface/README.md), and
+[vdb's guide](../vdb/README.md). **For:** 0.3, Lyra. **Date:** 2026-12-29.
 
 0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
 need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
@@ -312,9 +313,9 @@ ends the connection with nothing installed.
 **Found out:**
 
 - **Reading the wallpapers was slow.** Settings' Wallpaper page held the desktop up for two seconds and used 90 MB to show four small
-  pictures. Each wallpaper now ships with a small copy, and the page opens at once. Choosing one still takes up to a second.
-- **Changing the theme reads the wallpaper again,** since its veil changes. That holds the desktop up for about half a second, and a click
-  made in that time is lost.
+  pictures. Each wallpaper now ships with a small copy, and the page opens at once. Choosing one still took up to a second, until phase 5.
+- **Changing the theme reads the wallpaper again,** since its veil changes. That held the desktop up for about half a second, and a click
+  made in that time was lost, until phase 5.
 - **vdb's keys moved the mouse.** A key it pressed put the pointer back where it had last clicked, so an open menu followed the person's mouse
   when it came back. Keys now leave it alone.
 
@@ -368,6 +369,18 @@ keyboard.
 
 **Done when** 0.3 is: an agent can send an app to a running Rhodium, use it, and see the result, and someone can change the look in
 Settings and write a note.
+
+**Found out:**
+
+- **An empty checkbox could hardly be seen in dark.** Its edge was the window's, which is nearly black. A slider's knob and the swatches
+  had the same edge. All three now have one that reaches 3 to 1.
+- **A new wallpaper no longer holds the desktop up.** It's read beside the desktop, and the one before stays until it's ready. The longest wait
+  for an answer from the desktop went from up to a second to under a fifth of one. Another theme doesn't read the wallpaper again.
+- **A vdb command straight after another was sometimes refused,** since it arrived before word that the last one had ended. A
+  second connection now waits up to a second for the first to go.
+- **A hundred of each control is slow, and works.** The window opens in about a quarter of a second and takes about 64 ms a frame on x64, and
+  everything in it can be reached from the keyboard.
+- **A hundred tabs in one row drew a dashed line,** from labels with no room. A label that can't fit at all isn't drawn.
 
 ## How it's checked
 

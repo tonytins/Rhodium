@@ -16,7 +16,7 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
     {
         foreach (var file in (string[])["Sea.png", "hills.PNG", "notes.txt"])
             File.WriteAllText(Path.Combine(folder, file), "");
-        look = new LookSettings(new Wallpapers(folder, _ => null));
+        look = new LookSettings(new Wallpapers(folder, _ => null, _ => { }));
         command = new AppearanceCommand(look);
     }
 

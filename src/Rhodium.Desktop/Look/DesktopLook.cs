@@ -129,6 +129,9 @@ public sealed class DesktopLook
     /// <summary>What's behind every second row of a list.</summary>
     public Color AlternateRow => palette.AlternateRow;
 
+    /// <summary>The edge of something without words, such as an empty checkbox or a slider's knob.</summary>
+    public Color ShapeEdge => palette.ShapeEdge;
+
     /// <summary>What a slider's knob and a scroll bar's thumb move along.</summary>
     public Color Track => palette.Track;
 

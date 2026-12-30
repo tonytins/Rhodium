@@ -51,7 +51,7 @@ internal sealed class SimulatedSystem : IDisposable
         SimulatedSystemInfo info = new(version, disk.Root);
         DesktopText text = new(StringTables.Shared(paths.Strings), log);
         Dialogs dialogs = new(windows, new RoughTypeface(), text, version.Number);
-        LookSettings look = new(new Wallpapers(paths.Wallpapers, _ => null));
+        LookSettings look = new(new Wallpapers(paths.Wallpapers, _ => null, _ => { }));
 
         // Nothing listens for a computer here, but what turns it on and off works.
         VdbAccess vdb = new(RandomNumberGenerator.Fill);

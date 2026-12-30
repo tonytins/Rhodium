@@ -147,6 +147,20 @@ public sealed class DesktopLookTests
         Assert.True(thumb >= Contrast.ForShapes, $"The thumb is {thumb:0.00} to 1 on its track.");
     }
 
+    /// <summary>An empty checkbox, a slider's knob, and a swatch have no words, so their edges have to show.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AControlWithoutWordsHasAnEdgeThatShows(bool isDark)
+    {
+        DesktopLook look = new(new Appearance { IsDark = isDark });
+        foreach (var behind in (Color[])[look.Role(ColorRole.Panel), look.Box, look.Sidebar, look.Pane, look.Drawer])
+        {
+            var ratio = Contrast.Between(look.ShapeEdge, behind);
+            Assert.True(ratio >= Contrast.ForShapes, $"The edge on {behind} is {ratio:0.00} to 1.");
+        }
+    }
+
     [Fact]
     public void TheMarkOnASwatchReadsOnEveryColour()
     {

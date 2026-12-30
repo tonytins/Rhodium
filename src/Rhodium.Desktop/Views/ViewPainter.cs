@@ -120,7 +120,12 @@ internal static class ViewPainter
     internal static void DrawLabel(IPainter painter, Rect area, string text, ITypeface typeface, int size, Color color)
     {
         var label = TextLines.Break(text, area.Width - 8, size, TextOverflow.Shorten, typeface)[0];
-        var x = area.X + ((area.Width - typeface.Measure(label, size) - 1) / 2);
+        var width = typeface.Measure(label, size) + 1;
+
+        // Squeezed to less than the mark for what's missing, it would only be drawn over its neighbours.
+        if (width > area.Width)
+            return;
+        var x = area.X + ((area.Width - width) / 2);
         var y = area.Y + ((area.Height - typeface.LineHeight(size)) / 2);
         painter.DrawText(label, x, y, size, isBold: true, color, typeface);
     }

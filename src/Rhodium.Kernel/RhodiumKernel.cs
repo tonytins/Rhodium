@@ -120,7 +120,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
         Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
         NotificationCenter notifications = new(() => system.WallClock.Now);
-        LookSettings look = new(new Wallpapers(paths.Wallpapers, PngLoader.Load));
+        LookSettings look = new(new Wallpapers(paths.Wallpapers, PngLoader.LoadApart, KernelLog.WriteSerialLine));
         AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings)
         {
             LoadPicture = PngLoader.Load,

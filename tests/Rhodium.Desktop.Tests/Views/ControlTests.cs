@@ -1,4 +1,6 @@
+using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Views.Controls;
 using Rhodium.Interface.Documents;
@@ -789,6 +791,17 @@ public sealed class ControlTests
         Assert.InRange(last.Bottom, 0, 100);
         Press(DesktopKey.Home);
         Assert.InRange(view.AreaOf(Named<ListElement>("all"), 0).Y, 0, 100);
+    }
+
+    [Fact]
+    public void ALabelWithNoRoomIsntDrawnOverItsNeighbours()
+    {
+        Show($"""<Tabs name="tabs" x="10" right="10" y="10" height="120">{string.Concat(Enumerable.Range(0, 100).Select(number => $"<Tab text='Tab {number}'/>"))}</Tabs>""");
+        RecordingPainter painter = new();
+
+        ViewPainter.Draw(painter, new DesktopLook(new Appearance()), view, new Rect(0, 0, 300, 200), isFront: true);
+
+        Assert.Empty(painter.Texts);
     }
 
     private const string Tabs = """

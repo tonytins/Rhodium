@@ -1,12 +1,14 @@
 using Rhodium.Desktop.Drawing;
+using Rhodium.Shell.Sessions;
 
 namespace Rhodium.Desktop.Look;
 
 /// <summary>The pictures that can go behind the windows: each PNG in a folder, called what its file is.</summary>
 /// <param name="folder">The folder they're in.</param>
 /// <param name="load">Reads one from its full path, or gives <see langword="null"/> when it can't, having said why.</param>
+/// <param name="report">Hears about one that was read and still couldn't be used.</param>
 /// <remarks>From VentureOS's WallpaperCatalog.</remarks>
-public sealed class Wallpapers(string folder, Func<string, Picture?> load)
+public sealed class Wallpapers(string folder, Func<string, Picture?> load, Action<string> report)
 {
     private const string Extension = ".png";
 
@@ -36,14 +38,21 @@ public sealed class Wallpapers(string folder, Func<string, Picture?> load)
         return File.Exists(small) ? small : PathOf(name);
     }
 
-    /// <summary>Reads the one that was chosen and makes it cover a screen. It isn't kept, so ask once.</summary>
-    /// <returns><see langword="null"/> when none was chosen, or it can't be read, and the plain backdrop shows.</returns>
-    public Picture? For(DesktopLook look, int width, int height)
+    /// <summary>Reads one, and makes it cover a screen. It isn't kept, so ask once.</summary>
+    /// <returns><see langword="null"/> when it can't be read or made to fit, which has been reported.</returns>
+    internal Picture? Read(string name, int width, int height)
     {
-        ArgumentNullException.ThrowIfNull(look);
-        return look.Appearance.Wallpaper is { } name
-            ? load(PathOf(name))?.Covering(width, height, look.Backdrop, look.Veil)
-            : null;
+        try
+        {
+            var picture = load(PathOf(name));
+            return BackgroundWork<Picture?>.Apart(() => picture?.Covering(width, height));
+        }
+        catch (Exception exception)
+        {
+            // The desktop does without a wallpaper sooner than close over one.
+            report($"{PathOf(name)} couldn't be used as the wallpaper: {exception.Message}");
+            return null;
+        }
     }
 
     private string PathOf(string name) => $"{folder}/{name}{Extension}";

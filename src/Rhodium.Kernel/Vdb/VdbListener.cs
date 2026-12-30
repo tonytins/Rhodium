@@ -25,10 +25,15 @@ internal sealed class VdbListener(VdbAccess access, IVdbHost host, HeldOutput ou
     // How long a write can wait for room. A computer that has stopped reading leaves none, and is let go rather than waited for.
     private static readonly TimeSpan LongestWrite = TimeSpan.FromSeconds(1);
 
+    // How long a second connection waits for the first to end. A command right after another can arrive before word that the other
+    // has gone.
+    private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(1);
+
     private readonly byte[] buffer = new byte[4096];
     private TcpListener? listener;
     private Connection? connection;
     private TimeSpan heard;
+    private TimeSpan? waitingSince;
 
     private sealed record Connection(TcpClient Client, NetworkStream Stream, VdbSession Session);
 
@@ -80,9 +85,18 @@ internal sealed class VdbListener(VdbAccess access, IVdbHost host, HeldOutput ou
         if (listener is null && !Listen())
             return false;
 
-        if (access.IsOn && listener!.Pending())
-            Accept();
         var isBusy = connection is { } open && Serve(open);
+        if (!access.IsOn || !listener!.Pending())
+        {
+            waitingSince = null;
+        }
+        else if (connection is null || Now - (waitingSince ??= Now) >= LongestWait)
+        {
+            waitingSince = null;
+            Accept();
+            isBusy = true;
+        }
+
         if (!access.IsOn && connection is null)
             Stop();
         return isBusy;
