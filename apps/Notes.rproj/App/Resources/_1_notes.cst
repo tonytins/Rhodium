@@ -1,0 +1,30 @@
+// Notes' words. %s is filled in.
+
+// Menus and buttons.
+new ^New^
+newNote ^New Note^
+delete ^Delete^
+deleteNote ^Delete Note^
+undoDelete ^Undo Delete^
+refresh ^Refresh^
+
+// What a note is called before it says anything, when its first line can't be a file's name, and when there's one already.
+untitled ^New Note^
+unnamed ^Note^
+numbered ^%s %s^
+hint ^A note is called by its first line.^
+
+// The line at the bottom.
+lasts ^Notes last until Rhodium restarts.^
+deleted ^Deleted %s.^
+notSaved ^%s isn't saved: %s^
+notDeleted ^%s couldn't be deleted: %s^
+notRead ^%s can't be read: %s^
+tooBig ^%s is too big for Notes^
+notText ^%s isn't text^
+
+// Closing with something that couldn't be saved.
+closeTitle ^Close Notes?^
+closeText ^%s isn't saved, and would be lost.^
+close ^Close^
+keepOpen ^Keep Open^

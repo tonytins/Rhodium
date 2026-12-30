@@ -21,6 +21,10 @@ internal static class ViewPainter
 
             painter.Clip = clip.Intersect(view.PartOf(element).Offset(area.X, area.Y));
             var place = view.AreaOf(element).Offset(area.X, area.Y);
+
+            // Most of a long page is out of sight. A focus ring goes a little past what it's around.
+            if ((place.Y - 3 >= painter.Clip.Bottom || place.Bottom + 3 <= painter.Clip.Y) && element is not TextElement { Height: not null })
+                continue;
             var own = look.For((element as LabelledElement)?.Style);
             if (element is TextElement text)
                 DrawText(painter, own, text, view.TextOf(text), place);
@@ -66,7 +70,7 @@ internal static class ViewPainter
         }
     }
 
-    private static void DrawBox(IPainter painter, DesktopLook look, Rect area)
+    internal static void DrawBox(IPainter painter, DesktopLook look, Rect area)
     {
         painter.Fill(area, look.ControlCorners, new Paint(look.BoxEdge));
         painter.Fill(area.Inset(1), look.ControlCorners.Inset(1), new Paint(look.Box));
@@ -98,10 +102,7 @@ internal static class ViewPainter
         }
 
         var face = FaceOf(look, view, button, isFront);
-        painter.Fill(area, corners, new Paint(face.Edge));
-        painter.Fill(area.Inset(1), corners.Inset(1), view.IsDown(button) ? Pushed(face.Paint) : face.Paint);
-
-        SquareJoins(painter, button, area, face, view.IsDown(button));
+        DrawKey(painter, corners, area, face, button.Joins, view.IsDown(button));
 
         if (button.Symbol is { } symbol)
         {
@@ -111,24 +112,36 @@ internal static class ViewPainter
             return;
         }
 
-        var typeface = DesktopLook.Font(button.Style, painter.Typeface);
-        var size = DesktopLook.Size(button.Style?.FontSize);
-        var room = area.Width - 8;
-        var label = TextLines.Break(view.TextOf(button), room, size, TextOverflow.Shorten, typeface)[0];
+        DrawLabel(
+            painter, area, view.TextOf(button), DesktopLook.Font(button.Style, painter.Typeface), DesktopLook.Size(button.Style?.FontSize), face.Text);
+    }
+
+    /// <summary>Draws what a button says in the middle of it, shortened if it has to be.</summary>
+    internal static void DrawLabel(IPainter painter, Rect area, string text, ITypeface typeface, int size, Color color)
+    {
+        var label = TextLines.Break(text, area.Width - 8, size, TextOverflow.Shorten, typeface)[0];
         var x = area.X + ((area.Width - typeface.Measure(label, size) - 1) / 2);
         var y = area.Y + ((area.Height - typeface.LineHeight(size)) / 2);
-        painter.DrawText(label, x, y, size, isBold: true, face.Text, typeface);
+        painter.DrawText(label, x, y, size, isBold: true, color, typeface);
+    }
+
+    /// <summary>Draws a button with nothing on it, square where it joins another.</summary>
+    internal static void DrawKey(IPainter painter, Corners corners, Rect area, Face face, (bool Left, bool Right) joins, bool isDown)
+    {
+        painter.Fill(area, corners, new Paint(face.Edge));
+        painter.Fill(area.Inset(1), corners.Inset(1), isDown ? Pushed(face.Paint) : face.Paint);
+        SquareJoins(painter, joins, area, face, isDown);
     }
 
     // Where it joins another, its corners are filled in, so the two share a straight edge.
-    private static void SquareJoins(IPainter painter, ButtonElement button, Rect area, Face face, bool isDown)
+    private static void SquareJoins(IPainter painter, (bool Left, bool Right) joins, Rect area, Face face, bool isDown)
     {
         const int Corner = 5;
         var clip = painter.Clip;
         foreach (var end in (ReadOnlySpan<Rect>)
             [
-                button.Joins.Left ? area with { Width = Corner } : default,
-                button.Joins.Right ? area with { X = area.Right - Corner, Width = Corner } : default,
+                joins.Left ? area with { Width = Corner } : default,
+                joins.Right ? area with { X = area.Right - Corner, Width = Corner } : default,
             ])
         {
             painter.Clip = clip.Intersect(end);

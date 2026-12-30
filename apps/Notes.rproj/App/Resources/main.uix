@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The notes down the side, and the text of one beside them. -->
+<Interface version="1">
+  <Window width="340" height="292" resizable="true" minWidth="260" minHeight="160"/>
+
+  <String name="new" table="1" key="new"/>
+  <String name="newNote" table="1" key="newNote"/>
+  <String name="delete" table="1" key="delete"/>
+  <String name="deleteNote" table="1" key="deleteNote"/>
+  <String name="undoDelete" table="1" key="undoDelete"/>
+  <String name="refresh" table="1" key="refresh"/>
+  <String name="hint" table="1" key="hint"/>
+  <String name="lasts" table="1" key="lasts"/>
+
+  <Style name="note" textColor="secondaryText" fontSize="caption"/>
+
+  <Menu role="file">
+    <MenuItem name="newNote" string="newNote" shortcut="Ctrl+N"/>
+    <MenuSeparator/>
+    <MenuItem name="deleteNote" string="deleteNote" shortcut="Ctrl+D"/>
+    <MenuItem name="undoDelete" string="undoDelete" shortcut="Ctrl+Shift+D"/>
+  </Menu>
+  <Menu role="view">
+    <MenuItem name="refresh" string="refresh" shortcut="Ctrl+R"/>
+  </Menu>
+
+  <Toolbar>
+    <Button name="new" string="new"/>
+    <Button name="delete" string="delete"/>
+  </Toolbar>
+
+  <Sidebar width="150">
+    <List name="notes"/>
+  </Sidebar>
+
+  <TextArea name="text" x="0" right="0" y="0" bottom="37" frame="false" placeholderString="hint"/>
+  <Text name="says" x="10" right="130" bottom="11" string="lasts" style="note" overflow="shorten"/>
+  <Button name="undo" right="20" bottom="5" width="104" string="undoDelete"/>
+</Interface>

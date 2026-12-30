@@ -144,6 +144,38 @@ public sealed record RowElement : InterfaceElement
     public required IReadOnlyList<InterfaceElement> Children { get; init; }
 }
 
+/// <summary><c>&lt;Scroll&gt;</c>, a column that can be longer than its room.</summary>
+public sealed record ScrollElement : InterfaceElement
+{
+    /// <summary>The room around what it holds, unless it says.</summary>
+    public const int DefaultPadding = 12;
+
+    public int Spacing { get; init; } = StackElement.DefaultSpacing;
+
+    public int Padding { get; init; } = DefaultPadding;
+
+    public required IReadOnlyList<InterfaceElement> Children { get; init; }
+}
+
+/// <summary><c>&lt;Tabs&gt;</c>, a box that shows one of its tabs at a time, with a button for each on its top edge.</summary>
+/// <remarks>Its items are its tabs' names and labels, so it's chosen from as anything else is.</remarks>
+public sealed record TabsElement : ChoiceElement
+{
+    public required IReadOnlyList<TabElement> Tabs { get; init; }
+}
+
+/// <summary><c>&lt;Tab&gt;</c>, what a <c>&lt;Tabs&gt;</c> shows while it's chosen.</summary>
+public sealed record TabElement : InterfaceElement
+{
+    /// <summary>What code hears when it's chosen, or <see langword="null"/>. As with an item, it's only told from its neighbours'.</summary>
+    public string? Key { get; init; }
+
+    public required string Text { get; init; }
+
+    /// <summary>What's in it. Each has a place of its own, measured from the room inside the box.</summary>
+    public required IReadOnlyList<InterfaceElement> Children { get; init; }
+}
+
 /// <summary><c>&lt;Pane&gt;</c>, a page of the window that shows while the item for it is chosen.</summary>
 public sealed record PaneElement : InterfaceElement
 {

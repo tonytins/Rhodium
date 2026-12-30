@@ -42,7 +42,8 @@ internal sealed class ScrollBar
         }
     }
 
-    private int Furthest => Math.Max(0, content - room);
+    /// <summary>The furthest down it goes.</summary>
+    public int Furthest => Math.Max(0, content - room);
 
     private int ThumbLength =>
         Math.Min(Track.Height, Math.Max(LeastThumb, (int)((long)Track.Height * room / Math.Max(1, content))));

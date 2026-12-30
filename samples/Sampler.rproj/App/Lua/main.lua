@@ -138,6 +138,19 @@ local function setUpChoices(window)
   end)
 end
 
+local function setUpLonger(window)
+  window:setItems("longKind", shapes)
+  window:setItems("longShapes", shapes)
+  for _, name in ipairs({ "tabs", "corner", "longBold", "longKind", "longLevel", "longShapes", "longEnd" }) do
+    window:on(name, function(event) window:setText("longerSays", name .. " " .. event.kind) end)
+  end
+  window:on("lockTabs", function()
+    local isLocked = not window:checked("lockTabs")
+    window:setChecked("lockTabs", isLocked)
+    window:setDisabled("tabs", isLocked)
+  end)
+end
+
 local function setUpDrawing(window)
   local dots = {}
 
@@ -230,6 +243,7 @@ local function open()
   setUpOutput(window)
   setUpValues(window)
   setUpChoices(window)
+  setUpLonger(window)
   setUpDrawing(window)
 
   local function ask()

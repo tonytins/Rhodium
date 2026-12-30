@@ -140,7 +140,7 @@ ones in the window's document, and can have spaces, so they come last. An alert'
 | `fill <window> <name>` | The text | Clicks a field or an area, and types in place of what's there |
 | `append <window> <name>` | The text | The same, after what's there |
 | `type <window>` | The text | Types wherever the keyboard is. A line feed is Enter |
-| `choose <window> <name>` | The item, by its text or its name | Clicks something in a list, a grid, a popup, or swatches |
+| `choose <window> <name>` | The item, by its text or its name | Clicks something in a list, a grid, a popup, swatches, or tabs |
 | `open <window> <name>` | The item | Double-clicks something in a list or a grid |
 | `slide <window> <value> <name>` | | Drags a slider |
 | `click <window> <x> <y> <name>` | | Clicks a point in a region, from its top left corner |

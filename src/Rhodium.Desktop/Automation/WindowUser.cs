@@ -47,6 +47,8 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
         if (x < 0 || x >= width || y < 0 || y >= height)
             throw new WindowUseException($"{x}, {y} is outside \"{name}\", which is {width} by {height}");
         var edge = region.HasFrame ? 1 : 0;
+        var point = window.View.AreaOf(region).Offset(edge + x, edge + y) with { Width = 1, Height = 1 };
+        window.View.Reveal(region, point);
         var area = window.View.AreaOf(region);
         ClickOn(name, region, (area.X + edge + x, area.Y + edge + y));
     }
@@ -71,7 +73,7 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
         hands.Type(text);
     }
 
-    /// <summary>Clicks something in a list, a grid, or swatches, or double-clicks it. In a popup, that's two clicks: one to open it.</summary>
+    /// <summary>Clicks something in a list, a grid, swatches, or tabs, or double-clicks it. In a popup, that's two clicks: one to open it.</summary>
     /// <param name="item">What it says, or its name.</param>
     public void Choose(string name, string item, bool opens)
     {
@@ -100,6 +102,7 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
         if (!(value >= slider.Minimum && value <= slider.Maximum))
             throw new WindowUseException($"{value} isn't between {slider.Minimum} and {slider.Maximum}, which \"{name}\" goes from and to");
         var view = window.View;
+        view.Reveal(slider);
         var y = Middle(view.AreaOf(slider)).Y;
         var from = PlaceToClick(name, slider, (view.KnobAt(slider, view.ValueOf(slider)), y));
         hands.Drag(from, (window.Content.X + view.KnobAt(slider, value), from.Y));
@@ -158,6 +161,9 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
 
     private void ClickOn(string name, InterfaceElement control, (int X, int Y)? at = null, int times = 1)
     {
+        // Someone would scroll to it first.
+        if (at is null)
+            window.View.Reveal(control);
         var (x, y) = PlaceToClick(name, control, at ?? Middle(window.View.AreaOf(control)));
         hands.Click(x, y, times);
     }
@@ -167,7 +173,7 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
     {
         var view = window.View;
         if (!view.IsShown(control))
-            throw new WindowUseException($"\"{name}\" isn't in the pane that's shown");
+            throw new WindowUseException($"\"{name}\" isn't in the pane or the tab that's shown");
         if (view.IsDisabled(control))
             throw new WindowUseException($"\"{name}\" is disabled");
         var top = view.ControlAt(at.X, at.Y);
@@ -208,5 +214,5 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
         Existing(name) as ButtonElement ?? throw new WindowUseException($"\"{name}\" isn't a button, a checkbox, or a menu item");
 
     private ChoiceElement Choices(string name) =>
-        Existing(name) as ChoiceElement ?? throw new WindowUseException($"\"{name}\" isn't a list, a grid, a popup, or swatches");
+        Existing(name) as ChoiceElement ?? throw new WindowUseException($"\"{name}\" isn't a list, a grid, a popup, swatches, or tabs");
 }

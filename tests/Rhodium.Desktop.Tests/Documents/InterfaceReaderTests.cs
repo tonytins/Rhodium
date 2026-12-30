@@ -223,6 +223,21 @@ public sealed class InterfaceReaderTests
     [InlineData("""<Slider name="a" x="0" y="0" width="9" value="NaN"/>""", "value=\"NaN\" isn't a number, such as 0.5.")]
     [InlineData("""<Slider name="a" x="0" y="0" width="9" max="99999999999"/>""", "max=\"99999999999\" is too big.")]
     [InlineData("""<Region name="a" x="0" y="0" width="9"/>""", "A <Region> needs a height, since what's drawn in it doesn't give it one.")]
+    [InlineData("""<Scroll x="0" y="0" width="9"><Text/></Scroll>""", "A <Scroll> needs a height, since what it holds can be longer than it is.")]
+    [InlineData("""<Scroll x="0" y="0" width="9" height="9"/>""", "A <Scroll> needs something in it.")]
+    [InlineData("""<Scroll x="0" y="0" width="9" height="9"><VStack><Scroll height="9"><Text/></Scroll></VStack></Scroll>""", "A <Scroll> can't be in another, since the wheel could only turn one of them.")]
+    [InlineData("""<Scroll x="0" y="0" width="9" height="9"><Text y="9"/></Scroll>""", "Its stack places it, so it can't have y.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9"><Tab text="A"/></Tabs>""", "A <Tabs> needs a height, since it stays the same size whichever tab shows.")]
+    [InlineData("""<Tabs x="0" y="0" width="9" height="9"><Tab text="A"/></Tabs>""", "A <Tabs> needs a name, which is how code uses it.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"/>""", "A <Tabs> needs a <Tab>.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Text/></Tabs>""", "A <Tabs> holds <Tab>s, not a <Text>.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Tab/></Tabs>""", "A <Tab> needs text, which is what its button says.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Tab text="A" width="9"/></Tabs>""", "It fills its <Tabs>, so it can't have width.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Tab text="A"><Tabs name="b" x="0" y="0" width="9" height="9"><Tab text="B"/></Tabs></Tab></Tabs>""", "There can't be <Tabs> in a tab.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Tab text="A"><Pane name="b"/></Tab></Tabs>""", "A <Pane> can only be directly in <Interface>.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Tab text="A"><List name="c" x="0" y="0" width="9"><Item text="B" pane="b"/></List></Tab></Tabs>""", "It's in a tab, so it could be out of sight. A pane is chosen from outside of them.")]
+    [InlineData("""<Tabs name="a" x="0" y="0" width="9" height="9"><Tab name="a" text="A"/><Tab name="a" text="B"/></Tabs>""", "There's already a tab called \"a\" here.")]
+    [InlineData("""<Tab text="A"/>""", "A <Tab> can only be in <Tabs>.")]
     public void RefusesWhatItCantReadAndSaysWhere(string contents, string reason)
     {
         var exception = Assert.Throws<InterfaceException>(() => Read(contents));

@@ -1,6 +1,6 @@
 # The 0.3 tools and settings
 
-**Status:** agreed, and phases 1 to 3 are built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+**Status:** agreed, and phases 1 to 4 are built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
 
 0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
 need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
@@ -337,6 +337,28 @@ ends the connection with nothing installed.
 
 **Done when** someone can write, find, delete, and bring back a note, and a page longer than its window can be used from the
 keyboard.
+
+**Found out:**
+
+- **Saving at every key is cheap.** It takes about 2 ms, and typing in a note of 100,000 letters is as quick as in an empty one.
+- **A full disk leaves empty files behind.** Each try at saving a new note made one, called by as much of its first line as there was.
+  Notes now removes them.
+- **An agent's `fill` is slow in Notes when it's long.** It types each letter, and each is saved, so 16,000 letters take about 40 seconds.
+
+**Built differently:**
+
+- **Notes' list has one line for each note,** with no time or count. A row holds one line, and nothing gives a file's time yet. New notes
+  go on top, and they're in order of name once Notes opens again.
+- **Finding a note is by the list.** A letter goes to the next that starts with it. There's no search.
+- **Undo Delete is a button that's always there,** turned off until there's something to bring back.
+- **There's always a note to type in,** so there's no page for having none.
+- **A file someone else named keeps its name.** Only one called by its first line follows it.
+- **What can't be saved is asked about** when Notes is closed, since it would be lost.
+- **`<Scroll>` has `padding`,** so the ring around a control at its edge isn't cut off. A tab's places are measured inside the same room.
+- **A page with nothing to use on it is a Tab stop,** or its end couldn't be reached from the keyboard.
+- **A sidebar's last list scrolls** when the window is too short for it. Many notes needed it.
+- **Settings' window can be resized.**
+- **Notes' icon is a placeholder,** from the mockup.
 
 ### Phase 5: Finish
 

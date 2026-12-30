@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<App version="1">
+  <Info identifier="dev.tonytins.rhodium.notes" name="Notes" version="1.0" needs="files" icon="Contents/Resources/AppIcon.png"
+        description="Keeps notes, and saves them as you type."/>
+</App>

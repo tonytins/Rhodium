@@ -322,6 +322,8 @@ internal sealed class AppWindow
         if (list is SwatchesElement && items.Exists(item => item.Color is null))
             return call.Fail($"needs a color for everything in \"{list.Name}\"");
 
+        if (list is TabsElement)
+            return call.Fail($"can't replace what's in \"{list.Name}\", since its tabs are in the document");
         if (View.ItemsOf(list).Any(item => item.Pane is not null))
             return call.Fail($"can't replace what's in \"{list.Name}\", since it chooses the pane");
         View.SetItems(list, items);
@@ -379,9 +381,9 @@ internal sealed class AppWindow
         {
             return call.Fail($"needs an item, since \"{list.Name}\" chooses the pane");
         }
-        else if (list is PopupElement && items.Count > 0)
+        else if (list is PopupElement or TabsElement && items.Count > 0)
         {
-            return call.Fail($"needs an item, since \"{list.Name}\" is a popup, and one always has something chosen");
+            return call.Fail($"needs an item, since \"{list.Name}\" is {(list is PopupElement ? "a popup" : "a row of tabs")}, and one always has something chosen");
         }
 
         View.SetChosen(list, index);
@@ -427,7 +429,7 @@ internal sealed class AppWindow
     // A menu item, or a submenu, with the name it was given.
     private MenuEntry? MenuEntry(LuaArguments call) => View.Document.FindMenuEntry(call.Text(2));
 
-    private ChoiceElement FindItems(LuaArguments call) => Find<ChoiceElement>(call, "isn't a list, a grid, a popup, or swatches");
+    private ChoiceElement FindItems(LuaArguments call) => Find<ChoiceElement>(call, "isn't a list, a grid, a popup, swatches, or tabs");
 
     private T Find<T>(LuaArguments call, string otherwise = "isn't a control")
         where T : InterfaceElement
@@ -444,7 +446,8 @@ internal sealed class AppWindow
     }
 
     // Words and stacks are only looked at.
-    private static bool CanUse(InterfaceElement element) => element is not (TextElement or StackElement or PaneElement or FormElement or RowElement);
+    private static bool CanUse(InterfaceElement element) => element is not (TextElement or StackElement or PaneElement or FormElement or RowElement
+        or ScrollElement or TabElement);
 
     // A full path reaches past the app's own files, so it takes the scope that lets it read them.
     private bool IsElsewhere(string icon) => icon.StartsWith('/') && (app.Needs & ScriptScopes.Files) != 0;

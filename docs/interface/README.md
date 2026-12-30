@@ -29,7 +29,7 @@ write a reader for it.
 - The root is `<Interface>`. Its `version` is `1`, and stays there while the format is a draft. A newer version is refused.
 - It's for one thing: a `<Window>`, or a [`<Panel>`](#panel-and-shelf), a [`<Drawer>`](#drawer), or a
   [`<StatusItem>`](#statusitem) in its place. With a window goes up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
-- Only stacks, forms, toolbars, sidebars, panes, lists, grids, popups, swatches, and menus hold other elements. Text goes in attributes, never between
+- Only stacks, forms, scrolls, tabs, toolbars, sidebars, panes, lists, grids, popups, swatches, and menus hold other elements. Text goes in attributes, never between
   tags.
 - Elements are drawn in the order they're written, with later ones on top.
 - Names are unique, menu items' included. Styles and strings each have a set of their own.
@@ -129,7 +129,8 @@ An app with only a status item stays open. One that has had a window ends when i
 
 ## Where things go
 
-An element directly in `<Interface>` or a `<Pane>` has a place of its own, measured from the edges of the window's content:
+An element directly in `<Interface>` or a `<Pane>` has a place of its own, measured from the edges of the window's content. In a
+[`<Tab>`](#tabs), it's measured from the room inside the box:
 
 | Attribute | Value |
 | --- | --- |
@@ -190,6 +191,56 @@ Rows of a name and its controls. The names share a column as wide as the longest
 A `<VStack>` with a background, an edge, and 12 pixels of room inside, for controls that belong together. Its attributes are
 the same.
 
+### `<Scroll>`
+
+A column that can be longer than its room. What doesn't fit is scrolled to.
+
+```xml
+<Scroll x="0" right="0" y="0" bottom="36" padding="16">
+  <Text string="about" overflow="wrap"/>
+  <Form>…</Form>
+</Scroll>
+```
+
+| Attribute | Value |
+| --- | --- |
+| `spacing` | The room between things. `8` unless it's given |
+| `padding` | The room around them, which scrolls with them. `12` unless it's given. With `0`, the edge cuts off the ring around what has the keyboard |
+
+- **It needs a `height`,** or a `y` and `bottom`. What's in it is placed as in a `<VStack>`, beside the bar when there is one.
+- **Whatever Tab reaches comes into view,** and so does what's typed in or chosen from the keyboard.
+- **Page Up and Page Down turn it** when what has the keyboard has no use for them, and so does the wheel. A list or an area on it that
+  scrolls keeps the wheel for itself.
+- **With nothing on it that Tab can reach,** Tab stops at the page. The arrows, Home, and End move it too.
+- It can't be in another `<Scroll>`. A list, a grid, or an area that fills its window scrolls by itself, and doesn't need one.
+
+### `<Tabs>`
+
+A box that shows one of its `<Tab>`s at a time, with a joined row of buttons on its top edge to choose which. It divides up a part of a
+window. To change the whole window, use [panes](#pane).
+
+```xml
+<Tabs name="kinds" x="16" right="16" y="14" height="180">
+  <Tab name="sound" text="Sound"><Slider name="level" x="0" right="0" y="0"/></Tab>
+  <Tab name="display" text="Display">…</Tab>
+</Tabs>
+```
+
+| Attribute | On | Value |
+| --- | --- | --- |
+| `name` | `<Tabs>` | Required |
+| `name` | `<Tab>` | How code knows it, as with an [item](#list-and-grid). It only has to be its own among the others |
+| `text`, or `string` | `<Tab>` | Required. What its button says, shortened if they don't all fit |
+
+- **`<Tabs>` needs a `height`,** or a `y` and `bottom`, and stays that size whichever tab shows. The buttons are 25 pixels tall and part
+  of it.
+- **What's in a `<Tab>` has a place of its own,** measured from the room inside the box, which starts 12 pixels in from its edges and
+  below the buttons. A `<Tab>` has no place or size itself, and can be empty.
+- **One is always chosen,** the first to begin with. What's in the others can't be used, by its keys either, and is kept for next time.
+- It can go in a pane, a stack, or a `<Scroll>`, and there can be more than one. There are no tabs in a tab, and nothing in one can choose panes.
+
+**From the keyboard,** Tab goes to the row, the arrows, Home, and End choose, and so does a letter.
+
 ### `<Toolbar>`
 
 A row in the title bar, which gets taller to hold it, from 26 pixels to 38. The window places it, so it only has `name` and
@@ -213,7 +264,8 @@ A row in the title bar, which gets taller to hold it, from 26 pixels to 38. The 
 A column down the window's left, from top to bottom, for places to go. It needs a `width`, which is added to the window's own,
 so nothing in the content moves. It can also have `name` and `spacing`, and holds whatever a `<VStack>` can.
 
-A `<List>` in one has no frame, and takes the sidebar's colour.
+A `<List>` in one has no frame, and takes the sidebar's colour. When it's the last thing there and has no `height`, it stops at the
+bottom of the window, and scrolls.
 
 ### `<Pane>`
 
@@ -457,7 +509,7 @@ starts with it, and Escape closes one menu at a time.
 
 ## The keyboard
 
-Tab and Shift+Tab go from one control to the next, in the order they're written, passing what's turned off or in a hidden pane.
+Tab and Shift+Tab go from one control to the next, in the order they're written, passing what's turned off, or in a hidden pane or tab.
 A key goes to the control they're on first. If it has no use for it, the key goes to the buttons.
 
 A ring shows where the keyboard is once it's been used. After a click, only fields and areas show it.
@@ -544,10 +596,10 @@ end)
 | `window:checked(name)` | Whether a checkbox, a button, or a menu item is checked |
 | `window:setChecked(name, on)` | Checks a checkbox, a button, or a menu item, or doesn't. Checking a button that's for a pane shows it, and that one can't be unchecked |
 | `window:setDisabled(name, off)` | Turns a control, a menu item, or a submenu off with `true` |
-| `window:items(name)` | What a list, a grid, a popup, or swatches hold, as `setItems` takes it |
-| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, `icon`, or `color` if it has them. A swatch has to have a `color`. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards, except in a popup, where the first is. On a shelf there's no `detail`, `open` puts a mark under one, `window` shows it as a small window, and a line goes between one `group` and the next |
+| `window:items(name)` | What a list, a grid, a popup, swatches, or tabs hold, as `setItems` takes it |
+| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, `icon`, or `color` if it has them. A swatch has to have a `color`. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards, except in a popup, where the first is. Tabs can't be replaced. On a shelf there's no `detail`, `open` puts a mark under one, `window` shows it as a small window, and a line goes between one `group` and the next |
 | `window:chosen(name)` | The chosen item's place, counting from 1, and its name. Nothing when none is |
-| `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen. A popup always needs one |
+| `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen. A popup and tabs always need one |
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
 | `window:size(name)` | A region's width and height |
 | `window:draw(name, shapes)` | Replaces what's [drawn](#drawing) in a region |
@@ -570,7 +622,7 @@ An event is a table with `name`, the control's, and `kind`:
 | `pasted` | Areas with output | Several lines were pasted | `text`, which is what was pasted |
 | `changed` | Sliders | It moved, at each step on the way | `value` |
 | `settled` | Sliders | It was let go, somewhere new | `value` |
-| `chosen` | Lists, grids, popups, swatches | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
+| `chosen` | Lists, grids, popups, swatches, tabs | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
 | `opened` | Lists, grids, shelves | An item was double-clicked, or had Enter pressed on it. On a shelf, one click does it | `index`, `item` |
 | `pressed`, `moved`, `released` | Regions | The mouse went down in it, moved while it was down, and came up | `x`, `y`, which can be outside it |
 | `resized` | Regions | The window gave it another size | `width`, `height` |
@@ -698,5 +750,5 @@ A command prints in a colour with `foundation.write(text, role)`. Where there ar
 ## Credits
 
 It started from [Hudini](https://github.com/tonytins/Hudini)'s UIScript Extended, at commit `a16839a`, and they've been
-separate since. The root, the `readout` style, `keys`, `right` and `bottom`, `<Toolbar>`, joined buttons, and choosing a pane
-in the document are Rhodium's.
+separate since. The root, the `readout` style, `keys`, `right` and `bottom`, `<Toolbar>`, joined buttons, tabs in a box of their own, and
+choosing a pane in the document are Rhodium's.

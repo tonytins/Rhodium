@@ -17,6 +17,9 @@ internal interface IControlHost
     /// <summary>Says it may need another size, or shows another pane, so everything has to be placed again.</summary>
     void Rearrange();
 
+    /// <summary>Says how far something is scrolled has changed, so what's on it has moved.</summary>
+    void Scrolled();
+
     /// <summary>Asks for what a popup has to choose from to be opened over it.</summary>
     void OpenChoices(PopupControl popup);
 
@@ -40,6 +43,9 @@ internal abstract class Control(InterfaceElement element, IControlHost host)
     /// <summary>Whether Tab stops at it.</summary>
     public virtual bool TakesKeyboard => true;
 
+    /// <summary>The part of it the keyboard is on, which is kept in sight on a page that scrolls.</summary>
+    public virtual Rect KeyboardPlace => Area;
+
     protected IControlHost Host { get; } = host;
 
     /// <summary>Tells it where it is. It comes before anything else can happen to it, and whenever that changes.</summary>
@@ -62,6 +68,9 @@ internal abstract class Control(InterfaceElement element, IControlHost host)
 
     /// <summary>How tall it is when its document doesn't say.</summary>
     public abstract int HeightAt(int width);
+
+    /// <summary>Whether the mouse is on it at a point, rather than on what it holds.</summary>
+    public virtual bool Covers(int x, int y) => Area.Contains(x, y);
 
     /// <param name="clicks">2 for the second of a double click.</param>
     public virtual void PointerDown(int x, int y, int clicks)
@@ -92,9 +101,8 @@ internal abstract class Control(InterfaceElement element, IControlHost host)
 
     /// <summary>The wheel turned over it.</summary>
     /// <param name="distance">How far down to go, in pixels.</param>
-    public virtual void Scroll(int distance)
-    {
-    }
+    /// <returns>Whether it scrolls at all. If it doesn't, the page it's on can.</returns>
+    public virtual bool Scroll(int distance) => false;
 
     /// <summary>Gives it a key, while it has the keyboard.</summary>
     /// <returns>Whether it had a use for it. If it didn't, the key can press a button.</returns>

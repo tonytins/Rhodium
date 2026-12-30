@@ -6,7 +6,8 @@ local desktop = foundation.desktop
 local FIRST = {
   ["dev.tonytins.rhodium.files"] = 1,
   ["dev.tonytins.rhodium.terminal"] = 2,
-  ["dev.tonytins.rhodium.calculator"] = 3,
+  ["dev.tonytins.rhodium.notes"] = 3,
+  ["dev.tonytins.rhodium.calculator"] = 4,
 }
 
 local window = foundation.ui.open("main.uix")

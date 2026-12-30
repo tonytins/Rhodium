@@ -87,11 +87,11 @@ public sealed partial class ProjectTestsTests : IDisposable
     [InlineData("app:fill('fixed', 'x')", "app:fill: \"fixed\" can only be read")]
     [InlineData("app:fill('field', 'a\\nb')", "app:fill: \"field\" has one line")]
     [InlineData("app:fill('said', 'x')", "app:fill: \"said\" isn't a field or an area")]
-    [InlineData("app:slide('slider', 1)", "app:slide: \"slider\" isn't in the pane that's shown")]
+    [InlineData("app:slide('slider', 1)", "app:slide: \"slider\" isn't in the pane or the tab that's shown")]
     [InlineData("app:choose('pages', 'two') app:slide('slider', 5)", "app:slide: 5 isn't between 0 and 4, which \"slider\" goes from and to")]
     [InlineData("app:choose('pages', 'Third')", "app:choose: there's no \"Third\" in \"pages\"")]
     [InlineData("app:choose('pages', 'two') app:click('canvas', 50, 0)", "app:click: 50, 0 is outside \"canvas\", which is 50 by 50")]
-    [InlineData("app:chosen('field')", "app:chosen: \"field\" isn't a list, a grid, a popup, or swatches")]
+    [InlineData("app:chosen('field')", "app:chosen: \"field\" isn't a list, a grid, a popup, swatches, or tabs")]
     public void AControlRefusesWhatAPersonCouldntDo(string body, string why)
     {
         using var project = WithControls();

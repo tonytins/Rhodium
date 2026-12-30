@@ -911,7 +911,7 @@ public sealed class AppWindowsTests : IDisposable
     [InlineData("""setItems("list", { { name = "a" } })""", "needs item 1 to be text")]
     [InlineData("""setItems("list", { { text = "A", name = "a" }, { text = "B", name = "a" } })""", "more than one item called \"a\"")]
     [InlineData("""setItems("list", { { text = "A", icon = "../a.png" } })""", "needs icons in Contents/Resources")]
-    [InlineData("""setItems("field", {})""", "which isn't a list, a grid, a popup, or swatches")]
+    [InlineData("""setItems("field", {})""", "which isn't a list, a grid, a popup, swatches, or tabs")]
     [InlineData("""setChosen("list", 1)""", "found no item 1 in \"list\", which has 0")]
     [InlineData("""setChosen("list", "a")""", "found no item called \"a\"")]
     [InlineData("""setValue("slider", 0/0)""", "needs a number")]

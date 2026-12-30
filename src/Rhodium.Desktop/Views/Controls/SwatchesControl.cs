@@ -16,6 +16,8 @@ internal sealed class SwatchesControl(SwatchesElement element, IControlHost host
     /// <summary>The one a ring goes around when the keyboard is here.</summary>
     public int Marked => Chosen ?? 0;
 
+    public override Rect KeyboardPlace => Items.Count > 0 ? PlaceOf(Marked) : Area;
+
     public override Rect PlaceOf(int index)
     {
         var columns = Columns(Area.Width);

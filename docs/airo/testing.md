@@ -91,7 +91,7 @@ A case also fails when:
 
 Everything is done to the window in front, so once an app opens another, that's the one in use. So is a
 drawer, or what's under a status item, while it's open. A shelf is found wherever it is.
-Call these with a colon. Names are the ones in the `.uix`.
+Call these with a colon. Names are the ones in the `.uix`. What's further down a `<Scroll>` is scrolled to first.
 
 | Call | What it does |
 | --- | --- |
@@ -99,7 +99,7 @@ Call these with a colon. Names are the ones in the `.uix`.
 | `app:key(keys)` | Presses a key: a character, `Enter`, `Escape`, `Space`, `Tab`, `Backspace`, `Delete`, `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `PageUp`, `PageDown`, or `F10`, with `Ctrl+`, `Alt+`, or `Shift+` before it, such as `Ctrl+W` |
 | `app:type(text)` | Types, wherever the keyboard is. A line break is Enter |
 | `app:fill(name, text)` | Clicks a field or an area, and types in place of what it says. The toolbar's field needs `app:key("Enter")` after it |
-| `app:choose(name, item)` | Clicks an item in a list, a grid, a popup, or swatches, by its name or what it says, scrolling to it first |
+| `app:choose(name, item)` | Clicks an item in a list, a grid, a popup, swatches, or tabs, by its name or what it says, scrolling to it first |
 | `app:open(name, item)` | Double-clicks one, or clicks one on a shelf |
 | `app:slide(name, value)` | Drags a slider as near to a value as it goes. Give it a `step`, or test its ends, to know exactly where that is |
 | `app:wait()` | Waits for the commands that windows are running, for up to 10 seconds |
@@ -111,10 +111,10 @@ Call these with a colon. Names are the ones in the `.uix`.
 | `app:output(name)` | What an area with output shows, before what's typed |
 | `app:checked(name)` | Whether a checkbox, a button, or a menu item is checked |
 | `app:disabled(name)` | Whether a control or menu item is disabled, or is in a menu that is |
-| `app:items(name)` | What each item in a list, a grid, a popup, swatches, or a shelf says, as a table |
+| `app:items(name)` | What each item in a list, a grid, a popup, swatches, tabs, or a shelf says, as a table |
 | `app:chosen(name)` | What the chosen item says, or `nil` |
 | `app:value(name)` | What a slider or a progress bar is at |
-| `app:has(name)` | Whether the window has something with that name, and isn't hiding it in another pane |
+| `app:has(name)` | Whether the window has something with that name, and isn't hiding it in another pane or tab |
 | `app:title()` | The window's title |
 | `app:windows()` | How many windows are open, alerts and minimized ones included |
 | `app:notifications()` | What apps have said with `foundation.notify`, newest first, as a table |

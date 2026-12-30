@@ -10,6 +10,12 @@ options ^Options^
 bold ^Bold^
 faint ^Faint^
 choicesHint ^Choose something.^
+longerPage ^Longer^
+tabBox ^Box^
+tabLong ^Long^
+tabWords ^Words^
+tabEmpty ^Empty^
+words ^A page can be longer than its window. The wheel turns it, and so do Page Up and Page Down. When something on it can be used, Tab goes from one thing to the next and brings each into view. There's nothing here to use, only words, so Tab stops at the page itself, and the arrows move it a little at a time. Home goes to the top, and End goes here.^
 drawingPage ^Drawing^
 windowsPage ^Windows^
 besidePage ^Beside^

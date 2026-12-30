@@ -30,6 +30,12 @@
   <String name="bold" table="1" key="bold"/>
   <String name="faint" table="1" key="faint"/>
   <String name="choicesHint" table="1" key="choicesHint"/>
+  <String name="longerPage" table="1" key="longerPage"/>
+  <String name="tabBox" table="1" key="tabBox"/>
+  <String name="tabLong" table="1" key="tabLong"/>
+  <String name="tabWords" table="1" key="tabWords"/>
+  <String name="tabEmpty" table="1" key="tabEmpty"/>
+  <String name="words" table="1" key="words"/>
   <String name="drawingPage" table="1" key="drawingPage"/>
   <String name="windowsPage" table="1" key="windowsPage"/>
   <String name="besidePage" table="1" key="besidePage"/>
@@ -91,6 +97,7 @@
       <Item name="output" string="outputPage" pane="outputPane"/>
       <Item name="values" string="valuesPage" pane="valuesPane"/>
       <Item name="choices" string="choicesPage" pane="choicesPane"/>
+      <Item name="longer" string="longerPage" pane="longerPane"/>
       <Item name="drawing" string="drawingPage" pane="drawingPane"/>
       <Item name="windows" string="windowsPage" pane="windowsPane"/>
       <Item name="beside" string="besidePage" pane="besidePane"/>
@@ -143,6 +150,32 @@
       <Row><Button name="lockChoices" width="110" string="locked"/></Row>
     </Form>
     <Text name="choicesSays" x="16" right="16" bottom="16" string="choicesHint" style="dim" overflow="shorten"/>
+  </Pane>
+
+  <Pane name="longerPane">
+    <Tabs name="tabs" x="16" right="16" y="14" bottom="52">
+      <Tab name="box" string="tabBox">
+        <Text x="0" y="6" width="60" string="name"/>
+        <TextField name="tabField" x="60" right="0" y="0" placeholderString="nameHint"/>
+        <Button name="corner" right="0" bottom="0" width="90" string="button"/>
+      </Tab>
+      <Tab name="long" string="tabLong">
+        <Scroll x="0" right="0" y="0" bottom="0" padding="6">
+          <Checkbox name="longBold" string="bold"/>
+          <Popup name="longKind" width="120"/>
+          <Slider name="longLevel"/>
+          <TextField name="longField" placeholderString="nameHint"/>
+          <List name="longShapes"/>
+          <Button name="longEnd" width="90" string="button"/>
+        </Scroll>
+      </Tab>
+      <Tab name="words" string="tabWords">
+        <Scroll x="0" right="0" y="0" bottom="0"><Text string="words" overflow="wrap"/></Scroll>
+      </Tab>
+      <Tab name="empty" string="tabEmpty"/>
+    </Tabs>
+    <Text name="longerSays" x="16" right="116" bottom="21" string="choicesHint" style="dim" overflow="shorten"/>
+    <Button name="lockTabs" right="16" bottom="16" width="90" string="locked"/>
   </Pane>
 
   <Pane name="drawingPane">

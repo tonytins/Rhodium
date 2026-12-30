@@ -13,6 +13,8 @@ internal interface ILayoutContents
     int HeightOf(InterfaceElement control, int width);
 
     bool IsShown(PaneElement pane);
+
+    bool IsShown(TabElement tab);
 }
 
 /// <summary>
@@ -40,6 +42,12 @@ internal sealed class InterfaceLayout
     /// <summary>The room at each end of a toolbar, and around a label in one.</summary>
     public const int ToolbarPadding = 8;
 
+    /// <summary>How tall the buttons of <c>&lt;Tabs&gt;</c> are.</summary>
+    public const int TabHeight = 25;
+
+    /// <summary>The room at each side of what a tab's button says.</summary>
+    public const int TabSides = 14;
+
     private readonly ILayoutContents contents;
     private readonly ITypeface typeface;
     private readonly Rect?[] areas;
@@ -65,26 +73,36 @@ internal sealed class InterfaceLayout
             layout.PlaceSidebar(sidebar, sidebarWidth, TitleBarHeight(document), height);
         if (document.Toolbar is { } toolbar)
             layout.PlaceToolbar(toolbar, document.Sidebar is null ? DesktopLook.WindowButtonsWidth : ToolbarPadding, width - ToolbarPadding);
-        layout.PlaceRoots(document.Roots, width, height);
+        layout.PlaceRoots(document.Roots, new Rect(0, 0, width, height));
         return layout.areas;
     }
 
-    private void PlaceRoots(IReadOnlyList<InterfaceElement> roots, int width, int height)
+    /// <summary>The box of a <c>&lt;Tabs&gt;</c>, whose top edge runs behind the middle of its buttons.</summary>
+    public static Rect BoxOf(Rect tabs) => tabs with { Y = tabs.Y + (TabHeight / 2), Height = Math.Max(0, tabs.Height - (TabHeight / 2)) };
+
+    private static Rect RoomIn(Rect tabs)
+    {
+        const int Top = TabHeight + StackElement.BoxPadding;
+        return tabs.Inset(StackElement.BoxPadding, 0) with { Y = tabs.Y + Top, Height = Math.Max(0, tabs.Height - Top - StackElement.BoxPadding) };
+    }
+
+    // Each has a place of its own, measured from the edges of the room.
+    private void PlaceRoots(IReadOnlyList<InterfaceElement> roots, Rect room)
     {
         foreach (var element in roots)
         {
             if (element is ShelfElement)
             {
-                areas[element.Index] = new Rect(0, 0, width, height);
+                areas[element.Index] = room;
             }
             else if (element is not PaneElement pane)
             {
-                PlaceRoot(element, width, height);
+                PlaceRoot(element, room);
             }
             else if (contents.IsShown(pane))
             {
-                areas[pane.Index] = new Rect(0, 0, width, height);
-                PlaceRoots(pane.Children, width, height);
+                areas[pane.Index] = room;
+                PlaceRoots(pane.Children, room);
             }
         }
     }
@@ -92,7 +110,11 @@ internal sealed class InterfaceLayout
     // What it holds starts below the title bar, where the button that closes the window is.
     private void PlaceSidebar(StackElement sidebar, int width, int barHeight, int height)
     {
-        PlaceColumn(sidebar, new Rect(-width + sidebar.Padding, sidebar.Padding / 2, width - (sidebar.Padding * 2), height));
+        PlaceColumn(sidebar.Children, sidebar.Spacing, new Rect(-width + sidebar.Padding, sidebar.Padding / 2, width - (sidebar.Padding * 2), height));
+
+        // A list at the end keeps to the window, and scrolls.
+        if (sidebar.Children[^1] is ListElement { Height: null } list && areas[list.Index] is { } area)
+            areas[list.Index] = area with { Height = Math.Clamp(height - sidebar.Padding - area.Y, 0, area.Height) };
         areas[sidebar.Index] = new Rect(-width, -barHeight, width, barHeight + height);
     }
 
@@ -142,43 +164,74 @@ internal sealed class InterfaceLayout
 
     // Two of an element's left, right, and width give the third, and the same goes for its top, bottom, and height. The reader
     // has made sure there are two.
-    private void PlaceRoot(InterfaceElement element, int windowWidth, int windowHeight)
+    private void PlaceRoot(InterfaceElement element, Rect room)
     {
-        var width = element.Width ?? Math.Max(0, windowWidth - (element.X ?? 0) - (element.Right ?? 0));
-        var x = element.X ?? windowWidth - (element.Right ?? 0) - width;
-        if (element is { Y: { } top, Bottom: { } bottom })
-        {
-            // A stack can't be stretched this way, so there's nothing in it to place.
-            areas[element.Index] = new Rect(x, top, width, Math.Max(0, windowHeight - top - bottom));
-            return;
-        }
-
-        Place(element, x, element.Y ?? windowHeight - (element.Bottom ?? 0) - HeightOf(element, width), width);
+        var width = element.Width ?? Math.Max(0, room.Width - (element.X ?? 0) - (element.Right ?? 0));
+        var x = element.X ?? room.Width - (element.Right ?? 0) - width;
+        var height = element is { Y: { } top, Bottom: { } bottom } ? Math.Max(0, room.Height - top - bottom) : HeightOf(element, width);
+        var y = element.Y ?? room.Height - (element.Bottom ?? 0) - height;
+        PlaceIn(element, new Rect(room.X + x, room.Y + y, width, height));
     }
 
-    private void Place(InterfaceElement element, int x, int y, int width)
+    private void Place(InterfaceElement element, int x, int y, int width) =>
+        PlaceIn(element, new Rect(x, y, width, HeightOf(element, width)));
+
+    private void PlaceIn(InterfaceElement element, Rect area)
     {
-        Rect area = new(x, y, width, HeightOf(element, width));
         areas[element.Index] = area;
-        if (element is FormElement form)
-            PlaceForm(form, area);
-        if (element is not StackElement stack)
-            return;
+        switch (element)
+        {
+            case FormElement form:
+                PlaceForm(form, area);
+                break;
+            case StackElement { IsRow: true } row:
+                PlaceRow(row, area);
+                break;
+            case StackElement column:
+                PlaceColumn(column.Children, column.Spacing, area.Inset(column.Padding));
+                break;
+            case ScrollElement scroll:
+                PlacePage(scroll, area);
+                break;
+            case TabsElement { Tabs: var tabs }:
+                foreach (var tab in tabs)
+                {
+                    if (!contents.IsShown(tab))
+                        continue;
+                    areas[tab.Index] = RoomIn(area);
+                    PlaceRoots(tab.Children, RoomIn(area));
+                }
 
-        if (stack.IsRow)
-            PlaceRow(stack, area);
-        else
-            PlaceColumn(stack, area.Inset(stack.Padding));
+                break;
+        }
     }
 
-    private void PlaceColumn(StackElement stack, Rect area)
+    private void PlaceColumn(IReadOnlyList<InterfaceElement> children, int spacing, Rect area)
     {
         var y = area.Y;
-        foreach (var child in stack.Children)
+        foreach (var child in children)
         {
             Place(child, area.X, y, child.Width ?? area.Width);
-            y += areas[child.Index]!.Value.Height + stack.Spacing;
+            y += areas[child.Index]!.Value.Height + spacing;
         }
+    }
+
+    // It's placed as it is at the top, and the view moves it. What needs the bar still does once the bar has taken its room, since
+    // less room across never makes anything shorter.
+    private void PlacePage(ScrollElement scroll, Rect area)
+    {
+        var inside = area.Inset(scroll.Padding);
+        if (ColumnHeight(scroll.Children, scroll.Spacing, inside.Width) + (scroll.Padding * 2) > area.Height)
+            inside = inside with { Width = Math.Max(0, inside.Width - ScrollBar.Width) };
+        PlaceColumn(scroll.Children, scroll.Spacing, inside);
+    }
+
+    private int ColumnHeight(IReadOnlyList<InterfaceElement> children, int spacing, int width)
+    {
+        var total = spacing * Math.Max(0, children.Count - 1);
+        foreach (var child in children)
+            total += HeightOf(child, child.Width ?? width);
+        return total;
     }
 
     // What's in a row starts level with its name, or is centred beside it when it isn't as tall.
@@ -290,10 +343,7 @@ internal sealed class InterfaceLayout
                     tallest = Math.Max(tallest, HeightOf(row.Children[index], widths[index]));
                 return tallest;
             case StackElement column:
-                var total = (column.Spacing * Math.Max(0, column.Children.Count - 1)) + (column.Padding * 2);
-                foreach (var child in column.Children)
-                    total += HeightOf(child, child.Width ?? (width - (column.Padding * 2)));
-                return total;
+                return ColumnHeight(column.Children, column.Spacing, width - (column.Padding * 2)) + (column.Padding * 2);
             case FormElement form:
                 var inside = Math.Max(0, width - NamesWidth(form));
                 return form.Rows.Sum(row => HeightOf(row, inside)) + (form.Spacing * Math.Max(0, form.Rows.Count - 1));

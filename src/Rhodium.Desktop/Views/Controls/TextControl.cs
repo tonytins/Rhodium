@@ -294,10 +294,11 @@ internal sealed class TextControl : Control
         Bar.Release();
     }
 
-    public override void Scroll(int distance)
+    public override bool Scroll(int distance)
     {
         if (Bar.ScrollBy(distance))
             Host.Redraw();
+        return Bar.IsShown;
     }
 
     public override bool Press(KeyPress key, TimeSpan now)

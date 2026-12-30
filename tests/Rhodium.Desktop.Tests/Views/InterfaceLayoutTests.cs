@@ -241,4 +241,38 @@ public sealed class InterfaceLayoutTests
         Assert.Equal(new Rect(145, 9, 144, 130), view.AreaOf(grid, 1));
         Assert.Equal(new Rect(1, 143, 144, 130), view.AreaOf(grid, 2));
     }
+
+    [Fact]
+    public void AListAtTheEndOfASidebarStaysInTheWindow()
+    {
+        var items = string.Concat(Enumerable.Repeat("""<Item text="A"/>""", 40));
+        var view = View($"""<Sidebar width="100"><Text name="heading" text="Notes"/><List name="notes">{items}</List></Sidebar>""");
+        var area = Area(view, "notes");
+        Assert.InRange(area.Bottom, 1, view.Height);
+        view.SetChosen((ListElement)view.Document.Find("notes")!, 39);
+        Assert.InRange(view.AreaOf((ListElement)view.Document.Find("notes")!, 39).Bottom, 1, area.Bottom);
+
+        // One that fits is only as tall as what's in it.
+        view.SetItems((ListElement)view.Document.Find("notes")!, [new InterfaceItem(null, "One")]);
+        Assert.InRange(Area(view, "notes").Height, 1, 30);
+    }
+
+    [Fact]
+    public void APageMeasuresWhatItHoldsBesideItsBar()
+    {
+        var view = View("""
+            <Scroll x="0" y="10" width="100" height="60" padding="5" spacing="3">
+              <Text name="a" text="aaaa aaaa aaaa" overflow="wrap"/><Form><Row text="B"><Button name="b"/></Row></Form>
+            </Scroll>
+            """);
+
+        // 90 across holds all of it on one line, and it still fits.
+        Assert.Equal(new Rect(5, 15, 90, 17), Area(view, "a"));
+        Assert.Equal(new Rect(5 + 19, 35, 71, 27), Area(view, "b"));
+
+        // One more line doesn't, so the bar takes its 13.
+        view.SetText((TextElement)view.Document.Find("a")!, "aaaa aaaa aaaa aaaa");
+        Assert.Equal(77, Area(view, "a").Width);
+        Assert.Equal(58, Area(view, "b").Width);
+    }
 }

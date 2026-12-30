@@ -85,7 +85,7 @@ List each one here in the change that adds it, with what it's for and what it ma
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
-dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Settings.rproj, apps/Terminal.rproj
+dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Notes.rproj, apps/Settings.rproj, apps/Terminal.rproj
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
 (cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building

@@ -64,7 +64,7 @@ public final class RhodiumTools: McpTools {
                 Uses a window's controls by name, a step at a time, then reads the window that's in front afterwards. It stops at the first \
                 step that can't be done, and says which were. The window is brought to the front first. Steps: press a button, a checkbox, or \
                 a menu item; fill a field or an area with text, in place of what's there; type text wherever the keyboard is; choose an item \
-                in a list, a grid, a popup, or swatches; open (double-click) one in a list or a grid; slide a slider to a value; click a point \
+                in a list, a grid, a popup, swatches, or tabs; open (double-click) one in a list or a grid; slide a slider to a value; click a point \
                 in a region, from its top left corner. An alert's buttons go by what they say, and its field is called field.
                 """,
             input: input(

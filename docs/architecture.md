@@ -159,7 +159,7 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `InterfaceLayout` | Where each element goes |
 | `InterfaceView` | Which control the mouse and the keyboard are on, and what's reported to the app |
 | `Control`, one for each in a view | What a control holds, and what a key or the mouse does to it |
-| `ScrollBar`, `TextFlow` | How far something is scrolled, and where text wraps |
+| `ScrollBar`, `TextFlow` | How far something is scrolled, a page included, and where text wraps |
 | `EditedText`, `TextHistory` | What's typed, where the caret is, what's selected, and what can be undone |
 | `ColoredText` | Which parts of an area's output are in which role |
 | `Clipboard` | What was copied last. There's one, and it lasts until a restart |
@@ -218,6 +218,11 @@ control with the keyboard comes first, then the buttons.
 - **Settings is an ordinary app** with the `system` scope, `SystemPaths.SettingsApp`. The system's menu opens it, and vdb's opens it at its
   Developer page. An app hears which part was asked for through `foundation.ui.onShow`.
 - **Settings shows small copies of the wallpapers,** from `wallpaper/small`. Reading the four whole ones took two seconds and 90 MB.
+- **A page scrolls in the view, not in the layout.** Everything on a `<Scroll>` has one place, as if the page were at its top, and the view
+  moves it when it draws or looks for what's under the mouse. Whatever gets the keyboard is brought into view first, for a person and for an
+  agent alike.
+- **Notes keeps each note as a text file** in `/mnt/user/notes`, written at every change, and renamed as its first line changes. Text that
+  can't be written stays in the window.
 - **Files is the desktop app,** `SystemPaths.DesktopApp`. `desktop` opens it when no window is open, and the system's menu always
   can. Nothing else sets it apart.
 - **Dock is an app** with a `<Panel>` for a window. `kept="true"` in its `Info.xml` has the desktop open it, and open it again however it
@@ -226,7 +231,7 @@ control with the keyboard comes first, then the buttons.
   Window menu both bring it back, so it can be reached if Dock can't run.
 - **A drawer, or what's under a status item,** is one thing at a time, over the windows and under alerts and the menu bar. A click
   outside closes it once the click is over, so the button that opened it can close it. The notification history is one, drawn by
-  the system, since the format has no scrolling page yet.
+  the system, from before the format had `<Scroll>`.
 - **A notification** goes through `NotificationCenter`, whoever sent it. The kernel makes one for as long as it runs, so the history
   outlasts a visit to the prompt.
 - **One window too many** is refused and said once. It isn't held against the app when someone asked for it, since crashing the

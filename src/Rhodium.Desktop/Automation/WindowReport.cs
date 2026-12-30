@@ -108,6 +108,7 @@ internal static class WindowReport
                 + (slider.Step is { } step ? $" by {Number(step)}" : ""),
             ProgressBarElement bar => $"progress{name} {Number(view.ValueOf(bar))}, from {Number(bar.Minimum)} to {Number(bar.Maximum)}",
             RegionElement region => $"region{name}, {view.SizeOf(region).Width} by {view.SizeOf(region).Height}, drawn by the app",
+            ScrollElement scroll => view.ScrolledIn(scroll) is { Furthest: > 0 } at ? $"scroll{name}, {at.Offset} of {at.Furthest} down" : null,
             _ => null,
         };
         return words is not null && view.IsDisabled(element) ? words + ", disabled" : words;
@@ -118,6 +119,7 @@ internal static class WindowReport
         GridElement => "grid",
         PopupElement => "popup",
         SwatchesElement => "swatches",
+        TabsElement => "tabs",
         _ => "list",
     };
 

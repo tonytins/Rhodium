@@ -87,6 +87,7 @@ public static class InterfaceReader
         JoinedRow,
         Toolbar,
         Form,
+        Tabs,
     }
 
     /// <summary>One document being read.</summary>
@@ -105,6 +106,8 @@ public static class InterfaceReader
         private ButtonElement? defaultButton;
         private bool isInSidebar;
         private bool isInPane;
+        private bool isInTab;
+        private bool isInScroll;
 
         // What chooses the pane, a list, a grid, or a joined row: the line it's on, and the panes it can show.
         private (int Line, IReadOnlyList<string?> Panes)? chooser;
@@ -511,6 +514,9 @@ public static class InterfaceReader
             if (holder == Holder.Form && source.Name != "Row")
                 throw attributes.Problem($"A <Form> holds <Row>s, not a <{source.Name}>.");
 
+            if (holder == Holder.Tabs && source.Name != "Tab")
+                throw attributes.Problem($"A <Tabs> holds <Tab>s, not a <{source.Name}>.");
+
             InterfaceElement element = source.Name switch
             {
                 "Text" or "FormattedText" => ReadText(index, place, attributes),
@@ -524,9 +530,13 @@ public static class InterfaceReader
                 "Form" => ReadForm(index, place, attributes),
                 "Row" when holder == Holder.Form => ReadRow(index, place, attributes),
                 "Row" => throw attributes.Problem("A <Row> can only be in a <Form>."),
+                "Scroll" => ReadScroll(index, place, attributes),
+                "Tabs" => ReadTabs(index, place, attributes),
+                "Tab" when holder == Holder.Tabs => ReadTab(index, place, attributes),
+                "Tab" => throw attributes.Problem("A <Tab> can only be in <Tabs>."),
                 "Slider" or "ProgressBar" => ReadRange(index, place, attributes),
                 "Region" => ReadRegion(index, place, attributes),
-                "Shelf" when holder == Holder.Window && !isInPane => ReadShelf(index, place, attributes),
+                "Shelf" when holder == Holder.Window && !isInPane && !isInTab => ReadShelf(index, place, attributes),
                 "Shelf" => throw attributes.Problem("A <Shelf> can only be directly in <Interface>."),
                 "VStack" or "HStack" or "Box" => ReadStack(index, place, attributes, holder),
                 "Window" or "Panel" or "Drawer" or "StatusItem" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
@@ -535,11 +545,11 @@ public static class InterfaceReader
                 _ => throw attributes.Problem($"<{source.Name}> isn't something this can read."),
             };
 
-            element = Place(element with { Name = UniqueName(attributes) }, attributes, holder);
+            element = Place(element is TabElement ? element : element with { Name = UniqueName(attributes) }, attributes, holder);
             if (element is TextEntryElement or ChoiceElement or CheckboxElement or SliderElement or RegionElement or ShelfElement && element.Name is null)
                 throw attributes.Problem($"A <{source.Name}> needs a name, which is how code uses it.");
-            if (element is RegionElement { Height: null } and not { Y: not null, Bottom: not null })
-                throw attributes.Problem("A <Region> needs a height, since what's drawn in it doesn't give it one.");
+            if (element is (RegionElement or ScrollElement or TabsElement) and { Height: null } and not { Y: not null, Bottom: not null })
+                throw attributes.Problem($"A <{source.Name}> needs a height, since {WhyNoHeight(element)}.");
             if (element is ButtonElement button)
             {
                 if (button.Pane is not null && holder != Holder.JoinedRow)
@@ -551,6 +561,13 @@ public static class InterfaceReader
             elements[place] = element;
             return element;
         }
+
+        private static string WhyNoHeight(InterfaceElement element) => element switch
+        {
+            ScrollElement => "what it holds can be longer than it is",
+            TabsElement => "it stays the same size whichever tab shows",
+            _ => "what's drawn in it doesn't give it one",
+        };
 
         private static void RefusePlace(AttributeReader attributes, string who, params ReadOnlySpan<string> others)
         {
@@ -572,6 +589,12 @@ public static class InterfaceReader
             if (element is RowElement)
             {
                 RefusePlace(attributes, "Its form places it", "width", "height");
+                return element;
+            }
+
+            if (element is TabElement)
+            {
+                RefusePlace(attributes, "It fills its <Tabs>", "width", "height");
                 return element;
             }
 
@@ -775,6 +798,60 @@ public static class InterfaceReader
             };
         }
 
+        private ScrollElement ReadScroll(int index, int place, AttributeReader attributes)
+        {
+            if (isInScroll)
+                throw attributes.Problem("A <Scroll> can't be in another, since the wheel could only turn one of them.");
+            isInScroll = true;
+            ScrollElement scroll = new()
+            {
+                Line = attributes.Line,
+                Index = place,
+                Spacing = attributes.Number("spacing", 0) ?? StackElement.DefaultSpacing,
+                Padding = attributes.Number("padding", 0) ?? ScrollElement.DefaultPadding,
+                Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, Holder.Stack))],
+            };
+            isInScroll = false;
+            return scroll.Children.Count > 0 ? scroll : throw attributes.Problem("A <Scroll> needs something in it.");
+        }
+
+        private TabsElement ReadTabs(int index, int place, AttributeReader attributes)
+        {
+            if (isInTab)
+                throw attributes.Problem("There can't be <Tabs> in a tab.");
+            List<TabElement> tabs = [.. xml.ChildrenOf(index).Select(child => (TabElement)ReadElement(child, Holder.Tabs))];
+            var keys = tabs.Where(tab => tab.Key is not null).GroupBy(tab => tab.Key).FirstOrDefault(same => same.Count() > 1);
+            if (keys is not null)
+                throw new InterfaceException($"There's already a tab called \"{keys.Key}\" here.", keys.Last().Line);
+            return tabs.Count == 0
+                ? throw attributes.Problem("A <Tabs> needs a <Tab>.")
+                : new TabsElement
+                {
+                    Line = attributes.Line,
+                    Index = place,
+                    Tabs = tabs,
+                    Items = [.. tabs.Select(tab => new InterfaceItem(tab.Key, tab.Text))],
+                };
+        }
+
+        private TabElement ReadTab(int index, int place, AttributeReader attributes)
+        {
+            var text = Words(attributes, "text");
+            if (string.IsNullOrWhiteSpace(text))
+                throw attributes.Problem("A <Tab> needs text, which is what its button says.");
+            isInTab = true;
+            TabElement tab = new()
+            {
+                Line = attributes.Line,
+                Index = place,
+                Key = attributes.Name(),
+                Text = text,
+                Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, Holder.Window))],
+            };
+            isInTab = false;
+            return tab;
+        }
+
         // One thing chooses the pane, and it's always in sight, so every pane can be got to and got out of.
         private void ChoosePanes(IReadOnlyList<string?> panes, string of, AttributeReader attributes)
         {
@@ -785,6 +862,8 @@ public static class InterfaceReader
                 throw attributes.Problem($"Either every {of} in it shows a pane, or none does.");
             if (isInPane)
                 throw attributes.Problem("It's in a pane, so choosing another could hide it for good.");
+            if (isInTab)
+                throw attributes.Problem("It's in a tab, so it could be out of sight. A pane is chosen from outside of them.");
             if (chooser is { } other)
                 throw attributes.Problem($"What's on line {other.Line} already chooses the pane.");
             chooser = (attributes.Line, panes);

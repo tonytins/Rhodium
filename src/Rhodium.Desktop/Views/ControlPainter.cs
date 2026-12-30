@@ -53,6 +53,14 @@ internal readonly struct ControlPainter(
             case RangeControl progress:
                 DrawProgress(progress);
                 break;
+            case TabsControl tabs:
+                DrawTabs(tabs);
+                break;
+            case ScrollControl page:
+                DrawScrollBar(page.Bar);
+                if (HasKeyboard(page))
+                    DrawInnerRing(OnScreen(page.Inside));
+                break;
             case RegionControl region:
                 DrawRegion(region);
                 break;
@@ -361,6 +369,27 @@ internal readonly struct ControlPainter(
         var left = area.X + PopupControl.TextLeft;
         var says = TextLines.Break(popup.Says, x - 6 - left, Size, TextOverflow.Shorten, painter.Typeface)[0];
         painter.DrawText(says, left, area.Y + ((area.Height - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, face.Text);
+    }
+
+    private void DrawTabs(TabsControl tabs)
+    {
+        const int Size = 13;
+        ViewPainter.DrawBox(painter, look, OnScreen(tabs.Box));
+        var (first, last) = (OnScreen(tabs.PlaceOf(0)), OnScreen(tabs.PlaceOf(tabs.Items.Count - 1)));
+        var row = first with { Width = last.Right - first.X };
+        if (HasKeyboard(tabs))
+            DrawRingAround(row, look.ControlCorners);
+        else if (!tabs.IsDisabled)
+            painter.Fill(row.Offset(0, 1), look.ControlCorners, new Paint(look.Lip));
+
+        for (var index = 0; index < tabs.Items.Count; index++)
+        {
+            var place = OnScreen(tabs.PlaceOf(index));
+            var isChosen = tabs.Chosen == index;
+            var face = isChosen ? look.Checked : tabs.IsDisabled ? look.Disabled : look.Standard;
+            ViewPainter.DrawKey(painter, look.ControlCorners, place, face, (index > 0, index < tabs.Items.Count - 1), tabs.IsDown(index));
+            ViewPainter.DrawLabel(painter, place, tabs.Items[index].Text, painter.Typeface, Size, face.Text);
+        }
     }
 
     // What's chosen has a mark on it, and a ring around it, so it doesn't rest on telling two colours apart.

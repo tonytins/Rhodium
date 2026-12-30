@@ -656,4 +656,218 @@ public sealed class ControlTests
         Assert.Null(view.TakeOpening());
         Assert.Empty(view.TakeEvents());
     }
+
+    // Six buttons, 35 apart, on a page 100 tall: 226 pixels of them, and 126 out of sight.
+    private const string Page = """
+        <Scroll name="page" x="0" right="0" y="0" height="100" padding="12">
+          <Button name="b1"/><Button name="b2"/><Button name="b3"/><Button name="b4"/><Button name="b5"/><Button name="b6"/>
+        </Scroll>
+        <Button name="below" x="0" y="150" width="50"/>
+        """;
+
+    private int ScrolledBy() => view.ScrolledIn(Named<ScrollElement>("page")).Offset;
+
+    [Fact]
+    public void APageScrollsByTheWheelAndNoFurtherThanItsEnd()
+    {
+        Show(Page);
+        Assert.Equal((0, 126), view.ScrolledIn(Named<ScrollElement>("page")));
+
+        // Over a button, which has no use for the wheel, and over the page itself.
+        view.Scroll(20, 20, 30);
+        Assert.Equal((30, 12 - 30), (ScrolledBy(), view.AreaOf(Named<ButtonElement>("b1")).Y));
+        view.Scroll(4, 50, 1000);
+        Assert.Equal(126, ScrolledBy());
+        Assert.Equal(100 - 12, view.AreaOf(Named<ButtonElement>("b6")).Bottom);
+        view.Scroll(20, 140, -1000);
+        Assert.Equal(126, ScrolledBy());
+        view.Scroll(20, 50, -1000);
+        Assert.Equal(0, ScrolledBy());
+    }
+
+    [Fact]
+    public void WhatsScrolledOutOfSightCantBeClicked()
+    {
+        Show(Page);
+
+        // It's at 117, below the page, where nothing is.
+        Assert.Null(view.ControlAt(20, 120));
+        view.Scroll(20, 50, 1000);
+        Assert.Null(view.ControlAt(20, -5));
+        ClickOn("b6");
+        Assert.Equal("b6:Pressed", Told());
+    }
+
+    [Fact]
+    public void WhateverTabReachesComesIntoView()
+    {
+        Show(Page);
+        for (var tab = 0; tab < 6; tab++)
+        {
+            Press(DesktopKey.Tab);
+            var place = view.AreaOf(view.Focused!);
+            Assert.InRange(place.Y, 0, 100 - place.Height);
+        }
+
+        Assert.Equal("b6", view.Focused!.Name);
+        Assert.Equal(126, ScrolledBy());
+        Press(DesktopKey.Tab);
+        Assert.Equal("below", view.Focused!.Name);
+        Press(DesktopKey.Tab);
+        Assert.Equal(("b1", 0), (view.Focused!.Name, ScrolledBy()));
+    }
+
+    [Fact]
+    public void PageUpAndPageDownTurnThePageWhereverTheKeyboardIs()
+    {
+        Show(Page);
+        Press(DesktopKey.PageDown);
+        Assert.Equal(90, ScrolledBy());
+        view.Focus(Named<ButtonElement>("below"));
+        Press(DesktopKey.PageDown);
+        Assert.Equal(126, ScrolledBy());
+        Press(DesktopKey.PageUp);
+        Assert.Equal(36, ScrolledBy());
+    }
+
+    [Fact]
+    public void APageWithNothingToGoToIsSomewhereToGoItself()
+    {
+        Show("""
+            <Scroll name="page" x="0" right="0" y="0" height="50"><Text name="words" text="One&#10;Two&#10;Three&#10;Four&#10;Five" overflow="wrap"/></Scroll>
+            <Button name="ok" x="0" y="150" width="50"/>
+            """);
+        Press(DesktopKey.Tab);
+        Assert.Equal("page", view.Focused!.Name);
+        Press(DesktopKey.Down);
+        Assert.Equal(20, ScrolledBy());
+        Press(DesktopKey.End);
+        Assert.Equal(59, ScrolledBy());
+
+        // Once it all fits, it isn't.
+        view.SetText(Named<TextElement>("words"), "One");
+        Assert.Equal(0, ScrolledBy());
+        Assert.Null(view.Focused);
+        Press(DesktopKey.Tab);
+        Assert.Equal("ok", view.Focused!.Name);
+    }
+
+    [Fact]
+    public void APagesBarTakesItsOwnRoomAndCanBeDragged()
+    {
+        Show(Page);
+        Assert.Equal(300 - 24 - 13, view.AreaOf(Named<ButtonElement>("b1")).Width);
+        view.PointerDown(295, 5, now);
+        view.PointerMoved(295, 300);
+        view.PointerUp(295, 300);
+        Assert.Equal(126, ScrolledBy());
+        Assert.Empty(view.TakeEvents());
+
+        view.Resize(200, 200);
+        Assert.Equal(200 - 24 - 13, view.AreaOf(Named<ButtonElement>("b1")).Width);
+        Assert.Equal(126, ScrolledBy());
+    }
+
+    [Fact]
+    public void AListOnAPageHasTheWheelOnlyWhileItScrolls()
+    {
+        Show("""
+            <Scroll name="page" x="0" right="0" y="0" height="100" padding="0" spacing="0">
+              <List name="short" height="30"><Item text="A"/><Item text="B"/><Item text="C"/></List>
+              <List name="all"><Item text="D"/><Item text="E"/><Item text="F"/><Item text="G"/><Item text="H"/><Item text="I"/></List>
+            </Scroll>
+            """);
+        view.Scroll(20, 10, 15);
+        Assert.Equal(0, ScrolledBy());
+        view.Scroll(20, 60, 15);
+        Assert.Equal(15, ScrolledBy());
+
+        // The arrows bring what they choose into view, though the list has no bar of its own.
+        view.Focus(Named<ListElement>("all"));
+        Press(DesktopKey.End);
+        var last = view.AreaOf(Named<ListElement>("all"), 5);
+        Assert.InRange(last.Bottom, 0, 100);
+        Press(DesktopKey.Home);
+        Assert.InRange(view.AreaOf(Named<ListElement>("all"), 0).Y, 0, 100);
+    }
+
+    private const string Tabs = """
+        <Tabs name="tabs" x="10" y="10" width="200" height="120">
+          <Tab name="general" text="General"><Button name="g" x="0" right="0" y="0" keys="G"/></Tab>
+          <Tab name="sound" text="Sound"><TextField name="s" x="0" y="0" width="50"/><Button name="low" right="0" bottom="0" width="40"/></Tab>
+          <Tab text="Keys"/>
+        </Tabs>
+        <Button name="after" x="0" y="150" width="50"/>
+        """;
+
+    [Fact]
+    public void ATabShowsWhatItHoldsInTheRoomInsideTheBox()
+    {
+        Show(Tabs);
+        Assert.True(view.IsShown(Named<ButtonElement>("g")));
+        Assert.False(view.IsShown(Named<TextFieldElement>("s")));
+        Assert.Equal((22, 47, 176), (view.AreaOf(Named<ButtonElement>("g")).X, view.AreaOf(Named<ButtonElement>("g")).Y, view.AreaOf(Named<ButtonElement>("g")).Width));
+
+        view.SetChosen(Named<TabsElement>("tabs"), 1);
+        Assert.False(view.IsShown(Named<ButtonElement>("g")));
+        var low = view.AreaOf(Named<ButtonElement>("low"));
+        Assert.Equal((198, 118), (low.Right, low.Bottom));
+        Assert.Empty(view.TakeEvents());
+        Assert.Throws<ArgumentOutOfRangeException>(() => view.SetChosen(Named<TabsElement>("tabs"), null));
+        Assert.Throws<InvalidOperationException>(() => view.SetItems(Named<TabsElement>("tabs"), []));
+    }
+
+    [Fact]
+    public void ATabIsChosenOnceTheMouseComesUpOnItsButton()
+    {
+        Show(Tabs);
+        var sound = view.AreaOf(Named<TabsElement>("tabs"), 1);
+        view.PointerDown(sound.X + 5, sound.Y + 5, now);
+        Assert.Equal(0, view.ChosenIn(Named<TabsElement>("tabs")));
+        view.PointerUp(sound.X + 5, sound.Y + 90);
+        Assert.Empty(view.TakeEvents());
+        Click(sound.X + 5, sound.Y + 5);
+        Assert.Equal("tabs:Chosen=sound", Told());
+
+        // The box around them isn't a button.
+        Assert.Null(view.ControlAt(15, 120));
+    }
+
+    [Fact]
+    public void ArrowsAndLettersChooseATabAndWhatsHiddenIsPassed()
+    {
+        Show(Tabs);
+        Type("g");
+        Assert.Equal("g:Pressed", Told());
+        view.Focus(Named<TabsElement>("tabs"));
+        Press(DesktopKey.Right);
+        Press(DesktopKey.Right);
+        Press(DesktopKey.Right);
+        Assert.Equal("tabs:Chosen=sound tabs:Chosen=3", Told());
+
+        // There's nothing in this one, so Tab goes past, and its neighbour's keys do nothing.
+        Press(DesktopKey.Tab);
+        Assert.Equal("after", view.Focused!.Name);
+        Type("g");
+        Assert.Empty(view.TakeEvents());
+        view.Focus(Named<TabsElement>("tabs"));
+        Type("s");
+        Press(DesktopKey.Tab);
+        Assert.Equal("s", view.Focused!.Name);
+
+        // What had the keyboard is out of sight now.
+        view.SetChosen(Named<TabsElement>("tabs"), 0);
+        Assert.False(view.IsShown(Named<TextFieldElement>("s")));
+        Assert.Null(view.Focused);
+    }
+
+    [Fact]
+    public void TabsWithTooMuchToSayShareTheRoom()
+    {
+        Show("""<Tabs name="tabs" x="0" y="0" width="100" height="90"><Tab text="Something Long"/><Tab text="Something Longer"/></Tabs>""");
+        var (first, second) = (view.AreaOf(Named<TabsElement>("tabs"), 0), view.AreaOf(Named<TabsElement>("tabs"), 1));
+        Assert.Equal((0, 100), (first.X, second.Right));
+        Assert.Equal(first.Right - 1, second.X);
+        Assert.InRange(first.Width, 40, 50);
+    }
 }

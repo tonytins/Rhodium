@@ -14,6 +14,9 @@ internal abstract class ChoiceControl(ChoiceElement element, IControlHost host) 
     /// <summary>Whether one always has to be, so long as there are any.</summary>
     public virtual bool NeedsChoice => false;
 
+    /// <summary>Whether choosing shows something else in the window, so everything has to be placed again.</summary>
+    public virtual bool ChangesWhatShows => false;
+
     /// <summary>Where one of its things is in the view, which can be past its edge.</summary>
     public abstract Rect PlaceOf(int index);
 

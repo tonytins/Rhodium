@@ -127,6 +127,36 @@ public sealed class VdbWindowsTests
     }
 
     [Fact]
+    public void WhatsScrolledOutOfSightIsScrolledToAndTabsAreChosenByName()
+    {
+        var window = Open("""
+            <Window width="300" height="200"/>
+            <Tabs name="tabs" x="10" y="10" width="280" height="180">
+              <Tab name="one" text="One"/>
+              <Tab name="two" text="Two"><Scroll name="page" x="0" right="0" y="0" bottom="0" padding="0">
+                <Button name="top" height="100"/><Region name="board" height="300"/><Slider name="level"/>
+                <Swatches name="ink"><Item text="Red" color="#FF0000"/><Item text="Blue" color="#0000FF"/></Swatches>
+              </Scroll></Tab>
+            </Tabs>
+            """);
+        Assert.Contains("isn't in the pane or the tab that's shown", Refused("press", "front top"), StringComparison.Ordinal);
+        Do("choose", "front tabs", "Two");
+        Do("choose", "front ink", "Blue");
+        Assert.Contains("- scroll page, 338 of 338 down", Read("snapshot", "front"), StringComparison.Ordinal);
+        Do("press", "front top");
+        Do("slide", "front 1 level");
+        Do("click", "front 5 290 board");
+        Assert.Equal(["tabs Chosen", "ink Chosen", "top Pressed", "level Changed", "level Settled", "board Pressed", "board Released"], heard);
+        Assert.Contains($"""
+            - tabs tabs, 2 items
+              - "One" named one
+              - "Two" named two, chosen
+
+            """, Read("snapshot", $"{window.Id}"), StringComparison.Ordinal);
+        Assert.Equal("nothing in \"tabs\" opens, since it isn't a list or a grid", Refused("open", "front tabs", "One"));
+    }
+
+    [Fact]
     public void ChoicesAreUsedByName()
     {
         var window = Open("""

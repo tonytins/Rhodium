@@ -39,6 +39,8 @@ internal sealed class ItemsControl : ChoiceControl
     /// <summary>What's inside its edge, scroll bar and all.</summary>
     public Rect Inside => Kind.HasFrame ? Area.Inset(1) : Area;
 
+    public override Rect KeyboardPlace => Chosen is { } index ? PlaceOf(index).Intersect(Area) : Area;
+
     /// <summary>The pane that shows, or <see langword="null"/> when it isn't what chooses them.</summary>
     public string? Pane => Chosen is { } index ? Items[index].Pane : null;
 
@@ -156,10 +158,11 @@ internal sealed class ItemsControl : ChoiceControl
         Bar.Release();
     }
 
-    public override void Scroll(int distance)
+    public override bool Scroll(int distance)
     {
         if (Bar.ScrollBy(distance))
             Host.Redraw();
+        return Bar.IsShown;
     }
 
     public override bool Press(KeyPress key, TimeSpan now)
@@ -231,6 +234,8 @@ internal sealed class ItemsControl : ChoiceControl
             return last;
         return to < 0 || to > last ? from : to;
     }
+
+    public override bool ChangesWhatShows => ChoosesPane;
 
     protected override void ChoiceMade()
     {

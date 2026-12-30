@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- A page for each thing there is to set. The code fills what can be chosen, since the system knows what that is. -->
 <Interface version="1">
-  <Window width="400" height="404"/>
+  <Window width="400" height="404" resizable="true" minWidth="330" minHeight="220"/>
 
   <String name="appearance" table="1" key="appearance"/>
   <String name="wallpaper" table="1" key="wallpaper"/>
@@ -46,27 +46,29 @@
   </Sidebar>
 
   <Pane name="appearancePage">
-    <Form x="16" right="16" y="16">
-      <Row string="theme"><Popup name="theme" width="140"/></Row>
-      <Row string="accent">
-        <Swatches name="accent"/>
-        <HStack align="center">
-          <TextField name="customColor" width="110" placeholderString="customColor" maximumLength="7"/>
-          <Text name="colorProblem" style="problem" overflow="shorten"/>
-        </HStack>
-      </Row>
-      <Row string="corners"><Popup name="corners" width="140"/></Row>
-      <Row string="menubar">
-        <HStack align="center"><Popup name="menubar" width="140"/><Text name="menubarNote" style="note" overflow="shorten"/></HStack>
-      </Row>
-      <Row string="windows">
-        <Checkbox name="pinstripes" string="pinstripes"/>
-        <Checkbox name="transparency" string="transparency"/>
-        <Checkbox name="motion" string="motion"/>
-        <Text string="motionNote" style="note"/>
-      </Row>
-      <Row><Button name="restore" width="140" string="restore"/></Row>
-    </Form>
+    <Scroll x="0" right="0" y="0" bottom="36" padding="16">
+      <Form>
+        <Row string="theme"><Popup name="theme" width="140"/></Row>
+        <Row string="accent">
+          <Swatches name="accent"/>
+          <HStack align="center">
+            <TextField name="customColor" width="110" placeholderString="customColor" maximumLength="7"/>
+            <Text name="colorProblem" style="problem" overflow="shorten"/>
+          </HStack>
+        </Row>
+        <Row string="corners"><Popup name="corners" width="140"/></Row>
+        <Row string="menubar">
+          <HStack align="center"><Popup name="menubar" width="140"/><Text name="menubarNote" style="note" overflow="shorten"/></HStack>
+        </Row>
+        <Row string="windows">
+          <Checkbox name="pinstripes" string="pinstripes"/>
+          <Checkbox name="transparency" string="transparency"/>
+          <Checkbox name="motion" string="motion"/>
+          <Text string="motionNote" style="note"/>
+        </Row>
+        <Row><Button name="restore" width="140" string="restore"/></Row>
+      </Form>
+    </Scroll>
   </Pane>
 
   <Pane name="wallpaperPage">
@@ -74,34 +76,40 @@
   </Pane>
 
   <Pane name="clockPage">
-    <Text name="time" x="16" right="16" y="16" style="big"/>
-    <Form x="16" right="16" y="60">
-      <Row string="fromUtc">
-        <Popup name="offset" width="140"/>
-        <Text string="noDaylight" style="note"/>
-      </Row>
-    </Form>
+    <Scroll x="0" right="0" y="0" bottom="36" padding="16" spacing="16">
+      <Text name="time" style="big"/>
+      <Form>
+        <Row string="fromUtc">
+          <Popup name="offset" width="140"/>
+          <Text string="noDaylight" style="note" overflow="wrap"/>
+        </Row>
+      </Form>
+    </Scroll>
   </Pane>
 
   <Pane name="developerPage">
-    <VStack x="16" right="16" y="16" spacing="6">
-      <Checkbox name="vdb" string="letConnect"/>
-      <Text name="address" style="note" overflow="wrap"/>
-    </VStack>
-    <Text name="trusted" x="16" right="16" y="72" overflow="shorten"/>
-    <List name="computers" x="16" right="16" y="96" bottom="124"/>
-    <Button name="forget" x="16" bottom="88" width="110" string="forget"/>
-    <Text x="16" right="16" bottom="40" string="whatTrustMeans" style="note" overflow="wrap"/>
+    <Scroll x="0" right="0" y="0" bottom="36" padding="16">
+      <VStack spacing="6">
+        <Checkbox name="vdb" string="letConnect"/>
+        <Text name="address" style="note" overflow="wrap"/>
+      </VStack>
+      <Text name="trusted" overflow="shorten"/>
+      <List name="computers" height="150"/>
+      <Button name="forget" width="110" string="forget"/>
+      <Text string="whatTrustMeans" style="note" overflow="wrap"/>
+    </Scroll>
   </Pane>
 
   <Pane name="aboutPage">
-    <Text name="system" x="16" right="16" y="16" style="big"/>
-    <Form x="16" right="16" y="60">
-      <Row string="version"><Text name="version" overflow="shorten"/></Row>
-      <Row string="cosmos"><Text name="cosmos" overflow="shorten"/></Row>
-      <Row string="processor"><Text name="processor" overflow="shorten"/></Row>
-      <Row string="memory"><Text name="memorySays"/><ProgressBar name="memory"/></Row>
-    </Form>
+    <Scroll x="0" right="0" y="0" bottom="36" padding="16" spacing="16">
+      <Text name="system" style="big"/>
+      <Form>
+        <Row string="version"><Text name="version" overflow="shorten"/></Row>
+        <Row string="cosmos"><Text name="cosmos" overflow="shorten"/></Row>
+        <Row string="processor"><Text name="processor" overflow="shorten"/></Row>
+        <Row string="memory"><Text name="memorySays"/><ProgressBar name="memory"/></Row>
+      </Form>
+    </Scroll>
   </Pane>
 
   <Text x="16" right="16" bottom="12" string="lasts" style="note"/>

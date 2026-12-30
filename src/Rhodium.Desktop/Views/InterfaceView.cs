@@ -27,10 +27,16 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     private readonly Dictionary<string, Picture?> icons = new(StringComparer.Ordinal);
     private readonly string[] texts;
     private readonly Control?[] controls;
+
+    // The page that scrolls each element, when it's on one.
+    private readonly ScrollControl?[] pages;
     private readonly HashSet<string> checkedMenus = new(StringComparer.Ordinal);
     private readonly HashSet<string> disabledMenus = new(StringComparer.Ordinal);
     private List<ViewEvent> events = [];
     private Rect?[]? areas;
+
+    // Where everything would be with nothing scrolled, which only changes when something other than scrolling does.
+    private Rect?[]? unscrolled;
     private Control? held;
     private Control? focused;
     private Control? pointed;
@@ -47,6 +53,9 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         this.pictures = pictures;
         texts = [.. document.Elements.Select(element => element is LabelledElement labelled ? labelled.Text : "")];
         controls = [.. document.Elements.Select(MakeControl)];
+        pages = new ScrollControl?[controls.Length];
+        foreach (var page in controls.OfType<ScrollControl>())
+            Array.Fill(pages, page, page.Element.Index + 1, LastIn(page.Element) - page.Element.Index);
         foreach (var items in document.Elements.OfType<ChoiceElement>())
             FindIcons(items.Items);
         PaneButtons.FirstOrDefault()?.SetChecked(true);
@@ -100,7 +109,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         return Areas()[element.Index] ?? default;
     }
 
-    /// <summary>Whether it's anywhere, rather than in a pane that isn't shown.</summary>
+    /// <summary>Whether it's anywhere, rather than in a pane or a tab that isn't shown. It can still be scrolled out of sight.</summary>
     public bool IsShown(InterfaceElement element)
     {
         ArgumentNullException.ThrowIfNull(element);
@@ -216,13 +225,13 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     public IReadOnlyList<InterfaceItem> ItemsOf(ChoiceElement element) => Find<ChoiceControl>(element).Items;
 
     /// <summary>Replaces what there is to choose from. Nothing is chosen afterwards, except in a popup, which goes to the first.</summary>
-    /// <exception cref="InvalidOperationException">Its items choose the pane.</exception>
+    /// <exception cref="InvalidOperationException">Its items choose the pane, or are tabs.</exception>
     public void SetItems(ChoiceElement element, IReadOnlyList<InterfaceItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
         var control = Find<ChoiceControl>(element);
-        if (control is ItemsControl { ChoosesPane: true })
-            throw new InvalidOperationException("Its items choose the pane, so they can't be replaced.");
+        if (control.ChangesWhatShows)
+            throw new InvalidOperationException("Its items choose what shows, so they can't be replaced.");
         FindIcons(items);
         control.SetItems(items);
         Rearrange();
@@ -242,7 +251,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         if (!control.SetChosen(index))
             return;
         NeedsDrawing = true;
-        if (control is ItemsControl { ChoosesPane: true })
+        if (control.ChangesWhatShows)
             Rearrange();
     }
 
@@ -253,11 +262,31 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         return Find<ChoiceControl>(element).PlaceOf(index);
     }
 
-    /// <summary>Scrolls a list or a grid until an item can be seen.</summary>
+    /// <summary>Scrolls a list or a grid, and the page it's on, until an item can be seen.</summary>
     public void Reveal(ChoiceElement element, int index)
     {
         Areas();
-        Find<ChoiceControl>(element).Reveal(index);
+        var control = Find<ChoiceControl>(element);
+        control.Reveal(index);
+        if (control is not PopupControl)
+            Reveal(element, control.PlaceOf(index).Intersect(control.Area));
+    }
+
+    /// <summary>Scrolls the page an element is on, if it's on one, until it can be seen.</summary>
+    /// <param name="place">The part of it that matters, or all of it.</param>
+    public void Reveal(InterfaceElement element, Rect? place = null)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (IsShown(element) && pages[element.Index] is { } page && page.Reveal(place ?? AreaOf(element)))
+            MoveScrolled();
+    }
+
+    /// <summary>How far down a page is, and the furthest it goes.</summary>
+    public (int Offset, int Furthest) ScrolledIn(ScrollElement element)
+    {
+        Areas();
+        var bar = Find<ScrollControl>(element).Bar;
+        return (bar.Offset, bar.Furthest);
     }
 
     /// <summary>Replaces what's on a shelf. The view changes size with it, once it's next asked to <see cref="Fit"/>.</summary>
@@ -385,7 +414,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         // The last one in the document is drawn on top, so it's found first.
         for (var index = controls.Length - 1; index >= 0; index--)
         {
-            if (controls[index] is { } control && control.Area.Contains(x, y) && IsWithinItsPart(control.Element, x, y))
+            if (controls[index] is { } control && control.Covers(x, y) && IsWithinItsPart(control.Element, x, y))
                 return control.Element;
         }
 
@@ -417,7 +446,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
             if (focused is ButtonControl && focused != control)
                 LeaveFocus();
         }
-        else if (control.TakesKeyboard)
+        else if (CanFocus(control))
         {
             MoveFocus(control, isFromKeyboard: false);
         }
@@ -475,7 +504,19 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     public void Scroll(int x, int y, int distance)
     {
         if (ControlAt(x, y) is { } element)
-            controls[element.Index]!.Scroll(distance);
+        {
+            // A list that all fits lets the page it's on have the wheel.
+            if (!controls[element.Index]!.Scroll(distance))
+                pages[element.Index]?.Scroll(distance);
+            return;
+        }
+
+        // Nothing is there but the page itself.
+        foreach (var page in controls.OfType<ScrollControl>())
+        {
+            if (page.Area.Contains(x, y) && IsWithinItsPart(page.Element, x, y))
+                page.Scroll(distance);
+        }
     }
 
     /// <summary>Gives it a key. What has the keyboard comes first, then the buttons with that key.</summary>
@@ -497,6 +538,8 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         {
             NeedsDrawing |= !ShowsFocus && focused is not TextControl;
             ShowsFocus = true;
+            if (focused is not null)
+                Reveal(focused.Element, focused.KeyboardPlace);
             return;
         }
 
@@ -505,6 +548,13 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         if (focused is TextControl { IsInToolbar: true } && key.Key == DesktopKey.Escape)
         {
             LeaveFocus();
+            return;
+        }
+
+        // Whatever has the keyboard has no use for these, so they turn the page.
+        if (key.Key is DesktopKey.PageUp or DesktopKey.PageDown)
+        {
+            PageForKeys()?.Press(key, now);
             return;
         }
 
@@ -541,6 +591,8 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     void IControlHost.Rearrange() => Rearrange();
 
+    void IControlHost.Scrolled() => MoveScrolled();
+
     void IControlHost.OpenChoices(PopupControl popup) => opening = popup;
 
     void IControlHost.ShowPane(ButtonControl button) => ShowPane(button);
@@ -553,6 +605,8 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         ButtonControl { IsChecked: true } button => button.Button.Pane == pane.Name,
         _ => false,
     });
+
+    bool ILayoutContents.IsShown(TabElement tab) => Array.Exists(controls, control => control is TabsControl tabs && tabs.Shown == tab);
 
     /// <summary>Reads a picture the first time it's asked for, and keeps it.</summary>
     internal Picture? FindPicture(string path)
@@ -586,8 +640,15 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     /// <summary>Whether a control has the keyboard, and it's worth showing.</summary>
     internal bool IsFocusSeen(Control control) => focused == control && (ShowsFocus || control is TextControl);
 
-    /// <summary>What of the window an element is drawn in: its title bar, its sidebar, or its content.</summary>
+    /// <summary>What of the window an element is drawn in: its title bar, its sidebar, or its content, and the page that scrolls it.</summary>
     internal Rect PartOf(InterfaceElement element)
+    {
+        var part = WindowPartOf(element);
+        Areas();
+        return pages[element.Index] is { } page ? part.Intersect(page.Inside) : part;
+    }
+
+    private Rect WindowPartOf(InterfaceElement element)
     {
         var bar = InterfaceLayout.TitleBarHeight(Document);
         if (Document.Sidebar is { } sidebar && IsIn(sidebar, element))
@@ -607,6 +668,9 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         FormElement { Rows: [.., var last] } => LastIn(last),
         RowElement { Children: [.., var last] } => LastIn(last),
         RowElement { Label: { } label } => label.Index,
+        ScrollElement { Children: [.., var last] } => LastIn(last),
+        TabsElement { Tabs: [.., var last] } => LastIn(last),
+        TabElement { Children: [.., var last] } => LastIn(last),
         _ => element.Index,
     };
 
@@ -619,6 +683,8 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         ItemsElement items => new ItemsControl(items, this),
         PopupElement popup => new PopupControl(popup, this),
         SwatchesElement swatches => new SwatchesControl(swatches, this),
+        ScrollElement scroll => new ScrollControl(scroll, this),
+        TabsElement tabs => new TabsControl(tabs, this),
         CheckboxElement checkbox => new CheckboxControl(checkbox, this),
         RangeElement range => new RangeControl(range, this),
         RegionElement region => new RegionControl(region, this),
@@ -654,6 +720,12 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     private void Rearrange()
     {
+        unscrolled = null;
+        MoveScrolled();
+    }
+
+    private void MoveScrolled()
+    {
         areas = null;
         NeedsDrawing = true;
     }
@@ -664,7 +736,8 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         if (areas is not null)
             return areas;
 
-        areas = InterfaceLayout.Arrange(Document, Width, Height, this, typeface);
+        unscrolled ??= InterfaceLayout.Arrange(Document, Width, Height, this, typeface);
+        areas = [.. unscrolled];
         Rect corner = Document.Window.IsResizable
             ? new(Width - DesktopLook.GripSize, Height - DesktopLook.GripSize, DesktopLook.GripSize, DesktopLook.GripSize)
             : default;
@@ -672,13 +745,35 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         {
             if (control is null)
                 continue;
+
+            // A page comes before what's on it, so it has settled how far down it is by the time they're placed.
             var area = areas[control.Element.Index];
             control.Arrange(area ?? default, corner);
-            if (area is not { IsEmpty: false })
+            if (control is ScrollControl page && area is not null)
+                MoveWhatsOn(page, areas);
+            if (area is not { IsEmpty: false } || control is ScrollControl { Bar.IsShown: false })
                 LetGoOf(control);
         }
 
         return areas;
+    }
+
+    private static void MoveWhatsOn(ScrollControl page, Rect?[] areas)
+    {
+        var scroll = (ScrollElement)page.Element;
+        page.SetLength(areas[scroll.Children[^1].Index]!.Value.Bottom + scroll.Padding - page.Area.Y);
+        if (page.Bar.Offset == 0)
+            return;
+        for (var index = scroll.Index + 1; index <= LastIn(scroll); index++)
+            areas[index] = areas[index]?.Offset(0, -page.Bar.Offset);
+    }
+
+    // The page the keyboard is on, or else the first that has somewhere to go.
+    private ScrollControl? PageForKeys()
+    {
+        if (focused is not null && pages[focused.Element.Index] is { } around)
+            return around;
+        return (ScrollControl?)Array.Find(controls, control => control is ScrollControl { Bar.IsShown: true, Area.IsEmpty: false });
     }
 
     private void LetGoOf(Control control)
@@ -689,7 +784,12 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
             ReleasePointer();
     }
 
-    private bool CanFocus(Control control) => control.TakesKeyboard && !control.IsDisabled && !control.Area.IsEmpty;
+    private bool CanFocus(Control control) => control.TakesKeyboard && !control.IsDisabled && !control.Area.IsEmpty
+        && (control is not ScrollControl page || NeedsKeyboard(page));
+
+    // With something on it to go to, that brings the rest into view. Without, the page itself has to be somewhere to go.
+    private bool NeedsKeyboard(ScrollControl page) =>
+        page.Bar.IsShown && !Array.Exists(controls, control => control is not null && pages[control.Element.Index] == page && CanFocus(control));
 
     private void MoveFocus(Control control, bool isFromKeyboard)
     {
@@ -701,6 +801,10 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         focused = control;
         left?.KeyboardLeft();
         control.KeyboardCame(isFromKeyboard);
+
+        // A click is on something in sight already, and moving it would take it from under the mouse.
+        if (isFromKeyboard)
+            Reveal(control.Element, control.KeyboardPlace);
     }
 
     private void LeaveFocus()
