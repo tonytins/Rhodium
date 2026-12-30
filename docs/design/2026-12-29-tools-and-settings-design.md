@@ -1,6 +1,6 @@
 # The 0.3 tools and settings
 
-**Status:** agreed, not started. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+**Status:** agreed, and phase 1 is under way. **For:** 0.3, Lyra. **Date:** 2026-12-29.
 
 0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
 need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
@@ -42,6 +42,7 @@ what 0.3 adds, how vdb keeps its conversations private, and the order it's built
 | The code | Six digits, new each time, shown on both sides | A long code made from the computer's key. It stays the same, so an attacker can take their time looking for a key that matches, and nobody compares 32 characters with care |
 | Cryptography in the kernel | Written here, from published standards and checked with their test vectors | BouncyCastle, which runs on Cosmos, but is a large dependency for four small pieces |
 | What's sent | Framed bytes | VentureOS's lines of base64 inside base64, which take 1.8 times the room. x64 can't spare it |
+| Trust in advance | The computer's public key, as Android and Fuchsia do | A secret shared by both, which anyone with a copy of the kernel could use |
 | MCP | By hand in vdb, over stdio | The official Swift package, a dependency for three methods |
 | Tabs | Joined buttons on the edge of a box | Folder tabs. Joined buttons match the toolbars |
 
@@ -62,16 +63,19 @@ whole network.
 Trusting a computer means trusting it with everything. It can install an app that needs any scope, and use Terminal. The alert
 says what it can do, and the documentation says this plainly.
 
+**Each side has an X25519 key pair, and trust is keeping the other's public key.** vdb makes the computer's once, and its private half
+never leaves that computer. Rhodium makes its own at every boot. There are two ways to exchange them: pairing, and a development build.
+
 `vdb pair` pairs a computer:
 
-1. Each side makes a new X25519 key and sends the public half. Rhodium also sends a commitment: a hash of a random number it
-   hasn't shown yet.
+1. Each side sends its public key, with another made for this conversation alone. Rhodium also sends a commitment: a hash of a
+   random number it hasn't shown yet.
 2. The computer sends a random number of its own. Rhodium then shows the one it committed to, and the computer checks it.
-3. Both work out the same six digits from the two keys and the two numbers.
+3. Both work out the same six digits from the keys and the two numbers.
 4. Rhodium shows an alert with the code, and vdb prints it. The person presses **Trust** on one and answers `y` on the other.
-5. Only when both have agreed do they keep a trust secret, worked out from the exchange and never sent.
+5. Only when both have agreed does either keep the other's key.
 
-Somebody in the middle has to exchange keys with each side, so the two codes differ. The commitment stops them from searching
+Somebody in the middle has to use keys of their own with each side, so the two codes differ. The commitment stops them from searching
 for keys that match: they have to choose before they know what they need, which leaves a one in a million chance for each alert. Bluetooth
 compares numbers the same way.
 
@@ -88,21 +92,31 @@ computers have those names.
 
 ### A development build
 
-Pairing after every restart would wear thin when a kernel is rebuilt all day. `vdb pair --build` makes a trust secret and writes it
-to `developer.local`, in the repository and ignored by Git. A kernel built with that file trusts this computer from the
-start, turns vdb on, and opens the desktop once it has booted.
+Pairing after every restart would wear thin when a kernel is rebuilt all day. So a build can be given the computer's public key in
+advance. `vdb key --build` writes it to `developer.local`, in the repository and ignored by Git. A kernel built with that file trusts
+this computer from the start, turns vdb on, and opens the desktop once it has booted.
 
-**That kernel has the secret in it,** so it isn't one to share. The build prints a line whenever it includes the file, and a
-release is never built with one.
+Others do the same. Android's development builds carry a computer's public key in a read-only file, its emulator is given one at
+boot, and Fuchsia adds one to an emulator's image.
 
-### After pairing
+- **The kernel holds no secret.** Whoever has a copy can't use it to pose as this computer.
+- **It still trusts this computer,** so a release is never built with one. The build prints a line whenever it includes the file.
+- **It proves the computer to Rhodium, and not the other way,** since Rhodium's key is new at every boot. vdb accepts that only from an
+  address on the computer it runs on, such as QEMU's. Across a network, it asks for pairing, which checks both.
+- **It's given at build time** because `cosmos run` can't hand the kernel anything at boot. That can change without touching how trust
+  works.
 
-Every connection makes new X25519 keys, and mixes the trust secret into what comes out of them.
+### Every connection
 
-- **Both sides prove themselves** with their first sealed message. Without the secret, neither can make one that opens.
-- **Old conversations stay closed.** Whoever gets the trust secret later still can't read what was recorded before.
+The keys for a conversation come from three exchanges: between the keys both sides made for it, and between each side's own key and
+the one the other made. Signal calls this a triple Diffie-Hellman.
+
+- **Both sides prove themselves** with their first sealed message. Without its private key, neither can make one that opens.
+- **Old conversations stay closed.** Whoever gets a private key later still can't read what was recorded before.
 - **Each direction has its own key** and counts its messages. One that's changed, dropped, repeated, or out of order doesn't open,
   and the connection ends at once with nothing said. An app that was part way there is thrown away.
+- **Trust doesn't expire,** since a restart forgets it. Android drops a key after a week without use, and Apple after 30 days, which is
+  worth having once there's a disk.
 
 | Piece | Standard | In Rhodium | In vdb |
 | --- | --- | --- | --- |
@@ -111,15 +125,15 @@ Every connection makes new X25519 keys, and mixes the trust secret into what com
 | Sealing | ChaCha20-Poly1305, RFC 8439 | From VentureOS | swift-crypto |
 | Random numbers | .NET's `RandomNumberGenerator` | Cosmos | The computer's |
 
-Only how these are put together is Rhodium's, following Bluetooth's comparison for pairing and Noise's `NNpsk0` for what comes
-after. X25519's code takes the same time whatever the key is, and refuses an exchange that comes out as all zeroes.
+Only how these are put together is Rhodium's, following Bluetooth's comparison for pairing and Signal's three exchanges for the
+keys. X25519's code takes the same time whatever the key is, and refuses an exchange that comes out as all zeroes.
 
 Cosmos 3.0.99 seeds its random numbers from the processor's own instruction and from timing. QEMU's usual ARM64 processor has no such
 instruction, so there it rests on timing alone, and Cosmos says so in the serial log.
 
 ### The protocol
 
-It's `vdb/2`. After hello, a message is a length and sealed bytes. Inside is one line of text, such as `install Notes.app`, which can
+It's `vdb/2`. Hello is lines of text, so VentureOS's vdb can read why it's refused. After it, a message is a length and sealed bytes. Inside is one line of text, such as `install Notes.app`, which can
 be followed by raw bytes, such as part of a file. So it still reads well in a recorded conversation, and files go as they are.
 
 - **Every size has a limit,** checked before anything is set aside for it. An app is at most 256 files and 16 MiB, as before, and
@@ -238,7 +252,7 @@ Each leaves the project working on x64 and ARM64, with its tests passing, and is
 
 - Find out why x64 sends slowly, before the protocol is settled.
 - The cryptography, pairing, `developer.local`, and installing and opening an app.
-- The Swift tool: `vdb pair`, `install`, `launch`, and `log`.
+- The Swift tool: `vdb pair`, `key`, `install`, `launch`, and `log`.
 - The `vdb` command, the alert, and the menu bar's item. Settings isn't here yet.
 
 **Done when** an app that's been changed is running on Rhodium a moment later, on both processors, and a changed or repeated message
@@ -278,7 +292,7 @@ Settings and write a note.
 ## How it's checked
 
 - **Cryptography** against its standards' own test vectors, then against swift-crypto through the recorded conversations.
-- **Pairing** with somebody in the middle, in tests: the codes have to differ, and neither side may keep a secret.
+- **Pairing** with somebody in the middle, in tests: the codes have to differ, and neither side may keep the other's key.
 - **The connection** with bytes missing, changed, repeated, too long, and arriving one at a time.
 - **The controls** as in 0.2: tests for what can be decided without a screen, and QEMU, by eye, for the rest.
 - **vdb on the Mac and on Linux.** Windows is meant to work, and can't be checked here.
@@ -293,7 +307,7 @@ Settings and write a note.
   implementation at the other end find mistakes in the pieces. How they're put together is the part that only reading can check.
   vdb is for a developer's own network, and the documentation says so.
 - **Someone can press Trust without comparing the codes.** The alert asks, and can't make them.
-- **X25519's speed on Cosmos** hasn't been measured. It happens once or twice for a connection, so a slow one costs a frame, not a
+- **X25519's speed on Cosmos** hasn't been measured. It happens four times for a connection, so a slow one costs a frame, not a
   conversation.
 - **An agent can use Terminal and Settings,** since they're app windows. That's what trusting its computer means.
 - **Phases 1 and 3 are large.** Pictures can move from phase 2 to phase 5, and `<Swatches>` can start as a popup of names.
