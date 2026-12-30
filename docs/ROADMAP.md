@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-29 · **Stage:** 0.1 and 0.2 are built, not released
+> **Last updated:** 2026-12-29 · **Stage:** 0.1 and 0.2 are built, not released, and 0.3 is under way
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -13,17 +13,17 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, and 0.3 is Lyra.
 | --- | --- | --- |
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Built, not released |
-| 0.3, Tools and settings | vdb, to send apps to a running system and let an agent use them, the rest of the controls, Settings, and Notes | Next |
+| 0.3, Tools and settings | vdb, to send apps to a running system and let an agent use them, the rest of the controls, Settings, and Notes | Under way |
 | 0.4, Shell screens | Apps that take the whole screen, the lock screen, and a desktop app that can be replaced | Later |
 | 0.5, Disk and apps | A disk that outlasts a restart, TextEdit, System Monitor, and the tutorials | Later |
 | 0.6, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Later |
 
-## Next: 0.3, Tools and settings
+## Under way: 0.3, Tools and settings
 
 Each phase leaves the project building, with its tests passing. [The plan](design/2026-12-29-tools-and-settings-design.md) says what
 each one holds.
 
-- [ ] Phase 1: Sending apps. Pairing, an encrypted connection, and vdb's `install` and `launch`.
+- [x] Phase 1: Sending apps. Pairing, an encrypted connection, and vdb's `install` and `launch`.
 - [ ] Phase 2: Agents. vdb's MCP server, which reads windows, uses their controls, and takes pictures.
 - [ ] Phase 3: Choices. Checkboxes, popups, forms, and swatches, with Settings.
 - [ ] Phase 4: Longer windows. Scrolling pages and tabs, with Notes.
@@ -64,7 +64,6 @@ Settings and write a note.
 ## Risks
 
 - **vdb's cryptography is written by hand,** from published standards. Nobody else has reviewed it.
-- **The network is slow on x64.** A test managed about 80 KB a second and held up the desktop. The cause isn't known yet.
 - **No designer until 0.6.** Interfaces are written by hand until Roundhouse arrives.
 - **Nothing outlasts a restart** until 0.5, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.

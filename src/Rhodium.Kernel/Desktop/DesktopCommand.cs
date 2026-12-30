@@ -5,9 +5,12 @@ using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Vdb;
 using Rhodium.Desktop.Windows;
+using Rhodium.Kernel.Vdb;
 using Rhodium.Shell;
 using Rhodium.Shell.Sessions;
+using Rhodium.Vdb;
 
 namespace Rhodium.Kernel.Desktop;
 
@@ -26,6 +29,8 @@ internal sealed class DesktopCommand(
     HeldOutput held,
     string desktopApp,
     Wallpapers wallpapers,
+    VdbAccess vdb,
+    VdbListener listener,
     Func<Appearance> appearance,
     Func<bool> isStopping) : IShellCommand
 {
@@ -76,6 +81,7 @@ internal sealed class DesktopCommand(
             failure = $"The desktop stopped ({exception.GetType().Name}): {exception.Message}";
         }
 
+        listener.Stop();
         KernelLog.InPlaceOfConsole = null;
         Console.Clear();
         if (failure is not null)
@@ -102,7 +108,8 @@ internal sealed class DesktopCommand(
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard,
-            (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp), appWindows.Notifications);
+            (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp), appWindows.Notifications, vdb);
+        VdbQuestion question = new(vdb, windows, dialogs);
         session.Show(session.Look, wallpapers.For(session.Look, canvas.Width, canvas.Height));
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
@@ -137,6 +144,9 @@ internal sealed class DesktopCommand(
 
             // Commands running in windows take their turns here, so what they print is drawn with the next frame.
             var isBusy = sessions.Tick();
+
+            isBusy |= listener.Tick();
+            question.Tick();
 
             var hasMoved = (input.X, input.Y) != (x, y);
             if (!needsDrawing && !hasMoved)

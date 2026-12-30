@@ -70,6 +70,12 @@ internal static class MenuPainter
             return;
         }
 
+        if (item.Kind == BarTitle.Plug)
+        {
+            painter.DrawMask(Plug.Shape, inside.X, (row.Height - Plug.Height) / 2, color);
+            return;
+        }
+
         if (item.Picture is { } picture)
         {
             painter.DrawPicture(picture, new Rect(inside.X, (row.Height - MenuBar.PictureSize) / 2, MenuBar.PictureSize, MenuBar.PictureSize));

@@ -17,6 +17,9 @@ internal enum BarTitle
     /// <summary>An app's status item, at the right.</summary>
     Status,
 
+    /// <summary>The plug, while a computer is connected.</summary>
+    Plug,
+
     /// <summary>The bell, at the right end.</summary>
     Bell,
 }

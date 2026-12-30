@@ -35,7 +35,7 @@ the folder is made if it isn't there.
   the app.
 - An attribute in `Info.xml` that Rhodium doesn't know is skipped, and mentioned, since it may be a typo.
 
-Nothing can take an `.app` to a running system yet. The built-in ones, in `apps/`, are built into the kernel.
+[vdb](../vdb/README.md) sends an `.app` to a running Rhodium. The built-in ones, in `apps/`, are built into the kernel.
 
 ## `airo test <project>`
 

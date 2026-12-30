@@ -24,6 +24,7 @@
   <ItemGroup>
     <!-- The system's own Lua, so the tests run the commands that ship. -->
     <None Include="../../rootfs/system/**/*" LinkBase="system" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../docs/vdb/conversations/*.txt" LinkBase="conversations" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

@@ -14,8 +14,8 @@ of early Aqua and apps written in Lua.
 - **A desktop** with a menu bar, a dock, and compact windows, in light and dark, with one accent colour you choose.
 - **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
-- **Its own tools:** Roundhouse, an IDE with an interface designer, and vdb, which sends apps to a running system. A third,
-  [airo](docs/airo/README.md), is here: it builds apps and runs their tests without booting anything.
+- **Its own tools:** Roundhouse, an IDE with an interface designer. Two others are here: [airo](docs/airo/README.md) builds apps and
+  runs their tests without booting anything, and [vdb](docs/vdb/README.md) sends them to a running system.
 
 [The architecture](docs/architecture.md) is how it works today. [The design](docs/design/2026-12-27-rhodium-design.md)
 says how the rest will, and [the roadmap](docs/ROADMAP.md) says in what order.
@@ -34,6 +34,7 @@ On Windows, Cosmos has [an installer](https://github.com/CosmosOS/Cosmos/release
 ```sh
 ./run.sh              # build the kernel and boot it in a window
 ./run.sh --headless   # or with only its messages, in the terminal; Ctrl+C stops it
+./run.sh --vdb        # or so that vdb can send it apps from this computer
 ```
 
 ## Where it comes from

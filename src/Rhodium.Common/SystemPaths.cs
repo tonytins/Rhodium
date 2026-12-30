@@ -34,6 +34,12 @@ public sealed record SystemPaths(string Root)
     /// <summary>The script that runs once as the system starts.</summary>
     public string InitScript => $"{System}/init.lua";
 
+    /// <summary>The computers this build trusts, by their public keys. Only a developer's own build has it.</summary>
+    public string DeveloperFile => $"{System}/developer.local";
+
+    /// <summary>Where an app that a computer is sending waits until all of it is here.</summary>
+    public string Incoming => $"{Root}/incoming";
+
     /// <summary>The files of whoever uses the system, where the shell starts.</summary>
     public string User => $"{Root}/user";
 

@@ -1,16 +1,21 @@
+using System.Security.Cryptography;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
+using Rhodium.Desktop.Vdb;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Strings;
 using Rhodium.Kernel.Desktop;
 using Rhodium.Kernel.Network;
 using Rhodium.Kernel.Storage;
+using Rhodium.Kernel.Vdb;
 using Rhodium.Scripting;
 using Rhodium.Shell;
+using Rhodium.Shell.Commands;
 using Rhodium.Startup;
+using Rhodium.Vdb;
 
 namespace Rhodium.Kernel;
 
@@ -25,8 +30,10 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
 
     private readonly SystemPaths paths = new("/mnt");
     private readonly SystemConsole console = new();
+    private readonly VdbAccess vdb = new(RandomNumberGenerator.Fill);
     private SystemShell? shell;
     private bool isHalted;
+    private bool opensDesktop;
 
     /// <summary>Starts the system. Cosmos catches nothing that leaves here, so every failure ends in a report.</summary>
     protected override void BeforeRun()
@@ -49,6 +56,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
             new("clock", IsCritical: false, () =>
                 system?.WallClock.UtcNow is null ? "The hardware clock isn't set." : null),
             new("network", IsCritical: false, SystemNetwork.Connect),
+            new("developer.local", IsCritical: false, TrustDevelopers),
         ];
         if (BootSequence.Run(steps, KernelLog.WriteLine) is { } failure)
             KernelPanic.Halt(failure);
@@ -65,6 +73,13 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         // The shell step is critical, so there's always one by now.
         if (shell is null)
             return;
+
+        if (opensDesktop)
+        {
+            opensDesktop = false;
+            shell.Execute("desktop");
+            return;
+        }
 
         if (console.ReadLine(shell.Prompt) is not { } line)
         {
@@ -112,10 +127,24 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         appWindows.Opener = opened.Apps;
         opened.Register(appearance);
+        opened.Register(new VdbCommand(vdb, () => SystemNetwork.Describe()?.Address));
         opened.Sessions.Output = held;
         opened.Register(new DesktopCommand(windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths.DesktopApp,
-            wallpapers, () => appearance.Current, () => isHalted));
+            wallpapers, vdb, new VdbListener(vdb, new VdbApps(paths, appWindows, held), held), () => appearance.Current, () => isHalted));
         return opened;
+    }
+
+    // A build with this file is a developer's own. It's ready for their computer without anything being typed.
+    private string? TrustDevelopers()
+    {
+        if (!File.Exists(paths.DeveloperFile))
+            return null;
+        if (vdb.TrustInAdvance(File.ReadAllText(paths.DeveloperFile)) is { } problem)
+            return problem;
+        KernelLog.WriteLine("This is a developer's build. It trusts the computers in developer.local.");
+        vdb.TurnOn();
+        opensDesktop = true;
+        return null;
     }
 
     private string? InstallSystemFiles()

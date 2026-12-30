@@ -9,6 +9,7 @@ using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
 using Rhodium.Time;
+using Rhodium.Vdb;
 
 namespace Rhodium.Desktop;
 
@@ -49,7 +50,8 @@ public sealed class DesktopSession
     private readonly Dictionary<DesktopWindow, BarMenu> statusItems = [];
     private readonly BarMenu bell;
     private (DesktopWindow? Front, int Minimized, DesktopApp? Beside) menusAreFor;
-    private int itemsAreFor = -1;
+    private readonly VdbAccess? vdb;
+    private (int Changes, TrustedComputer? Computer) itemsAreFor = (-1, null);
     private int notificationsDrawn;
     private DateTime? clockShows;
     private DesktopWindow? panelInUse;
@@ -66,9 +68,10 @@ public sealed class DesktopSession
     /// The app the system's menu can always open, so there's something to do when every window is closed.
     /// </param>
     /// <param name="notifications">What apps have said, and the clock. Left out, there's neither.</param>
+    /// <param name="vdb">Which computer is connected, for the menu bar to say so. Left out, none ever is.</param>
     public DesktopSession(
         int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard,
-        (string Name, Action Open)? desktopApp = null, NotificationCenter? notifications = null)
+        (string Name, Action Open)? desktopApp = null, NotificationCenter? notifications = null, VdbAccess? vdb = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
@@ -83,6 +86,7 @@ public sealed class DesktopSession
         this.dialogs = dialogs;
         this.clipboard = clipboard;
         this.desktopApp = desktopApp;
+        this.vdb = vdb;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
         mouse = new WindowMouse(windows, width, height);
         drawer = new OpenDrawer(width, height);
@@ -273,17 +277,27 @@ public sealed class DesktopSession
         };
     }
 
+    // It's the system's, so no app can put one there that looks like it.
+    private BarMenu ForComputer(TrustedComputer computer) => new(
+        dialogs.Text.With("computerConnected", computer.Name), BarTitle.Plug,
+        [
+            new MenuLine(dialogs.Text.With("computerConnected", computer.Name)) { Disabled = () => true },
+            MenuLine.Separator,
+            new MenuLine(dialogs.Text["disconnect"]) { Chosen = vdb!.Disconnect },
+        ]);
+
     private void KeepUpItems()
     {
-        if (itemsAreFor != windows.StatusChanges)
+        var computer = vdb?.Connected;
+        if (itemsAreFor != (windows.StatusChanges, computer))
         {
-            itemsAreFor = windows.StatusChanges;
+            itemsAreFor = (windows.StatusChanges, computer);
             statusItems.Clear();
             foreach (var item in windows.StatusItems)
                 statusItems[item] = ForStatusItem(item);
 
             // The newest is nearest the menus, and the first to go when there's no room.
-            menus.ShowItems([.. windows.StatusItems.Reverse().Select(item => statusItems[item]), bell]);
+            menus.ShowItems([.. windows.StatusItems.Reverse().Select(item => statusItems[item]), .. computer is null ? (BarMenu[])[] : [ForComputer(computer)], bell]);
         }
 
         // It's only put into words when the minute changes.

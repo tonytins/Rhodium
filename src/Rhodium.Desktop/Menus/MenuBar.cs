@@ -129,7 +129,12 @@ internal sealed class MenuBar(ITypeface typeface, Rect screen)
         ClockArea = default;
         for (var index = Items.Count - 1; index >= 0; index--)
         {
-            var width = Items[index].Kind == BarTitle.Bell ? Bell.Width + ItemRoom + BellRoom : WidthOf(Items[index]) + (ItemRoom * 2);
+            var width = Items[index].Kind switch
+            {
+                BarTitle.Bell => Bell.Width + ItemRoom + BellRoom,
+                BarTitle.Plug => Plug.Width + (ItemRoom * 2),
+                _ => WidthOf(Items[index]) + (ItemRoom * 2),
+            };
             if (right - width < x)
                 break;
             right -= width;

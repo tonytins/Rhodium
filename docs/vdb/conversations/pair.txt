@@ -1,0 +1,19 @@
+# A computer pairs with Rhodium. Someone compares the codes, and agrees on both sides.
+# protocol.md, beside this folder, says how to read it. The keys are for this recording alone.
+
+= computer c81945bcebfde2064a08cc98c4273aba01bfa420a881a68df9f568278432205a
+= computer-once 93c98bfd4633f5da5bcf4011e1e08c7fa1c4a6665986064673b8c3f594bb8118
+= rhodium e87104fb9c3c74cecacac5d84194ac1868e885bf8bba000dc2448a8e6fff45a0
+= rhodium-once 4e28296fdb91e36450d89c8ec12e05de0baa8dab35c18c2d70f73958b2e55ecb
+= computer-number 85258a196b3d3dd605206fb21e724c933eac82c571996a8c9bfbfee4588ab26a
+= rhodium-number 79d0099ba3ec73ce6db6a51452d90ffeaaa51906639959ebbbfe7d6f3e587e7b
+= code 263505
+
+> hello vdb/2 pair 81f5b40ecdd9fc355af06de54eee04406fae38fa41c05e983b69f7242b69fd54 2037f38979c0ad2570ee2cedb1923a2af60eb98dbf468f61faef42e820b09e5d
+< hello vdb/2 e3cc8f75d9a7658c16453e565a0f959b78b52690c899f3ce1af8bba32e35d641 2e872907addc12130f1e81009fb0583c3f4dc539177b03b3c57b99da51417073 d8e068a663d6ceccd16e457f512413fa6a63e0ec882c83e39487196cb06d67d2
+> number 85258a196b3d3dd605206fb21e724c933eac82c571996a8c9bfbfee4588ab26a
+< number 79d0099ba3ec73ce6db6a51452d90ffeaaa51906639959ebbbfe7d6f3e587e7b
+>> 1500db1bad20e6389e108d222cb465fe0f2fa4335a0ffa agree
+! trust
+<< 2500c8bf8496412728ebf5d88ac627dfde90975c9d37abc0e35592c928e46b79cc1c388ef87b09 ok install launch log
+>> 130014f370c139e3975ba58ce5d3834e6f0a55b05e bye

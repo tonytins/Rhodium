@@ -25,6 +25,9 @@ flowchart TD
 
 Cosmos runs the hardware. Rhodium decides what runs at boot, which failures matter, and what a person sees.
 
+vdb, in `tools/vdb`, is a Swift command for an ordinary computer. It shares no code with the rest, and meets Rhodium only over the
+[network](#vdb).
+
 **What doesn't need hardware stays out of the kernel.** `Rhodium.Common` and `Rhodium.Desktop` never refer to Cosmos' kernel, so
 they're tested on an ordinary computer, and Roundhouse will run the same code. They reach the machine through a few
 interfaces the kernel fills in:
@@ -55,6 +58,7 @@ Limine loads the kernel, Cosmos starts the hardware, and `RhodiumKernel.BeforeRu
 | shell | Critical | Puts the shell together |
 | clock | Optional | Checks that the hardware clock is set |
 | network | Optional | Asks for an address over DHCP. Without a server, it gives up after 5 seconds |
+| developer.local | Optional | In [a development build](vdb/README.md#a-development-build), trusts the computers it lists, turns vdb on, and opens the desktop after the boot |
 | init.lua | Optional | Runs `/mnt/system/init.lua`, for up to 10 seconds, after the system says it started |
 
 A step gives the reason it failed, or nothing. `BootSequence` decides what that means: a critical failure stops the machine
@@ -252,6 +256,28 @@ Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rat
 
 - Replies are checked for every 10 ms, so a quick one reads as 0 or 10 ms.
 - Looking for a machine on the local network that isn't there can take a few seconds more, and can't be interrupted.
+
+## vdb
+
+[vdb](vdb/README.md) sends apps to a running Rhodium, over [a protocol](vdb/protocol.md) of its own.
+
+| Part | Decides |
+| --- | --- |
+| `VdbListener`, in the kernel | How much of a frame goes to the network, and who has the one connection |
+| `VdbSession` | What each message means, and when a connection is over |
+| `VdbHandshake`, `VdbChannel` | The keys, the code to compare, and whether a message opens |
+| `VdbAccess` | Whether vdb is on, which computers are trusted, and which pairing is waiting for an answer |
+| `VdbInstall` | Whether an app arrived whole, and putting it in place |
+| `VdbApps`, in the desktop | Closing, opening, and what apps print, as an `IVdbHost` |
+| `VdbQuestion`, in the desktop | The alert that asks whether to trust a computer |
+
+- **It listens only while the desktop shows and vdb is on.** `vdb on` and the `vdb` command work at the prompt too.
+- **It's read between frames, for 8 ms at most,** on the desktop's own thread. While an app is arriving, it waits up to 4 ms for the next
+  piece, since Cosmos' network thread needs a turn to bring it.
+- **Everything but the socket is plain C#.** `VdbSession` is given bytes and the time, and gives bytes back, so a test can play a whole
+  conversation, and does.
+- **Trust lasts until a restart,** as does Rhodium's own key, since the disk does too.
+- **`Cryptography/`** has what .NET's own classes can't do on Cosmos: X25519, SHA-256, HMAC, HKDF, and ChaCha20-Poly1305.
 
 ## Versions
 

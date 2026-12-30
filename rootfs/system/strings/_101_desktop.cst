@@ -43,3 +43,11 @@ noNotifications ^No notifications^
 more ^%s more^
 showFewer ^Show Fewer^
 mostWindows ^%s windows are open, which is the most an app can have.^
+
+// A computer that wants to connect over vdb. %s is a code, such as "263 505", then the computer's name.
+trustComputer ^Trust the computer that shows %s?^
+trustComputerWhy ^It could install any app and use it, with everything the app can reach, until Rhodium restarts.^
+trust ^Trust^
+dontTrust ^Don't Trust^
+computerConnected ^%s is connected^
+disconnect ^Disconnect^

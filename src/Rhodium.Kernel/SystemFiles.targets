@@ -13,6 +13,10 @@
     <SystemFile Include="$(MSBuildThisFileDirectory)../../rootfs/system/**/*">
       <SystemPath>%(RecursiveDir)%(Filename)%(Extension)</SystemPath>
     </SystemFile>
+    <!-- The computers a developer's own build trusts, which vdb key writes for it. Git ignores the file. -->
+    <SystemFile Include="$(MSBuildThisFileDirectory)../../developer.local" Condition="Exists('$(MSBuildThisFileDirectory)../../developer.local')">
+      <SystemPath>developer.local</SystemPath>
+    </SystemFile>
     <AppFile Include="$(MSBuildThisFileDirectory)../../apps/**/*" Exclude="$(MSBuildThisFileDirectory)../../apps/*/Tests/**/*" />
     <!-- The samples try out what no built-in app uses, so they're only built in when asked for: RHODIUM_SAMPLES=1. -->
     <AppFile Include="$(MSBuildThisFileDirectory)../../samples/**/*" Exclude="$(MSBuildThisFileDirectory)../../samples/*/Tests/**/*"
@@ -36,6 +40,11 @@
     <ItemGroup>
       <FileWrites Include="$(SystemFilesList)" />
     </ItemGroup>
+  </Target>
+
+  <!-- Said every time, since this build should never be released. -->
+  <Target Name="SayWhoIsTrusted" BeforeTargets="CoreCompile" Condition="Exists('$(MSBuildThisFileDirectory)../../developer.local')">
+    <Message Importance="high" Text="This kernel trusts the computers in developer.local. Don't release it." />
   </Target>
 
   <Target Name="GenerateSystemFiles" BeforeTargets="CoreCompile" DependsOnTargets="SetSystemFilesSource"

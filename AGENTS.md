@@ -18,6 +18,7 @@ the docs.
 | How it works now | [docs/architecture.md](docs/architecture.md) |
 | What comes next | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | The interface format | [docs/interface/README.md](docs/interface/README.md), the spec |
+| Sending apps to a running system | [docs/vdb/README.md](docs/vdb/README.md), and [its protocol](docs/vdb/protocol.md) |
 | An app, or its tests | [docs/airo/testing.md](docs/airo/testing.md) |
 | Bringing code from VentureOS | [Bringing code over](#bringing-code-over) and [the design's list](docs/design/2026-12-27-rhodium-design.md#what-comes-from-ventureos) |
 | The kernel | [C# and Cosmos](#c-and-cosmos) and [Never crash](#never-crash-outranks-feature-work) |
@@ -28,13 +29,13 @@ the docs.
   `Storage/` is the RAM disk the system runs from, which starts empty at every boot, and `Network/` the adapter.
   `SystemConsole` and `KernelSystemInfo` give the shell the machine, `KernelLog` writes to the serial port and the
   console, and `KernelPanic` stops a boot that can't go on. `Desktop/` is the `desktop` command, with its frame loop, keys,
-  font, and PNG reader. `SystemFiles.targets` builds `rootfs/system/` and the apps into it, and
+  font, and PNG reader, and `Vdb/` the socket vdb is heard on. `SystemFiles.targets` builds `rootfs/system/` and the apps into it, and
   `Bootloader/limine.conf` boots it.
 - `src/Rhodium.Common` is what doesn't need hardware, and never refers to the kernel. `Startup/` decides what a failed boot
   step means, and `Storage/` keeps a disk's blocks in memory. `Shell/` runs a line typed at the prompt: `SystemShell` puts
   the whole shell together, and `Commands/` holds the commands built into it, and `Sessions/`
   runs commands for windows, beside the desktop. `Scripting/` runs Lua and gives it the
-  `foundation` table, `Bundles/` reads and opens `.app` bundles, and `Processes/` keeps the running ones. `SystemPaths` says
+  `foundation` table, `Vdb/` is Rhodium's side of vdb, with its hashes and ciphers in `Cryptography/`, `Bundles/` reads and opens `.app` bundles, and `Processes/` keeps the running ones. `SystemPaths` says
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours and the accent rule, `Drawing/` the
@@ -48,6 +49,8 @@ the docs.
 - `src/Rhodium.Airo.Kit` builds an app's project and runs its tests. `Projects/` turns a `.rproj` into an `.app`,
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
+- `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium. `VdbKit` is the protocol, and it shares no code with
+  the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in
   `wallpaper/`, and `init.lua`, which runs once before the prompt.
@@ -83,12 +86,14 @@ dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
 dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Terminal.rproj
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
+(cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
-./run.sh                                           # builds and boots x64; --headless for serial only
+./run.sh                                           # builds and boots x64; --headless for serial only, --vdb to send it apps
 ```
 
 - `RHODIUM_SAMPLES=1 ./run.sh` builds the samples in too: `desktop sampler`.
+- `developer.local`, in the root, makes a build that trusts the computers in it. Never release one, and never commit the file.
 - Lines the kernel writes to the serial port start with `[Rhodium]`, which tells them from Cosmos' own.
 - GitInfo warns that it can't find a remote called `origin` until the repository has one.
 - On a Mac, Cosmos 3.0.99's own ARM64 QEMU isn't signed, and macOS stops it as it starts. Homebrew's boots the image, with
@@ -316,6 +321,7 @@ Describe only what works today. Plans belong in the roadmap and the designs.
 - `docs/design/`: a design's status when it's built or changed.
 - [README.md](README.md) when what a visitor would see or do changes.
 - [docs/airo/](docs/airo/README.md): what airo's commands do, and what an app's tests can call.
+- [docs/vdb/](docs/vdb/README.md): vdb's commands, and its protocol, along with both sides and the recorded conversations.
 - This file when the layout or the rules change.
 
 - [docs/interface/README.md](docs/interface/README.md): the format, and what Lua can do with a window, along with the reader and

@@ -1,6 +1,6 @@
 # The 0.3 tools and settings
 
-**Status:** agreed, and phase 1 is under way. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+**Status:** agreed, and phase 1 is built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
 
 0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
 need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
@@ -84,7 +84,7 @@ compares numbers the same way.
 - **Rhodium names the computers,** `Computer 1` and up. A name sent by the computer could say anything, and often holds its
   owner's.
 - **`vdb pair` is the only command that asks.** The rest fail and say to run it, so scripts and agents never wait on a question.
-- **While one is connected,** the menu bar says so, with Disconnect and Developer Settings under it. The Developer page in
+- **While one is connected,** the menu bar says so, with Disconnect under it, and Developer Settings once there's a Settings. The Developer page in
   Settings lists the computers, and can forget one.
 
 This is what the mockup showed, with two changes. The code is new each time, in place of one that belongs to the computer, and
@@ -128,7 +128,7 @@ the one the other made. Signal calls this a triple Diffie-Hellman.
 Only how these are put together is Rhodium's, following Bluetooth's comparison for pairing and Signal's three exchanges for the
 keys. X25519's code takes the same time whatever the key is, and refuses an exchange that comes out as all zeroes.
 
-Cosmos 3.0.99 seeds its random numbers from the processor's own instruction and from timing. QEMU's usual ARM64 processor has no such
+Cosmos seeds its random numbers from the processor's own instruction and from timing. QEMU's usual ARM64 processor has no such
 instruction, so there it rests on timing alone, and Cosmos says so in the serial log.
 
 ### The protocol
@@ -258,6 +258,22 @@ Each leaves the project working on x64 and ARM64, with its tests passing, and is
 **Done when** an app that's been changed is running on Rhodium a moment later, on both processors, and a changed or repeated message
 ends the connection with nothing installed.
 
+**Found out:**
+
+- **x64 was slow because of Cosmos' driver.** In 3.0.99, its driver for QEMU's usual card took about 17 ms to send each packet. 3.0.109 doesn't.
+  12 MB now goes in under 4 seconds on x64 and under 3 on ARM64.
+- **Cosmos 3.0.99 could stop the machine on ARM64** the first time it collected memory, if anything had used certain LINQ. Sending
+  large apps brought that on. 3.0.109 has the fix, so Rhodium moved to it first.
+- **X25519 is quick enough.** Connecting, checking the keys, and opening an app takes under half a second.
+
+**Built differently:**
+
+- A computer that isn't trusted gets the word `unpaired`, so vdb can say to pair.
+- `file` and `data` aren't answered. `commit` gives the first problem, so sending isn't held up by the round trips.
+- `vdb forget` and the `vdb` command do what the Developer page will, until it's here.
+- The wait between pairings follows any that came to nothing, and not only a refusal.
+- One computer connects at a time, and one vdb.
+
 ### Phase 2: Agents
 
 - Using a window by name moves from airo into `Rhodium.Desktop`, with airo's tests passing unchanged.
@@ -299,16 +315,12 @@ Settings and write a note.
 
 ## Risks
 
-- **x64 is slow.** A test sent about 290 KB a second on ARM64, with frames of 19 ms. x64 managed about 80 KB, and its frames took
-  385 ms on average and about a second at worst. The cause isn't known. If it can't be fixed, vdb sends less in each frame, and
-  a large app takes a while. A raw picture of the whole screen would take 40 seconds there, which is why one window is the default.
-- **Photographs don't shrink much.** A picture of the whole screen over a wallpaper is still slow on x64.
+- **Pictures are large.** How fast Rhodium sends hasn't been measured since the move to Cosmos 3.0.109, and a photograph doesn't shrink
+  much. One window is the default.
 - **The cryptography is written by hand,** and nobody else will have reviewed it. Standards, test vectors, and a separate
   implementation at the other end find mistakes in the pieces. How they're put together is the part that only reading can check.
   vdb is for a developer's own network, and the documentation says so.
 - **Someone can press Trust without comparing the codes.** The alert asks, and can't make them.
-- **X25519's speed on Cosmos** hasn't been measured. It happens four times for a connection, so a slow one costs a frame, not a
-  conversation.
 - **An agent can use Terminal and Settings,** since they're app windows. That's what trusting its computer means.
 - **Phases 1 and 3 are large.** Pictures can move from phase 2 to phase 5, and `<Swatches>` can start as a popup of names.
 
