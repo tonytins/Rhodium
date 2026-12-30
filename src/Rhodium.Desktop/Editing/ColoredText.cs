@@ -31,6 +31,11 @@ internal sealed class ColoredText
     public IEnumerable<(int Start, int End, ColorRole? Role)> Within(int start, int length)
     {
         var (from, to) = (start + dropped, Math.Min(start + dropped + length, end));
+
+        // What's typed after the output is past the end, and has wrapped if a line of it starts there.
+        if (from >= to)
+            yield break;
+
         for (var index = Math.Max(0, RunAt(from)); index < runs.Count && runs[index].Start < to; index++)
         {
             var stop = index + 1 < runs.Count ? runs[index + 1].Start : end;

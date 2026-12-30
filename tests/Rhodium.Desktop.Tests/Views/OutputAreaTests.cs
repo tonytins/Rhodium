@@ -247,6 +247,20 @@ public sealed class OutputAreaTests
         Assert.Equal("after", log.view.Focused!.Name);
     }
 
+    // What's typed has no colour of its own, and here a line starts part way through it.
+    [Fact]
+    public void ALongWordThatWrapsAfterTheOutputIsDrawn()
+    {
+        Append("> ", ColorRole.Folder);
+        Type("echo " + new string('x', 40));
+        Assert.Equal(7, control.Flow.Lines[1].Start);
+        Assert.Empty(control.Colors.Within(7, 20));
+
+        RecordingPainter painter = new();
+        ViewPainter.Draw(painter, new DesktopLook(new Appearance()), view, new(0, 0, 300, 200), isFront: true);
+        Assert.Contains(painter.Texts, text => text.Text == new string('x', 21));
+    }
+
     [Fact]
     public void ItsDrawnInItsOwnColoursAndFontAndInDark()
     {
