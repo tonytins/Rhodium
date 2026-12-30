@@ -13,19 +13,22 @@ internal static class QoiWriter
 
     private static ReadOnlySpan<byte> End => [0, 0, 0, 0, 0, 0, 0, 1];
 
+    /// <summary>The longest a file of that size can be, since no pixel takes more than four bytes.</summary>
+    public static int MostBytes(int width, int height) => HeaderSize + (width * height * 4) + End.Length;
+
     /// <param name="pixels">Each 0xAARRGGBB, row by row.</param>
     /// <param name="stride">How many pixels are in a row of them.</param>
     /// <param name="area">What to write of them, all of which has to be there.</param>
-    public static byte[] Write(ReadOnlySpan<int> pixels, int stride, Rect area)
+    /// <param name="file">Where to write it, with room for <see cref="MostBytes"/>.</param>
+    /// <returns>How many bytes it took.</returns>
+    public static int Write(ReadOnlySpan<int> pixels, int stride, Rect area, Span<byte> file)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(area.Width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(area.Height, 1);
 
-        // No pixel takes more than four bytes.
-        var file = new byte[HeaderSize + (area.Width * area.Height * 4) + End.Length];
         "qoif"u8.CopyTo(file);
-        BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(4), area.Width);
-        BinaryPrimitives.WriteInt32BigEndian(file.AsSpan(8), area.Height);
+        BinaryPrimitives.WriteInt32BigEndian(file[4..], area.Width);
+        BinaryPrimitives.WriteInt32BigEndian(file[8..], area.Height);
         file[12] = 3; // Red, green, and blue.
         var at = HeaderSize;
 
@@ -65,11 +68,11 @@ internal static class QoiWriter
         }
 
         EndRun(file, ref at, ref run);
-        End.CopyTo(file.AsSpan(at));
-        return file[..(at + End.Length)];
+        End.CopyTo(file[at..]);
+        return at + End.Length;
     }
 
-    private static void EndRun(byte[] file, ref int at, ref int run)
+    private static void EndRun(Span<byte> file, ref int at, ref int run)
     {
         if (run == 0)
             return;
@@ -78,7 +81,7 @@ internal static class QoiWriter
     }
 
     // As a small step from the last colour when it is one, and in full when it isn't.
-    private static void WriteColor(byte[] file, ref int at, int before, byte red, byte green, byte blue)
+    private static void WriteColor(Span<byte> file, ref int at, int before, byte red, byte green, byte blue)
     {
         var redStep = (sbyte)(red - (byte)(before >> 16));
         var greenStep = (sbyte)(green - (byte)(before >> 8));

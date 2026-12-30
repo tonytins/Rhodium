@@ -63,5 +63,7 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, and 0.3 is Lyra.
 - **No designer until 0.6.** Interfaces are written by hand until Roundhouse arrives.
 - **Nothing outlasts a restart** until 0.5, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
+- **Memory breaks into pieces.** Cosmos never moves what's in use, so after a long run there can be plenty free and no room for a picture.
+  Rhodium's own large arrays say so instead of stopping the machine, but .NET's and Cosmos' own can't be made to.
 - **Real hardware is untried.** Everything so far has run in QEMU.
 - **One person's evenings.** Nobody else reviews or tests it.

@@ -1,3 +1,5 @@
+using Rhodium.Storage;
+
 namespace Rhodium.Desktop.Drawing;
 
 /// <summary>
@@ -37,11 +39,11 @@ internal sealed class Frosting
             {
                 var spare = panes[0];
                 panes.RemoveAt(0);
-                pane = spare.Under.Length == room ? new Kept(area, reach, spare.Under, spare.Blurred) : new Kept(area, reach, new int[room], new int[room]);
+                pane = spare.Under.Length == room ? new Kept(area, reach, spare.Under, spare.Blurred) : new Kept(area, reach, LargeArray.Of<int>(room), LargeArray.Of<int>(room));
             }
             else
             {
-                pane = new Kept(area, reach, new int[room], new int[room]);
+                pane = new Kept(area, reach, LargeArray.Of<int>(room), LargeArray.Of<int>(room));
             }
 
             panes.Add(pane);
@@ -49,7 +51,7 @@ internal sealed class Frosting
 
         pane.Read(frame, stride);
         if (scratch.Length < pane.Under.Length)
-            scratch = new int[pane.Under.Length];
+            scratch = LargeArray.Of<int>(pane.Under.Length);
         pane.Under.AsSpan().CopyTo(pane.Blurred);
         Blur(pane.Blurred, area.Width, area.Height, reach, scratch);
         return pane.Blurred;

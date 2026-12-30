@@ -378,6 +378,9 @@ Settings and write a note.
   for an answer from the desktop went from up to a second to under a fifth of one. Another theme doesn't read the wallpaper again.
 - **A vdb command straight after another was sometimes refused,** since it arrived before word that the last one had ended. A
   second connection now waits up to a second for the first to go.
+- **Memory ran out of long pieces.** After 11 minutes of vdb being cut off on ARM64, a picture had no room, though over 100 MB was free, and the
+  machine stopped. Pictures and wallpapers now use their memory again, and one that has no room is refused. A wallpaper that has none leaves
+  the plain colour.
 - **A hundred of each control is slow, and works.** The window opens in about a quarter of a second and takes about 64 ms a frame on x64, and
   everything in it can be reached from the keyboard.
 - **A hundred tabs in one row drew a dashed line,** from labels with no room. A label that can't fit at all isn't drawn.

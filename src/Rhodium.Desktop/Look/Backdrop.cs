@@ -16,6 +16,9 @@ public sealed class Backdrop(Wallpapers wallpapers)
     private (int Width, int Height) size;
     private bool isForDark;
 
+    // What the last picture had, for the next one, since each is as big as the screen.
+    private int[]? spare;
+
     private BackgroundWork<Picture?>? reading;
     private (string Name, (int Width, int Height) Size) read;
 
@@ -72,6 +75,17 @@ public sealed class Backdrop(Wallpapers wallpapers)
     private void Veil(DesktopLook look)
     {
         isForDark = look.Appearance.IsDark;
-        Picture = plain?.Veiled(look.Backdrop, look.Veil);
+        var last = Picture?.Pixels;
+        try
+        {
+            Picture = plain?.Veiled(look.Backdrop, look.Veil, spare);
+        }
+        catch (OutOfMemoryException exception)
+        {
+            wallpapers.Report(name!, exception);
+            Picture = null;
+        }
+
+        spare = last;
     }
 }

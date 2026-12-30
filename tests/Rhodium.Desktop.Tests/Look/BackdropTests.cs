@@ -44,6 +44,21 @@ public sealed class BackdropTests
     }
 
     [Fact]
+    public void ChangingItAgainAndAgainUsesTheSamePixels()
+    {
+        backdrop.Prepare(Look("Sea"), Width, Height);
+        var first = backdrop.Picture!.Pixels;
+        backdrop.Tick(Look("Sea", isDark: true), Width, Height);
+        var second = backdrop.Picture!.Pixels;
+        Assert.NotSame(first, second);
+
+        backdrop.Tick(Look("Sea"), Width, Height);
+        Assert.Same(first, backdrop.Picture!.Pixels);
+        backdrop.Tick(Look("Sea", isDark: true), Width, Height);
+        Assert.Same(second, backdrop.Picture!.Pixels);
+    }
+
+    [Fact]
     public void OnlyTheLastOneChosenIsShown()
     {
         backdrop.Prepare(Look("Sea"), Width, Height);

@@ -120,6 +120,8 @@ cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time
   say so when you can't confirm it.
 - Anything that doesn't need hardware, such as parsing, layout, and drawing, stays out of the kernel project and never
   refers to it, so it can be tested on an ordinary computer.
+- Make an array of more than a few kilobytes with `LargeArray.Of`, and use it again rather than making another. Cosmos' `new` gives
+  back `null` when it has no room in one piece, and writing to that stops the machine.
 - Keep the kernel's entry point thin. A boot step or a subsystem is a type of its own.
 - Prefer Lua for commands and apps, and C# for what has to control the kernel. A built-in command wins over a script of the
   same name.

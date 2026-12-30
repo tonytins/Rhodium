@@ -49,11 +49,14 @@ public sealed class Wallpapers(string folder, Func<string, Picture?> load, Actio
         }
         catch (Exception exception)
         {
-            // The desktop does without a wallpaper sooner than close over one.
-            report($"{PathOf(name)} couldn't be used as the wallpaper: {exception.Message}");
+            Report(name, exception);
             return null;
         }
     }
+
+    /// <summary>Says why one couldn't be used. The desktop does without it sooner than close over it.</summary>
+    internal void Report(string name, Exception exception) =>
+        report($"{PathOf(name)} couldn't be used as the wallpaper: {exception.Message}");
 
     private string PathOf(string name) => $"{folder}/{name}{Extension}";
 }

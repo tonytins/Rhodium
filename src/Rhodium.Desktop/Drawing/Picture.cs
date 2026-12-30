@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Rhodium.Interface;
+using Rhodium.Storage;
 
 namespace Rhodium.Desktop.Drawing;
 
@@ -73,13 +74,13 @@ public sealed class Picture
 
         // A long thin one would be enormous at that size, and there'd be nothing to see in it.
         if (!IsUsable(across, down))
-            return new Picture(width, height, new int[width * height]);
+            return new Picture(width, height, LargeArray.Of<int>(width * height));
 
         var scaled = (across, down) == (Width, Height) ? this : Scaled(across, down);
         if ((across, down) == (width, height))
             return scaled;
         var (left, top) = ((across - width) / 2, (down - height) / 2);
-        var pixels = new int[width * height];
+        var pixels = LargeArray.Of<int>(width * height);
         for (var y = 0; y < height; y++)
             scaled.Pixels.AsSpan(((y + top) * across) + left, width).CopyTo(pixels.AsSpan(y * width));
         return new Picture(width, height, pixels);
@@ -88,7 +89,9 @@ public sealed class Picture
     /// <summary>A solid copy, with something behind it and something laid over it.</summary>
     /// <param name="behind">What shows where it's clear.</param>
     /// <param name="veil">What's laid over it.</param>
-    internal Picture Veiled(Color behind, Color veil)
+    /// <param name="into">Pixels to use again, if it's as many. What had them mustn't be shown any more.</param>
+    /// <exception cref="OutOfMemoryException">There's no room for it.</exception>
+    internal Picture Veiled(Color behind, Color veil, int[]? into = null)
     {
         // Where nothing shows through, each part of a pixel only depends on itself, so all it can become is worked out once.
         Span<int> red = stackalloc int[256], green = stackalloc int[256], blue = stackalloc int[256];
@@ -98,7 +101,7 @@ public sealed class Picture
             (red[value], green[value], blue[value]) = (color.Red << 16, color.Green << 8, color.Blue);
         }
 
-        var pixels = new int[Pixels.Length];
+        var pixels = into?.Length == Pixels.Length ? into : LargeArray.Of<int>(Pixels.Length);
         for (var index = 0; index < pixels.Length; index++)
         {
             var pixel = Pixels[index];
@@ -125,7 +128,7 @@ public sealed class Picture
 
     private Picture Scaled(int width, int height)
     {
-        var pixels = new int[width * height];
+        var pixels = LargeArray.Of<int>(width * height);
         for (var y = 0; y < height; y++)
         {
             var (top, bottom) = Covered(y, height, Height);

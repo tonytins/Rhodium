@@ -1,4 +1,5 @@
 using Rhodium.Bundles;
+using Rhodium.Storage;
 
 namespace Rhodium.Vdb;
 
@@ -53,12 +54,24 @@ internal sealed class VdbInstall
         else if (!paths.Add(name))
             problem = $"{name} was sent twice";
         else
+            MakeRoom(name, length);
+    }
+
+    private void MakeRoom(string name, int length)
+    {
+        try
         {
-            total += length;
-            (path, file, received) = (name, new byte[length], 0);
-            if (length == 0)
-                Finish();
+            (path, file, received) = (name, LargeArray.Of<byte>(length), 0);
         }
+        catch (OutOfMemoryException)
+        {
+            problem = $"there isn't enough memory in one piece for {name}";
+            return;
+        }
+
+        total += length;
+        if (length == 0)
+            Finish();
     }
 
     /// <summary>Adds the next of the file's bytes, and writes it once that's all of them.</summary>

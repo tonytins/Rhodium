@@ -69,7 +69,7 @@ public sealed class QoiWriterTests
         var pixels = new int[90 * 40];
         for (var index = 0; index < pixels.Length; index++)
             pixels[index] = index % 7 == 0 || index % 400 > 200 ? pixels[Math.Max(0, index - 1)] : Black | (0x808080 ^ (random.Next() & mask));
-        var (width, height, read) = Read(QoiWriter.Write(pixels, 90, new Rect(0, 0, 90, 40)));
+        var (width, height, read) = Read(Write(pixels, 90, new Rect(0, 0, 90, 40)));
         Assert.Equal((90, 40), (width, height));
         Assert.Equal(pixels.Select(pixel => pixel | Black), read);
     }
@@ -78,8 +78,15 @@ public sealed class QoiWriterTests
     public void OnlyTheAreaIsWritten()
     {
         var pixels = Enumerable.Range(0, 50).Select(index => Black | index).ToArray();
-        var (width, height, read) = Read(QoiWriter.Write(pixels, 10, new Rect(3, 2, 4, 2)));
+        var (width, height, read) = Read(Write(pixels, 10, new Rect(3, 2, 4, 2)));
         Assert.Equal((4, 2), (width, height));
         Assert.Equal([23, 24, 25, 26, 33, 34, 35, 36], read.Select(pixel => pixel & 0xFFFFFF));
+    }
+
+    private static byte[] Write(int[] pixels, int stride, Rect area)
+    {
+        // Used again for every picture, so what was there before mustn't show.
+        var file = Enumerable.Repeat((byte)0xAA, QoiWriter.MostBytes(area.Width, area.Height)).ToArray();
+        return file[..QoiWriter.Write(pixels, stride, area, file)];
     }
 }

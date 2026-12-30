@@ -198,6 +198,8 @@ control with the keyboard comes first, then the buttons.
 
 - **A frame** takes what the mouse and keyboard did, updates, then draws if anything looks different. Drawing changes nothing.
   With nothing new, the processor sleeps until the next interrupt.
+- **Large arrays come from `LargeArray`,** and pictures use theirs again. Cosmos needs each in one piece, and `new` gives back `null` when
+  there isn't one that long, which would stop the machine.
 - **Drawing is into memory,** a pixel at a time, then copied to the screen. The pointer goes on last, over a saved patch, so
   moving it draws nothing else.
 - **What happens in a window is an event,** a `ViewEvent` of plain values. The view keeps them until the session has finished with
