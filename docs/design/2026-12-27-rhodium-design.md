@@ -87,7 +87,7 @@ something over names where it came from.
 - The project is **Rhodium**. Namespaces start with `Rhodium`, and its apps' identifiers with `dev.tonytins.rhodium`.
 - Lua code reaches the system through a table called `foundation`, after Swift's Foundation. It isn't named for Rhodium, so a
   rename never breaks an app. Shared modules follow it, such as `foundation.args`.
-- Roundhouse and airo keep their names. Releases are named after nebulae: Orion for 0.1, and Carina for 0.2.
+- Roundhouse and airo keep their names. Releases are named after nebulae: Orion for 0.1, Carina for 0.2, and Lyra for 0.3.
 
 ## The desktop's structure
 
@@ -116,15 +116,15 @@ The session puts these together and decides none of their rules:
   already refuses the document.
 - Documents keep the `.uix` extension.
 - The spec lives in `docs/interface/`, under CC0, and starts from Hudini's `docs/uiscript/UIX.md` at `a16839a`. A section
-  goes in along with the reader and the drawing for it, and from 0.3, Roundhouse too.
+  goes in along with the reader and the drawing for it, and from 0.6, Roundhouse too.
 
 ### What goes in, and when
 
 | Release | Parts |
 | --- | --- |
 | 0.2 | `<Window>`, `<Panel>`, `<Drawer>`, `<StatusItem>`; text, buttons with `default` and `tone`, text fields and areas, lists, sliders, progress bars, `<Region>`, `<Shelf>`, and a `<Grid>` of `<Item>`s; `<VStack>`, `<HStack>`, `<Box>`, and wrapping and shortened text; menus with submenus, toolbars, sidebars that can hold controls, and panes; colour and size roles, and ready-made styles |
-| 0.4 | `<Checkbox>`, `<Popup>`, `<Tab>`, `<Form>`, and `<Scroll>` |
-| 0.5 | `<Shell>` |
+| 0.3 | `<Checkbox>`, `<Popup>`, `<Form>`, `<Swatches>`, `<Scroll>`, and tabs, as [its plan](2026-12-29-tools-and-settings-design.md#the-controls) has them |
+| 0.4 | `<Shell>` |
 
 Left out: Hudini's grid of controls, since `<Grid>` already means a grid of items to choose from.
 
@@ -134,8 +134,8 @@ up its release.
 - **Ready-made styles** are `heading`, `value`, `dim`, `primary`, `good`, `warning`, and Rhodium's own `readout`, for a
   display such as Calculator's. A document's own style with one of these names changes what it sets, and keeps the rest.
   That's how Calculator's readout is green: its style gives a light and a dark colour, and the shape stays the system's.
-- **Default and cancel.** `<Form default="…" cancel="…">` names the buttons Enter and Escape press. `default="true"` on a
-  button is for a window with no form. A document that uses both for different buttons is refused.
+- **Default and cancel.** `default="true"` is on the button Enter presses, and `cancel="true"` on the one Escape does. A
+  document can have one of each.
 - **Focus.** Tab moves within the front window and never wanders into the menu bar or dock. Arrow keys stay in the list,
   popup, or slider that has them.
 
@@ -263,8 +263,8 @@ colour. The chosen colour gives its hue, and the system works out a top, middle,
 on them.
 
 **The rule:** light mode darkens the colour until white text reaches 4.5 to 1 on every part of the fill, and dark mode
-lightens it until near-black text does. The same colours are used for selections, a checked box, a filled slider, and the
-active tab. A focus ring has to reach 3 to 1 against what's around it.
+lightens it until near-black text does. The same colours are used for selections, a checked box, and a filled slider.
+A chosen tab is graphite, as any checked button is. A focus ring has to reach 3 to 1 against what's around it.
 
 VentureOS limited how bright an accent could be, which wasn't enough: white text on its standard blue reads at 3.8 to 1,
 and eight of its nine ready-made colours fall short of 4.5. Some will look different here, and yellow turns brown in light
@@ -346,11 +346,12 @@ window and theme, then drawn as pictures. If QEMU still struggles, the blur shri
 ## Releases
 
 [The roadmap](../ROADMAP.md) has them. In short: 0.1 boots to the command shell, 0.2 brings the desktop and airo, 0.3
-Roundhouse and vdb, 0.4 the rest of the controls, 0.5 shell screens, and 0.6 the remaining apps.
+vdb with the rest of the controls, Settings, and Notes, 0.4 shell screens, 0.5 the disk and the remaining apps, and 0.6
+Roundhouse.
 
-Roundhouse and vdb were in 0.2 at first. They're more code than the desktop's first apps, and neither can start until there's
-a format to edit and a desktop to talk to. They come before the rest of the controls, so those arrive with a designer that
-knows them. Until then, `.uix` documents are written by hand.
+Roundhouse and vdb were in 0.2 at first, then together in 0.3. vdb comes sooner because it lets an agent use the running system,
+which helps with everything after it. Roundhouse comes last, when the format it edits has settled. Until then, `.uix`
+documents are written by hand.
 
 Stacks are in 0.2 because layout is the base of the drawing code. The format and the look arrive together, since the new
 drawing code needs both. That leaves Rhodium with no desktop until 0.2.
@@ -360,8 +361,9 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 - **0.2 is large.** The format, the drawing, and the session arrive at once. [Its plan](2026-12-29-desktop-design.md) starts
   with the smallest window that works as its first step.
 - **Untried controls.** The mockups cover windows, buttons, fields, lists, sliders, progress bars, the readout, menus,
-  scroll bars, toolbars, the icon grid, alerts, status panels, and the notification drawer. An app's own drawer, tooltips,
-  tabs, checkboxes, popups, forms, and shell screens need one before they're drawn.
+  scroll bars, toolbars, the icon grid, alerts, status panels, and the notification drawer. The 0.3 mockup added
+  checkboxes, popups, forms, and tabs. An app's own drawer, tooltips, scrolling pages, and shell screens need one before they're
+  drawn.
 - **Custom accents.** Any colour can be chosen, so the accent rule has to be tested well past the nine.
 - **Small targets.** Rows and buttons are compact. A row takes a click across its whole width, and everything works from the
   keyboard.
@@ -371,6 +373,6 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 
 ## Still open
 
-- **What vdb is called.** It was named for VentureOS.
-- **How someone picks another desktop app,** and what in an app says it can be one. For 0.5.
-- **Where someone locks the screen from,** such as a menu item or a command. For 0.5.
+- **What vdb is called.** It was named for VentureOS, and keeps the name for now.
+- **How someone picks another desktop app,** and what in an app says it can be one. For 0.4.
+- **Where someone locks the screen from,** such as a menu item or a command. For 0.4.

@@ -1,0 +1,303 @@
+# The 0.3 tools and settings
+
+**Status:** agreed, not started. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+
+0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
+need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
+what 0.3 adds, how vdb keeps its conversations private, and the order it's built in.
+
+## Why these together
+
+- **Trying an app means a restart.** An app is built into the kernel or it isn't there, so each change costs a build and a boot.
+- **An agent can't use what it builds.** airo tests an app with nothing drawn, and QEMU takes pictures. Nothing connects the two:
+  reading a window or pressing a button on the running system still takes a person.
+- **The look can only be changed by typing.** `appearance` works, and nobody would find it.
+- **vdb helps build the rest.** It comes first, so Settings, Notes, and every control after it can be sent, used, and looked at
+  on a real Rhodium as they're written.
+
+## Goals
+
+- Send an app to a running Rhodium and open it, with no restart.
+- Let an agent read a window, use its controls by name, and see the result, over MCP.
+- Keep everything that crosses the network private, pairing included.
+- `<Checkbox>`, `<Popup>`, `<Form>`, `<Swatches>`, `<Scroll>`, and tabs, each with its spec, drawing, and tests.
+- Settings and Notes, as ordinary apps.
+
+## Non-goals
+
+- **Keeping anything after a restart.** The disk is still memory. Settings, notes, and trusted computers all go, and the apps
+  say so.
+- **Roundhouse.** It comes last, in 0.6.
+- **A second client in C#.** Roundhouse can add one if it needs it.
+- **Driving the menu bar, the Dock, or the system's own alerts.** An agent reaches app windows only.
+- **Working with VentureOS's vdb.** The two speak different versions, and each refuses the other by name.
+- **Hiding that vdb is in use,** how much is sent, or which paired computer it is from one connection to the next.
+
+## What was considered
+
+| Question | Chosen | Not chosen |
+| --- | --- | --- |
+| What vdb is written in | Swift, brought over from VentureOS. It meets Rhodium only over the network, so the protocol is all they have to share. It also gives Rhodium's cryptography a separate implementation to agree with | C#, sharing the kernel's code. Sharing it means a mistake on one side is made on both, and passes |
+| Pairing | A key exchange, with a code to compare | Sending the computer's secret in plain text once, as VentureOS does. Rhodium forgets who it trusts, so that would happen after every restart |
+| The code | Six digits, new each time, shown on both sides | A long code made from the computer's key. It stays the same, so an attacker can take their time looking for a key that matches, and nobody compares 32 characters with care |
+| Cryptography in the kernel | Written here, from published standards and checked with their test vectors | BouncyCastle, which runs on Cosmos, but is a large dependency for four small pieces |
+| What's sent | Framed bytes | VentureOS's lines of base64 inside base64, which take 1.8 times the room. x64 can't spare it |
+| MCP | By hand in vdb, over stdio | The official Swift package, a dependency for three methods |
+| Tabs | Joined buttons on the edge of a box | Folder tabs. Joined buttons match the toolbars |
+
+## vdb
+
+vdb keeps its name for now.
+
+### Turning it on
+
+vdb is off until someone turns on **Let computers connect** in Settings, or types `vdb on`. Rhodium then listens on
+port 28455 while the desktop runs. With vdb off, nothing listens.
+
+Under QEMU, `./run.sh --vdb` forwards the port, from this computer only. QEMU's shorter form of that option would open it to the
+whole network.
+
+### Trust
+
+Trusting a computer means trusting it with everything. It can install an app that needs any scope, and use Terminal. The alert
+says what it can do, and the documentation says this plainly.
+
+`vdb pair` pairs a computer:
+
+1. Each side makes a new X25519 key and sends the public half. Rhodium also sends a commitment: a hash of a random number it
+   hasn't shown yet.
+2. The computer sends a random number of its own. Rhodium then shows the one it committed to, and the computer checks it.
+3. Both work out the same six digits from the two keys and the two numbers.
+4. Rhodium shows an alert with the code, and vdb prints it. The person presses **Trust** on one and answers `y` on the other.
+5. Only when both have agreed do they keep a trust secret, worked out from the exchange and never sent.
+
+Somebody in the middle has to exchange keys with each side, so the two codes differ. The commitment stops them from searching
+for keys that match: they have to choose before they know what they need, which leaves a one in a million chance for each alert. Bluetooth
+compares numbers the same way.
+
+- **The alert** keeps Don't Trust as its default, and Escape presses it too. It goes away after 60 seconds, as a refusal.
+- **One pairing at a time.** After a refusal, the next has to wait 30 seconds, so nobody can bury the desktop in alerts.
+- **Rhodium names the computers,** `Computer 1` and up. A name sent by the computer could say anything, and often holds its
+  owner's.
+- **`vdb pair` is the only command that asks.** The rest fail and say to run it, so scripts and agents never wait on a question.
+- **While one is connected,** the menu bar says so, with Disconnect and Developer Settings under it. The Developer page in
+  Settings lists the computers, and can forget one.
+
+This is what the mockup showed, with two changes. The code is new each time, in place of one that belongs to the computer, and
+computers have those names.
+
+### A development build
+
+Pairing after every restart would wear thin when a kernel is rebuilt all day. `vdb pair --build` makes a trust secret and writes it
+to `developer.local`, in the repository and ignored by Git. A kernel built with that file trusts this computer from the
+start, turns vdb on, and opens the desktop once it has booted.
+
+**That kernel has the secret in it,** so it isn't one to share. The build prints a line whenever it includes the file, and a
+release is never built with one.
+
+### After pairing
+
+Every connection makes new X25519 keys, and mixes the trust secret into what comes out of them.
+
+- **Both sides prove themselves** with their first sealed message. Without the secret, neither can make one that opens.
+- **Old conversations stay closed.** Whoever gets the trust secret later still can't read what was recorded before.
+- **Each direction has its own key** and counts its messages. One that's changed, dropped, repeated, or out of order doesn't open,
+  and the connection ends at once with nothing said. An app that was part way there is thrown away.
+
+| Piece | Standard | In Rhodium | In vdb |
+| --- | --- | --- | --- |
+| Key exchange | X25519, RFC 7748 | New | swift-crypto |
+| Hash, and keys from it | SHA-256, HMAC, and HKDF: FIPS 180-4, RFC 2104, and RFC 5869 | From VentureOS | swift-crypto |
+| Sealing | ChaCha20-Poly1305, RFC 8439 | From VentureOS | swift-crypto |
+| Random numbers | .NET's `RandomNumberGenerator` | Cosmos | The computer's |
+
+Only how these are put together is Rhodium's, following Bluetooth's comparison for pairing and Noise's `NNpsk0` for what comes
+after. X25519's code takes the same time whatever the key is, and refuses an exchange that comes out as all zeroes.
+
+Cosmos 3.0.99 seeds its random numbers from the processor's own instruction and from timing. QEMU's usual ARM64 processor has no such
+instruction, so there it rests on timing alone, and Cosmos says so in the serial log.
+
+### The protocol
+
+It's `vdb/2`. After hello, a message is a length and sealed bytes. Inside is one line of text, such as `install Notes.app`, which can
+be followed by raw bytes, such as part of a file. So it still reads well in a recorded conversation, and files go as they are.
+
+- **Every size has a limit,** checked before anything is set aside for it. An app is at most 256 files and 16 MiB, as before, and
+  also has to fit on the disk.
+- **An app is put in place only when all of it has arrived** and its bundle can be read. It then replaces the copy that was there,
+  after closing it. A system app can't be replaced.
+- **The desktop never waits for the network.** Each frame reads and sends a little, and a computer that's silent for 30 seconds is
+  let go.
+- **Whole conversations are recorded** in `docs/vdb/`, and the tests on both sides play them back.
+
+### What an agent can do
+
+`vdb mcp` is a Model Context Protocol server on stdio.
+
+| Tool | Does |
+| --- | --- |
+| `windows` | Lists app windows, the front one first |
+| `snapshot` | Reads a window: each control's name, kind, text, and state, and what's in its lists and menus |
+| `act` | Uses controls by name, a step at a time. It stops at the first that fails, and says which ran |
+| `key` | Presses keys |
+| `screenshot` | Takes a picture of a window, or of the whole screen when asked |
+| `install`, `launch` | Sends an app, and opens one |
+| `output`, `notifications` | What apps printed, and what they've said |
+
+- **The words are airo's.** `press`, `fill`, `choose`, `open`, and `slide` mean what they do in
+  [an app's tests](../airo/testing.md#using-the-app). One piece of code does both, so they can't drift apart.
+- **It can do what a person could.** A disabled button is refused, with the reason. A window is brought to the front before it's
+  used, as a click would.
+- **What's typed in a `secure` field stays there.** A snapshot says how long it is, and nothing else.
+- **What an app says isn't an instruction.** Every result that carries an app's text is marked as untrusted.
+- **A picture can show more than an agent can use,** such as the menu bar.
+
+Pictures are sent in [QOI](https://qoiformat.org), a small lossless format that suits flat colours, and vdb turns them into PNG.
+
+## The controls
+
+These are as the mockup has them. Each works by mouse and keyboard, in light and dark, and can be turned off.
+
+| Part | What it is | From the keyboard |
+| --- | --- | --- |
+| `<Checkbox>` | A setting that's on or off, 15 across. Its label is part of what's clicked. On takes the accent, and the mark says so without it | Space |
+| `<Popup>` | One choice of several. Its menu opens with the current choice over the button, and scrolls if it's long | Space or an arrow opens it, a letter goes to a line, Enter chooses, Escape closes |
+| `<Form>` | Rows of a name and its controls. Names keep to the right of their column, which is as wide as the longest | Tab, as usual |
+| `<Swatches>` | A row of colours to choose one of, each with a name | The arrows |
+| `<Scroll>` | A page that can be longer than its room, with the scroll bar lists have | Page Up, Page Down, and whatever Tab reaches comes into view |
+| Tabs | A joined row whose panes are in a box, with the row on its top edge. The chosen one is graphite | The arrows, once Tab is on the row |
+
+Writing this changed three things from the main design:
+
+- **There's no `<Tab>`.** A joined row of buttons already switches panes. It gains `tabs="true"`, which draws the box, rather than
+  the format gaining a second way to do the same thing.
+- **`<Form>` only lays things out.** `default="true"` is already on the button that Enter presses, so Escape's gets
+  `cancel="true"` beside it. The form doesn't name either.
+- **`<Swatches>` is new.** Nothing in the format could make the row of accents. A region can't be used from the keyboard.
+
+In code, `window:setChecked`, `setItems`, `chosen`, and `value` already say what these need. New events follow the ones there are:
+`changed` for a checkbox, and `chosen` for a popup or a swatch.
+
+## Settings
+
+One window with a sidebar. A change shows at once, and there's no OK button.
+
+| Page | Has |
+| --- | --- |
+| Appearance | Theme, accent, corners, menu bar, pinstripes, transparency, motion, and Restore Defaults |
+| Wallpaper | The pictures, and None |
+| Clock | The time, and the offset from UTC |
+| Developer | vdb, its address, and the computers it trusts |
+| About | The version, the processor, and memory |
+
+- **The accent** is one of the nine, or a colour by its number, such as `#8A5A2B`. One that can't be read says so and changes
+  nothing. Rhodium's rule keeps any of them readable.
+- **What can't apply is turned off,** and says why: `Glass needs transparency.`
+- **It has no private way in.** Settings needs the `system` scope, as Dock does, and `foundation.desktop` gains functions to read
+  and change the look and vdb. The `appearance` command uses the same list of settings, so neither can know one the other doesn't.
+- **It opens** from the system's menu.
+- **The line at the bottom** says `Settings last until Rhodium restarts.`
+
+Trusted computers are a list with Forget under it. The mockup had a button in every row, which a list can't hold.
+
+## Notes
+
+A list of notes beside the text of one.
+
+- **A note is a text file** in `/mnt/user/notes`, so Files can see it, and the disk will keep it when there is one. It's called by
+  its first line.
+- **It saves as you type.** There's no Save, and closing asks nothing.
+- **Delete doesn't ask.** The line at the bottom says what was deleted, with Undo, until something else is changed or the
+  app quits.
+- **New twice makes one note.** An empty one is used again, and is gone when Notes quits.
+- **The line at the bottom** says `Notes last until Rhodium restarts.`
+
+If a note can't be saved, such as on a full disk, Notes says so and keeps the text in its window.
+
+## Where the code goes
+
+| Where | Gets | May refer to |
+| --- | --- | --- |
+| `Rhodium.Common/Cryptography` | X25519, SHA-256, HMAC, HKDF, and ChaCha20-Poly1305 | .NET |
+| `Rhodium.Common/Vdb` | Pairing, trust, sealing, and installing | As now |
+| `Rhodium.Desktop` | The controls, the look's settings, using a window by name, and vdb's commands for windows | As now |
+| `Rhodium.Kernel/Vdb` | The socket, read a little in each frame | All of them |
+| `Rhodium.Airo.Kit` | Its tests' words, over what's in `Rhodium.Desktop` | As now |
+| `tools/vdb` | The Swift tool, with its own tests | swift-argument-parser, swift-log, swift-crypto, and GitVersion |
+| `docs/vdb` | The protocol, the tool, and the recorded conversations | |
+| `apps/Settings.rproj`, `apps/Notes.rproj` | The apps, with their tests | |
+
+There's no new .NET dependency. vdb's four Swift packages are already approved for it, and vdb needs the Swift 6 toolchain. Rhodium itself
+still builds without it.
+
+## Phases
+
+Each leaves the project working on x64 and ARM64, with its tests passing, and is checked by booting it.
+
+### Phase 1: Sending apps
+
+- Find out why x64 sends slowly, before the protocol is settled.
+- The cryptography, pairing, `developer.local`, and installing and opening an app.
+- The Swift tool: `vdb pair`, `install`, `launch`, and `log`.
+- The `vdb` command, the alert, and the menu bar's item. Settings isn't here yet.
+
+**Done when** an app that's been changed is running on Rhodium a moment later, on both processors, and a changed or repeated message
+ends the connection with nothing installed.
+
+### Phase 2: Agents
+
+- Using a window by name moves from airo into `Rhodium.Desktop`, with airo's tests passing unchanged.
+- `vdb mcp`, snapshots, actions, keys, and pictures.
+
+**Done when** an agent installs Calculator, does a sum with it, reads the answer, and sees its window.
+
+### Phase 3: Choices
+
+- `<Checkbox>`, `<Popup>`, `<Form>`, and `<Swatches>`, in the spec, the reader, the drawing, airo, vdb, and Sampler.
+- Settings.
+
+**Done when** everything `appearance` can change can be changed in Settings, by mouse or by keyboard alone.
+
+### Phase 4: Longer windows
+
+- `<Scroll>` and tabs, the same way. Settings' pages scroll when they need to.
+- Notes.
+
+**Done when** someone can write, find, delete, and bring back a note, and a page longer than its window can be used from the
+keyboard.
+
+### Phase 5: Finish
+
+- Contrast on every accent for the new controls, and a hundred of each in a window.
+- vdb left running for an hour, and cut off part way through everything it does.
+- The architecture, the README, AGENTS.md, and vdb's guide.
+
+**Done when** 0.3 is: an agent can send an app to a running Rhodium, use it, and see the result, and someone can change the look in
+Settings and write a note.
+
+## How it's checked
+
+- **Cryptography** against its standards' own test vectors, then against swift-crypto through the recorded conversations.
+- **Pairing** with somebody in the middle, in tests: the codes have to differ, and neither side may keep a secret.
+- **The connection** with bytes missing, changed, repeated, too long, and arriving one at a time.
+- **The controls** as in 0.2: tests for what can be decided without a screen, and QEMU, by eye, for the rest.
+- **vdb on the Mac and on Linux.** Windows is meant to work, and can't be checked here.
+
+## Risks
+
+- **x64 is slow.** A test sent about 290 KB a second on ARM64, with frames of 19 ms. x64 managed about 80 KB, and its frames took
+  385 ms on average and about a second at worst. The cause isn't known. If it can't be fixed, vdb sends less in each frame, and
+  a large app takes a while. A raw picture of the whole screen would take 40 seconds there, which is why one window is the default.
+- **Photographs don't shrink much.** A picture of the whole screen over a wallpaper is still slow on x64.
+- **The cryptography is written by hand,** and nobody else will have reviewed it. Standards, test vectors, and a separate
+  implementation at the other end find mistakes in the pieces. How they're put together is the part that only reading can check.
+  vdb is for a developer's own network, and the documentation says so.
+- **Someone can press Trust without comparing the codes.** The alert asks, and can't make them.
+- **X25519's speed on Cosmos** hasn't been measured. It happens once or twice for a connection, so a slow one costs a frame, not a
+  conversation.
+- **An agent can use Terminal and Settings,** since they're app windows. That's what trusting its computer means.
+- **Phases 1 and 3 are large.** Pictures can move from phase 2 to phase 5, and `<Swatches>` can start as a popup of names.
+
+## After 0.3
+
+[The roadmap](../ROADMAP.md) has the order: shell screens in 0.4, the disk and the remaining apps in 0.5, and Roundhouse in 0.6.
