@@ -1,6 +1,7 @@
 using Cosmos.Kernel.System.Graphics;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Shell.Sessions;
+using Rhodium.Storage;
 
 namespace Rhodium.Kernel.Desktop;
 
@@ -19,7 +20,7 @@ internal static class PngLoader
         try
         {
             // The size comes first, so the decoder never makes room for one the desktop would turn away.
-            var file = File.ReadAllBytes(path);
+            var file = LargeArray.OfFile(path);
             if (Picture.PngSize(file, out var problem) is not { } size)
                 return Fail(path, problem);
 

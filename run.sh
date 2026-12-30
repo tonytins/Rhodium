@@ -25,7 +25,10 @@ done
 ARCHITECTURE="x64"
 PROJECT="src/Rhodium.Kernel"
 
+# In MB. Without it, the tools give 512, which a few pictures can fill.
+MEMORY="1024"
+
 cosmos check
 cosmos build -a "$ARCHITECTURE" -p "$PROJECT"
 
-exec cosmos run -a "$ARCHITECTURE" -p "$PROJECT" $HEADLESS $VDB
+exec cosmos run -a "$ARCHITECTURE" -p "$PROJECT" --memory "$MEMORY" $HEADLESS $VDB

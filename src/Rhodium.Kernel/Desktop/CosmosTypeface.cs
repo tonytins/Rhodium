@@ -1,6 +1,7 @@
 using Cosmos.Kernel.System.Graphics;
 using Cosmos.Kernel.System.Graphics.Fonts;
 using Rhodium.Desktop.Drawing;
+using Rhodium.Storage;
 
 namespace Rhodium.Kernel.Desktop;
 
@@ -69,7 +70,7 @@ internal sealed class CosmosTypeface(string path, string monospacePath) : ITypef
 
     private static (TrueTypeFont Font, double HeightPerEm) Read(string path)
     {
-        var bytes = File.ReadAllBytes(path);
+        var bytes = LargeArray.OfFile(path);
         return (new TrueTypeFont(bytes), FontUnits.HeightPerEm(bytes));
     }
 

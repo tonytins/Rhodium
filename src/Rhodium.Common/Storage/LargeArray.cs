@@ -13,6 +13,19 @@ public static class LargeArray
     /// <exception cref="OutOfMemoryException">No piece of memory is long enough.</exception>
     public static T[] Of<T>(int length) => Checked(Make<T>(length), length);
 
+    /// <summary>Everything in a file. <see cref="File.ReadAllBytes(string)"/> doesn't check that it has room.</summary>
+    /// <exception cref="OutOfMemoryException">No piece of memory is long enough.</exception>
+    /// <exception cref="IOException">It can't be read, or it's too long for an array.</exception>
+    public static byte[] OfFile(string path)
+    {
+        using FileStream stream = new(path, FileMode.Open, FileAccess.Read);
+        if (stream.Length > Array.MaxLength)
+            throw new IOException($"{path} is too long to read at once.");
+        var bytes = Of<byte>((int)stream.Length);
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
     internal static T[] Checked<T>(T[]? made, int length) =>
         made ?? throw new OutOfMemoryException($"There's no room in one piece for {length} of {typeof(T).Name}.");
 

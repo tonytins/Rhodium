@@ -59,6 +59,18 @@ public sealed class BackdropTests
     }
 
     [Fact]
+    public void GoingBackToOneOfTheLastFourReadsNothing()
+    {
+        foreach (var name in (string[])["1", "2", "3", "4", "1", "5", "1"])
+            backdrop.Prepare(Look(name), Width, Height);
+        Assert.Equal(["1", "2", "3", "4", "5"], read);
+
+        // The oldest made way for the fifth.
+        backdrop.Prepare(Look("2"), Width, Height);
+        Assert.Equal(["1", "2", "3", "4", "5", "2"], read);
+    }
+
+    [Fact]
     public void OnlyTheLastOneChosenIsShown()
     {
         backdrop.Prepare(Look("Sea"), Width, Height);

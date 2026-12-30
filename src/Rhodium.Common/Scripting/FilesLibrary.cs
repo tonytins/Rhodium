@@ -1,5 +1,6 @@
 using Cosmos.Executable.Lua;
 using Rhodium.Shell;
+using Rhodium.Storage;
 
 namespace Rhodium.Scripting;
 
@@ -155,7 +156,7 @@ public static class FilesLibrary
                 if (!File.Exists(Host(path)))
                     return Missing(lua, $"there's no file at {path}");
 
-                lua.PushString(FromBytes(File.ReadAllBytes(Host(path))));
+                lua.PushString(FromBytes(LargeArray.OfFile(Host(path))));
                 return 1;
             });
         }
@@ -392,7 +393,7 @@ public static class FilesLibrary
                 return body();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
-                                                  or ArgumentException or NotSupportedException)
+                                                  or ArgumentException or NotSupportedException or OutOfMemoryException)
             {
                 return Missing(lua, exception.Message);
             }

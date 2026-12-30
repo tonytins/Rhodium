@@ -86,6 +86,6 @@ public sealed class Backdrop(Wallpapers wallpapers)
             Picture = null;
         }
 
-        spare = last;
+        spare = last ?? spare;
     }
 }

@@ -62,7 +62,7 @@ under it.
 For ARM64, build with `-a arm64`, then forward the port by hand:
 
 ```sh
-cosmos run -a arm64 -p src/Rhodium.Kernel --nic virtio-net-device --hostfwd tcp:127.0.0.1:28455-:28455
+cosmos run -a arm64 -p src/Rhodium.Kernel --memory 1024 --nic virtio-net-device --hostfwd tcp:127.0.0.1:28455-:28455
 ```
 
 ## Letting an agent use it

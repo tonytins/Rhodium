@@ -12,6 +12,10 @@ public sealed class Wallpapers(string folder, Func<string, Picture?> load, Actio
 {
     private const string Extension = ".png";
 
+    // Each takes as much memory as the screen, and reading one takes more. There are four that come with Rhodium.
+    private const int MostKept = 4;
+    private readonly List<(string Name, Picture Picture)> kept = [];
+
     /// <summary>What there is, by name. A folder that's missing has none.</summary>
     public IReadOnlyList<string> Names()
     {
@@ -38,14 +42,29 @@ public sealed class Wallpapers(string folder, Func<string, Picture?> load, Actio
         return File.Exists(small) ? small : PathOf(name);
     }
 
-    /// <summary>Reads one, and makes it cover a screen. It isn't kept, so ask once.</summary>
+    /// <summary>
+    /// Reads one, and makes it cover a screen. The last few are kept, so going back to one doesn't need the memory to read it again.
+    /// </summary>
     /// <returns><see langword="null"/> when it can't be read or made to fit, which has been reported.</returns>
     internal Picture? Read(string name, int width, int height)
     {
         try
         {
-            var picture = load(PathOf(name));
-            return BackgroundWork<Picture?>.Apart(() => picture?.Covering(width, height));
+            if (kept.FindIndex(one => one.Name == name && (one.Picture.Width, one.Picture.Height) == (width, height)) is >= 0 and var index)
+            {
+                var found = kept[index];
+                kept.RemoveAt(index);
+                kept.Add(found);
+                return found.Picture;
+            }
+
+            if (load(PathOf(name)) is not { } read)
+                return null;
+            var picture = BackgroundWork<Picture>.Apart(() => read.Covering(width, height));
+            if (kept.Count == MostKept)
+                kept.RemoveAt(0);
+            kept.Add((name, picture));
+            return picture;
         }
         catch (Exception exception)
         {
