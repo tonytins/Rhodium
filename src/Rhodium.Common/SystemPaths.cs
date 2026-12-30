@@ -19,6 +19,9 @@ public sealed record SystemPaths(string Root)
     /// <summary>The app the desktop opens when nothing else is open. It's an app like any other.</summary>
     public string DesktopApp => $"{Apps}/Files.app";
 
+    /// <summary>The app that changes the system's settings, which the system's own menus open.</summary>
+    public string SettingsApp => $"{Apps}/Settings.app";
+
     /// <summary>The string tables every app shares.</summary>
     public string Strings => $"{System}/strings";
 

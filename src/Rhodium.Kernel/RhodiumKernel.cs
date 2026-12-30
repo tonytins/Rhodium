@@ -120,19 +120,26 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
         Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
         NotificationCenter notifications = new(() => system.WallClock.Now);
-        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings) { LoadPicture = PngLoader.Load, Notifications = notifications };
+        LookSettings look = new(new Wallpapers(paths.Wallpapers, PngLoader.Load));
+        AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings)
+        {
+            LoadPicture = PngLoader.Load,
+            Notifications = notifications,
+            Look = look,
+            Vdb = (vdb, Address),
+        };
         Clipboard clipboard = new();
-        Wallpapers wallpapers = new(paths.Wallpapers, PngLoader.Load);
-        AppearanceCommand appearance = new(wallpapers);
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         appWindows.Opener = opened.Apps;
-        opened.Register(appearance);
-        opened.Register(new VdbCommand(vdb, () => SystemNetwork.Describe()?.Address));
+        opened.Register(new AppearanceCommand(look));
+        opened.Register(new VdbCommand(vdb, Address));
         opened.Sessions.Output = held;
         VdbApps reached = new(paths, appWindows, held);
-        opened.Register(new DesktopCommand(windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths.DesktopApp,
-            wallpapers, vdb, reached, new VdbListener(vdb, reached, held), () => appearance.Current, () => isHalted));
+        opened.Register(new DesktopCommand(windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths, look, vdb, reached,
+            new VdbListener(vdb, reached, held), () => isHalted));
         return opened;
+
+        static string? Address() => SystemNetwork.Describe()?.Address;
     }
 
     // A build with this file is a developer's own. It's ready for their computer without anything being typed.

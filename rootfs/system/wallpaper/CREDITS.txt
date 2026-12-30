@@ -2,3 +2,5 @@ Airo      Amtrak's first Airo trainset near Alta, California, by George Luchs, u
 Charger   Amtrak 315 at New Orleans, by Tony Bark, under CC0
 Earthset  From Orion during Artemis II, by NASA, in the public domain
 Venture   Caltrans' Venture cab car 9303 at Sacramento, by Nate Rider, under CC0
+
+small/ has a copy of each at 128 by 96, which Settings shows. A picture without one works, but takes longer to appear.

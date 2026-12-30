@@ -15,6 +15,9 @@ public interface ISystemInfo
     /// <summary>The Cosmos version the kernel runs on.</summary>
     string CosmosVersion { get; }
 
+    /// <summary>What kind of processor it runs on, such as <c>x64</c>, or <see langword="null"/> if unknown.</summary>
+    string? Processor { get; }
+
     /// <summary>The time since the CPU started counting, or <see langword="null"/> if unknown.</summary>
     TimeSpan? Uptime { get; }
 

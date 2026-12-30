@@ -2,10 +2,12 @@ using Rhodium.Desktop.Editing;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Views.Controls;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
+using Rhodium.Vdb;
 
 namespace Rhodium.Tests.Windows;
 
@@ -80,6 +82,26 @@ public sealed class DesktopSessionTests
             [new(DesktopKey.F10), new(DesktopKey.Character, 'o'), new(DesktopKey.Enter)], TimeSpan.Zero));
 
         Assert.Equal("Files", Assert.Single(windows.Windows).Title);
+    }
+
+    [Fact]
+    public void TheSystemsMenuOpensSettingsAndThePlugOpensItsPage()
+    {
+        List<string?> opened = [];
+        VdbAccess vdb = new(bytes => bytes.Fill(7));
+        DesktopSession with = new(1000, 800, windows, Look, TestDialogs.For(windows), new Clipboard(), vdb: vdb, openSettings: opened.Add);
+        Press(new(DesktopKey.F10), new(DesktopKey.Character, 's'), new(DesktopKey.Enter));
+        Assert.Equal([null], opened);
+
+        vdb.Connected = new TrustedComputer("Computer 1", "", IsBuiltIn: false);
+        Press();
+        var plug = with.Menus.PlaceOf(with.Menus.Items.First(item => item.Kind == BarTitle.Plug));
+        with.Update(new DesktopInput(plug.X + 5, 5, true, [], TimeSpan.Zero));
+        with.Update(new DesktopInput(plug.X + 5, 5, false, [], TimeSpan.Zero));
+        Press(new(DesktopKey.Up), new(DesktopKey.Enter));
+        Assert.Equal([null, "developer"], opened);
+
+        void Press(params KeyPress[] keys) => with.Update(new DesktopInput(500, 700, false, keys, TimeSpan.Zero));
     }
 
     [Fact]

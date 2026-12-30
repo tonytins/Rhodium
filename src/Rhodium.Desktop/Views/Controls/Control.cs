@@ -17,6 +17,9 @@ internal interface IControlHost
     /// <summary>Says it may need another size, or shows another pane, so everything has to be placed again.</summary>
     void Rearrange();
 
+    /// <summary>Asks for what a popup has to choose from to be opened over it.</summary>
+    void OpenChoices(PopupControl popup);
+
     /// <summary>Shows the pane a button is for.</summary>
     void ShowPane(ButtonControl button);
 }

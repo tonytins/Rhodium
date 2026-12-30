@@ -34,6 +34,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     private Control? held;
     private Control? focused;
     private Control? pointed;
+    private PopupControl? opening;
     private (Control Control, int X, int Y, TimeSpan Time)? lastClick;
 
     /// <param name="pictures">Finds a picture by the path an item gives, or gives <see langword="null"/> when there's none.</param>
@@ -46,7 +47,7 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         this.pictures = pictures;
         texts = [.. document.Elements.Select(element => element is LabelledElement labelled ? labelled.Text : "")];
         controls = [.. document.Elements.Select(MakeControl)];
-        foreach (var items in document.Elements.OfType<ItemsElement>())
+        foreach (var items in document.Elements.OfType<ChoiceElement>())
             FindIcons(items.Items);
         PaneButtons.FirstOrDefault()?.SetChecked(true);
         Width = document.Window.Width;
@@ -178,6 +179,11 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     public bool IsChecked(ButtonElement button) => Find<ButtonControl>(button).IsChecked;
 
+    /// <summary>Whether a checkbox is on.</summary>
+    public bool IsChecked(CheckboxElement checkbox) => Find<CheckboxControl>(checkbox).IsChecked;
+
+    public void SetChecked(CheckboxElement checkbox, bool value) => NeedsDrawing |= Find<CheckboxControl>(checkbox).SetChecked(value);
+
     /// <summary>Checks a button, or doesn't. Checking one that's for a pane shows it.</summary>
     /// <exception cref="InvalidOperationException">It's for the pane that shows, and one always does.</exception>
     public void SetChecked(ButtonElement button, bool value)
@@ -207,15 +213,15 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
             LetGoOf(control);
     }
 
-    public IReadOnlyList<InterfaceItem> ItemsOf(ItemsElement element) => Find<ItemsControl>(element).Items;
+    public IReadOnlyList<InterfaceItem> ItemsOf(ChoiceElement element) => Find<ChoiceControl>(element).Items;
 
-    /// <summary>Replaces what a list or a grid holds. Nothing is chosen afterwards.</summary>
+    /// <summary>Replaces what there is to choose from. Nothing is chosen afterwards, except in a popup, which goes to the first.</summary>
     /// <exception cref="InvalidOperationException">Its items choose the pane.</exception>
-    public void SetItems(ItemsElement element, IReadOnlyList<InterfaceItem> items)
+    public void SetItems(ChoiceElement element, IReadOnlyList<InterfaceItem> items)
     {
         ArgumentNullException.ThrowIfNull(items);
-        var control = Find<ItemsControl>(element);
-        if (control.ChoosesPane)
+        var control = Find<ChoiceControl>(element);
+        if (control is ItemsControl { ChoosesPane: true })
             throw new InvalidOperationException("Its items choose the pane, so they can't be replaced.");
         FindIcons(items);
         control.SetItems(items);
@@ -223,35 +229,35 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     }
 
     /// <summary>Which item is chosen, counting from 0, or <see langword="null"/>.</summary>
-    public int? ChosenIn(ItemsElement element) => Find<ItemsControl>(element).Chosen;
+    public int? ChosenIn(ChoiceElement element) => Find<ChoiceControl>(element).Chosen;
 
     /// <exception cref="ArgumentOutOfRangeException">There's no such item, or something has to be chosen.</exception>
-    public void SetChosen(ItemsElement element, int? index)
+    public void SetChosen(ChoiceElement element, int? index)
     {
-        var control = Find<ItemsControl>(element);
-        if (index is { } wanted ? wanted < 0 || wanted >= control.Items.Count : control.ChoosesPane)
+        var control = Find<ChoiceControl>(element);
+        if (index is { } wanted ? wanted < 0 || wanted >= control.Items.Count : control.NeedsChoice && control.Items.Count > 0)
             throw new ArgumentOutOfRangeException(nameof(index), index, "It has no such item to choose.");
 
         Areas();
         if (!control.SetChosen(index))
             return;
         NeedsDrawing = true;
-        if (control.ChoosesPane)
+        if (control is ItemsControl { ChoosesPane: true })
             Rearrange();
     }
 
     /// <summary>Where an item is, which can be past the edge of its list or grid.</summary>
-    public Rect AreaOf(ItemsElement element, int index)
+    public Rect AreaOf(ChoiceElement element, int index)
     {
         Areas();
-        return Find<ItemsControl>(element).PlaceOf(index);
+        return Find<ChoiceControl>(element).PlaceOf(index);
     }
 
     /// <summary>Scrolls a list or a grid until an item can be seen.</summary>
-    public void Reveal(ItemsElement element, int index)
+    public void Reveal(ChoiceElement element, int index)
     {
         Areas();
-        Find<ItemsControl>(element).Reveal(index);
+        Find<ChoiceControl>(element).Reveal(index);
     }
 
     /// <summary>Replaces what's on a shelf. The view changes size with it, once it's next asked to <see cref="Fit"/>.</summary>
@@ -535,6 +541,8 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
 
     void IControlHost.Rearrange() => Rearrange();
 
+    void IControlHost.OpenChoices(PopupControl popup) => opening = popup;
+
     void IControlHost.ShowPane(ButtonControl button) => ShowPane(button);
 
     int ILayoutContents.HeightOf(InterfaceElement control, int width) => controls[control.Index]?.HeightAt(width) ?? 0;
@@ -557,6 +565,21 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     /// <summary>An item's icon, or <see langword="null"/> when it has none that could be read.</summary>
     internal Picture? PictureOf(InterfaceItem item) => item.Icon is { } icon ? icons.GetValueOrDefault(icon) : null;
 
+    /// <summary>Takes the popup that was asked to open since this was last called, if one was.</summary>
+    internal PopupControl? TakeOpening()
+    {
+        var asked = opening;
+        opening = null;
+        return asked;
+    }
+
+    /// <summary>Whether a popup is still there to be chosen in.</summary>
+    internal bool CanChooseIn(PopupControl popup)
+    {
+        Areas();
+        return !popup.IsDisabled && !popup.Area.IsEmpty;
+    }
+
     /// <summary>A control as its painter sees it.</summary>
     internal Control? ControlOf(InterfaceElement element) => controls[element.Index];
 
@@ -578,8 +601,14 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
     private static bool IsIn(StackElement stack, InterfaceElement element) =>
         element.Index >= stack.Index && element.Index <= LastIn(stack);
 
-    private static int LastIn(InterfaceElement element) =>
-        element is StackElement { Children: [.., var last] } ? LastIn(last) : element.Index;
+    private static int LastIn(InterfaceElement element) => element switch
+    {
+        StackElement { Children: [.., var last] } => LastIn(last),
+        FormElement { Rows: [.., var last] } => LastIn(last),
+        RowElement { Children: [.., var last] } => LastIn(last),
+        RowElement { Label: { } label } => label.Index,
+        _ => element.Index,
+    };
 
     private bool IsWithinItsPart(InterfaceElement element, int x, int y) => PartOf(element).Contains(x, y);
 
@@ -588,6 +617,9 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         ButtonElement button => new ButtonControl(button, this),
         TextEntryElement text => new TextControl(text, this),
         ItemsElement items => new ItemsControl(items, this),
+        PopupElement popup => new PopupControl(popup, this),
+        SwatchesElement swatches => new SwatchesControl(swatches, this),
+        CheckboxElement checkbox => new CheckboxControl(checkbox, this),
         RangeElement range => new RangeControl(range, this),
         RegionElement region => new RegionControl(region, this),
         ShelfElement shelf => new ShelfControl(shelf, this),

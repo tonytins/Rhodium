@@ -32,7 +32,7 @@ public sealed partial class ProjectTestsTests : IDisposable
     [InlineData("test.equal(1, 2, 'sum')", "sum: expected 2, got 1")]
     [InlineData("test.expect(nil)", "expected something true, got nil")]
     [InlineData("app:press('stop')", "app:press: there's nothing called \"stop\" in A Sample")]
-    [InlineData("app:press('said')", "app:press: \"said\" isn't a button or a menu item")]
+    [InlineData("app:press('said')", "app:press: \"said\" isn't a button, a checkbox, or a menu item")]
     [InlineData("app:press('off')", "app:press: \"off\" is disabled")]
     [InlineData("app:press('extras')", "app:press: \"extras\" is a menu, not something in one")]
     [InlineData("app:press('under')", "app:press: \"under\" is behind \"over\"")]
@@ -91,7 +91,7 @@ public sealed partial class ProjectTestsTests : IDisposable
     [InlineData("app:choose('pages', 'two') app:slide('slider', 5)", "app:slide: 5 isn't between 0 and 4, which \"slider\" goes from and to")]
     [InlineData("app:choose('pages', 'Third')", "app:choose: there's no \"Third\" in \"pages\"")]
     [InlineData("app:choose('pages', 'two') app:click('canvas', 50, 0)", "app:click: 50, 0 is outside \"canvas\", which is 50 by 50")]
-    [InlineData("app:chosen('field')", "app:chosen: \"field\" isn't a list or a grid")]
+    [InlineData("app:chosen('field')", "app:chosen: \"field\" isn't a list, a grid, a popup, or swatches")]
     public void AControlRefusesWhatAPersonCouldntDo(string body, string why)
     {
         using var project = WithControls();

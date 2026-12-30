@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-29 · **Stage:** 0.1 and 0.2 are built, not released, and 0.3 is under way
+> **Last updated:** 2026-12-30 · **Stage:** 0.1 and 0.2 are built, not released, and 0.3 is under way
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -25,7 +25,7 @@ each one holds.
 
 - [x] Phase 1: Sending apps. Pairing, an encrypted connection, and vdb's `install` and `launch`.
 - [x] Phase 2: Agents. vdb's MCP server, which reads windows, uses their controls, and takes pictures.
-- [ ] Phase 3: Choices. Checkboxes, popups, forms, and swatches, with Settings.
+- [x] Phase 3: Choices. Checkboxes, popups, forms, and swatches, with Settings.
 - [ ] Phase 4: Longer windows. Scrolling pages and tabs, with Notes.
 - [ ] Phase 5: Finish. Contrast, long runs, and the documentation.
 

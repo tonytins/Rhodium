@@ -19,6 +19,8 @@ namespace Rhodium.Desktop.Apps;
 /// window:setItems("files", { "One", { text = "Two", name = "two", detail = "4 KB", icon = "two.png" } })
 /// window:setChosen("files", 1)
 /// window:setValue("volume", 0.5)
+/// window:setChecked("motion", true)            -- a checkbox, a button, or a menu item
+/// window:checked("motion")
 /// window:draw("chart", { { x = 0, y = 10, width = 20, height = 30, color = "accent" } })
 /// window:focus("search")
 /// window:append("log", { { text = "ls: ", role = "warning" }, { text = "there's no folder there\n" } })
@@ -114,12 +116,21 @@ internal sealed class AppWindow
             return 0;
         });
 
+        Add(lua, "checked", (state, call) =>
+        {
+            state.PushBoolean(MenuEntry(call) is MenuItem item ? View.IsMenuChecked(item.Name)
+                : View.Document.Find(call.Text(2)) is CheckboxElement checkbox ? View.IsChecked(checkbox)
+                : View.IsChecked(Find<ButtonElement>(call, "isn't a checkbox, a button, or a menu item")));
+            return 1;
+        });
         Add(lua, "setChecked", (_, call) =>
         {
             var value = call.Boolean(3);
             if (MenuEntry(call) is MenuItem item)
                 View.SetMenuChecked(item.Name, value);
-            else if (Find<ButtonElement>(call, "isn't a button or a menu item") is var button
+            else if (View.Document.Find(call.Text(2)) is CheckboxElement checkbox)
+                View.SetChecked(checkbox, value);
+            else if (Find<ButtonElement>(call, "isn't a checkbox, a button, or a menu item") is var button
                 && (value || button.Pane is null || !View.IsChecked(button)))
                 View.SetChecked(button, value);
             else
@@ -265,6 +276,7 @@ internal sealed class AppWindow
             SetField("name", item.Name);
             SetField("detail", item.Detail);
             SetField("icon", item.Icon);
+            SetField("color", item.Color?.ToString());
             lua.RawSetI(-2, index + 1);
         }
 
@@ -301,8 +313,14 @@ internal sealed class AppWindow
             var name = call.TextField("name");
             if (name is not null && !names.Add(name))
                 call.Fail($"has more than one item called \"{name}\"");
-            items.Add(new InterfaceItem(name, text!, call.TextField("detail") ?? "", Icon(call)));
+            var colorName = call.TextField("color");
+            var color = colorName is null ? null : ColorValue.Parse(colorName);
+            if (colorName is not null && color is null)
+                call.Fail($"doesn't know the colour \"{colorName}\"");
+            items.Add(new InterfaceItem(name, text!, call.TextField("detail") ?? "", Icon(call)) { Color = color });
         });
+        if (list is SwatchesElement && items.Exists(item => item.Color is null))
+            return call.Fail($"needs a color for everything in \"{list.Name}\"");
 
         if (View.ItemsOf(list).Any(item => item.Pane is not null))
             return call.Fail($"can't replace what's in \"{list.Name}\", since it chooses the pane");
@@ -361,6 +379,10 @@ internal sealed class AppWindow
         {
             return call.Fail($"needs an item, since \"{list.Name}\" chooses the pane");
         }
+        else if (list is PopupElement && items.Count > 0)
+        {
+            return call.Fail($"needs an item, since \"{list.Name}\" is a popup, and one always has something chosen");
+        }
 
         View.SetChosen(list, index);
         return 0;
@@ -405,7 +427,7 @@ internal sealed class AppWindow
     // A menu item, or a submenu, with the name it was given.
     private MenuEntry? MenuEntry(LuaArguments call) => View.Document.FindMenuEntry(call.Text(2));
 
-    private ItemsElement FindItems(LuaArguments call) => Find<ItemsElement>(call, "isn't a list or a grid");
+    private ChoiceElement FindItems(LuaArguments call) => Find<ChoiceElement>(call, "isn't a list, a grid, a popup, or swatches");
 
     private T Find<T>(LuaArguments call, string otherwise = "isn't a control")
         where T : InterfaceElement
@@ -422,7 +444,7 @@ internal sealed class AppWindow
     }
 
     // Words and stacks are only looked at.
-    private static bool CanUse(InterfaceElement element) => element is not (TextElement or StackElement or PaneElement);
+    private static bool CanUse(InterfaceElement element) => element is not (TextElement or StackElement or PaneElement or FormElement or RowElement);
 
     // A full path reaches past the app's own files, so it takes the scope that lets it read them.
     private bool IsElsewhere(string icon) => icon.StartsWith('/') && (app.Needs & ScriptScopes.Files) != 0;
@@ -500,6 +522,12 @@ internal sealed class AppWindow
         {
             lua.PushNumber(value);
             lua.SetField(-2, "value");
+        }
+
+        if (happened.IsChecked is { } isChecked)
+        {
+            lua.PushBoolean(isChecked);
+            lua.SetField(-2, "checked");
         }
 
         SetWhole("index", happened.Index + 1);

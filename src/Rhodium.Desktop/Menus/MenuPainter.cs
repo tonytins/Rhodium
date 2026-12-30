@@ -39,6 +39,23 @@ internal static class MenuPainter
             DrawMenu(painter, look, bar.Open[level], level == 0 ? look.MenuCorners with { Top = 0 } : look.MenuCorners);
     }
 
+    /// <summary>Draws what a popup has open. It sits on its button, with all of its corners round.</summary>
+    public static void Draw(IPainter painter, DesktopLook look, ChoiceMenu menu)
+    {
+        DrawBackground(painter, look, menu.Area, look.MenuCorners);
+        var clip = painter.Clip;
+        painter.Clip = clip.Intersect(menu.Inside);
+        for (var index = 0; index < menu.Lines.Count; index++)
+        {
+            var row = menu.RowAt(index);
+            if (!row.Intersect(menu.Inside).IsEmpty)
+                DrawRow(painter, look, menu.Lines[index], row, index == menu.Lit);
+        }
+
+        ScrollBarPainter.Draw(painter, look, menu.Bar, (0, 0), isFront: true);
+        painter.Clip = clip;
+    }
+
     private static void DrawTitle(IPainter painter, DesktopLook look, BarMenu menu, Rect area, bool isOpen)
     {
         if (isOpen)
@@ -99,10 +116,7 @@ internal static class MenuPainter
 
     private static void DrawMenu(IPainter painter, DesktopLook look, OpenMenu menu, Corners corners)
     {
-        painter.DrawShadow(menu.Area, look.FrontShadow);
-        painter.Fill(menu.Area.Inset(-1), corners.Outset(1), new Paint(look.WindowEdge));
-        painter.Fill(menu.Area, corners, new Paint(look.Pane));
-
+        DrawBackground(painter, look, menu.Area, corners);
         for (var index = 0; index < menu.Lines.Count; index++)
         {
             var row = menu.RowAt(index);
@@ -113,6 +127,13 @@ internal static class MenuPainter
         }
     }
 
+    private static void DrawBackground(IPainter painter, DesktopLook look, Rect area, Corners corners)
+    {
+        painter.DrawShadow(area, look.FrontShadow);
+        painter.Fill(area.Inset(-1), corners.Outset(1), new Paint(look.WindowEdge));
+        painter.Fill(area, corners, new Paint(look.Pane));
+    }
+
     private static void DrawRow(IPainter painter, DesktopLook look, MenuLine line, Rect row, bool isLit)
     {
         if (isLit)
@@ -121,7 +142,7 @@ internal static class MenuPainter
         var isDisabled = line.IsDisabled;
         var color = isDisabled ? look.Role(ColorRole.DisabledText) : isLit ? look.Accent.Text : look.Role(ColorRole.Text);
         if (line.IsChecked)
-            DrawCheck(painter, row.X + 8, row.Y + 7, color);
+            CheckMark.Draw(painter, row.X + 8, row.Y + 7, color);
 
         var right = row.Right - OpenMenu.TextRight;
         if (line.Submenu is not null)
@@ -144,16 +165,6 @@ internal static class MenuPainter
 
     private static void DrawLine(IPainter painter, string text, int x, Rect row, Color color, bool isBold) => painter.DrawText(
         text, x, row.Y + ((row.Height - painter.Typeface.LineHeight(OpenMenu.TextSize)) / 2), OpenMenu.TextSize, isBold, color);
-
-    // Drawn, since the font has no letter for it. Each column is 2 tall: down to the right, then up.
-    private static void DrawCheck(IPainter painter, int x, int y, Color color)
-    {
-        for (var column = 0; column < 9; column++)
-        {
-            var row = column < 3 ? 4 + column : 9 - column;
-            painter.Fill(new Rect(x + column, y + row, 1, 2), Corners.Square, new Paint(color));
-        }
-    }
 
     private static void DrawTriangle(IPainter painter, int x, int middle, Color color)
     {

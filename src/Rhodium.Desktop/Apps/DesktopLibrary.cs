@@ -1,16 +1,21 @@
+using System.Diagnostics;
 using Cosmos.Executable.Lua;
 using Rhodium.Bundles;
+using Rhodium.Desktop.Look;
 using Rhodium.Scripting;
 using Rhodium.Shell;
+using Rhodium.Vdb;
 
 namespace Rhodium.Desktop.Apps;
 
 /// <summary>
-/// <c>foundation.desktop</c>: how an app that shows others, such as one for files, finds and opens them. It needs the <c>system</c> scope.
+/// <c>foundation.desktop</c>: how an app that shows others, such as one for files, finds and opens them, and how Settings changes the
+/// desktop itself. It needs the <c>system</c> scope.
 /// </summary>
 /// <remarks>
 /// <list type="bullet">
-/// <item><description><c>open(app)</c>: opens an app, by its name or its bundle's path, or brings its windows forward. It opens
+/// <item><description><c>open(app, part)</c>: opens an app, by its name or its bundle's path, or brings its windows forward, then tells it
+/// which part of it to show, if one is given. It opens
 /// once the function that asked has finished, and the system says so if it can't.</description></item>
 /// <item><description><c>describe(path)</c>: what a bundle says about itself, <c>{name, icon, version, description}</c>, or
 /// <c>nil</c> and why. <c>icon</c> is a full path.</description></item>
@@ -18,7 +23,16 @@ namespace Rhodium.Desktop.Apps;
 /// <c>identifier</c>, and <c>open</c>.</description></item>
 /// <item><description><c>minimized()</c>: the windows that are, oldest first, each <c>{id, title, icon}</c>.</description></item>
 /// <item><description><c>restore(id)</c>: brings one back, and gives whether it was still there.</description></item>
-/// <item><description><c>onChange(function)</c>: calls it after either list changes.</description></item>
+/// <item><description><c>look()</c>: how the desktop looks, each setting's value by its name, as <c>appearance</c> has them.</description></item>
+/// <item><description><c>choices(setting)</c>: what one can be, each <c>{name}</c>, with the <c>color</c> an accent, or no wallpaper, has in this
+/// theme, or the <c>picture</c> a wallpaper is.</description></item>
+/// <item><description><c>setLook(setting, value)</c>: changes one, giving <c>true</c>, or <c>nil</c> and why.</description></item>
+/// <item><description><c>restoreLook()</c>: puts all but the wallpaper back as they were at first.</description></item>
+/// <item><description><c>vdb()</c>: <c>{on, address, port, problem, computers}</c>, where each computer is <c>{name, builtIn,
+/// connected}</c>, or <c>nil</c> where none can connect.</description></item>
+/// <item><description><c>setVdb(on)</c>, and <c>forget(name)</c>, which gives whether that computer was trusted.</description></item>
+/// <item><description><c>onChange(function)</c>: calls it with what changed: <c>apps</c> for either list, <c>look</c>, <c>vdb</c>, or
+/// <c>clock</c>, as each minute starts.</description></item>
 /// </list>
 /// </remarks>
 internal static class DesktopLibrary
@@ -33,7 +47,7 @@ internal static class DesktopLibrary
             var target = LuaText.Decode(lua.L_CheckString(1));
             if (string.IsNullOrWhiteSpace(target))
                 return LuaArguments.Fail(lua, "foundation.desktop.open needs an app's name, or the path of one");
-            host.Ask(target, Directory());
+            host.Ask(target, Directory(), lua.IsNoneOrNil(2) ? null : LuaText.Decode(lua.L_CheckString(2)));
             return 0;
         });
         Add("describe", lua =>
@@ -94,6 +108,100 @@ internal static class DesktopLibrary
             lua.PushBoolean(window is not null);
             return 1;
         });
+        Add("look", lua =>
+        {
+            lua.NewTable();
+            foreach (var setting in host.Look.All())
+                Set(lua, setting.Name, setting.Now);
+            return 1;
+        });
+        Add("choices", lua =>
+        {
+            var setting = Setting(lua, "choices");
+            lua.NewTable();
+            for (var index = 0; index < setting.Choices.Count; index++)
+            {
+                var name = setting.Choices[index];
+                lua.NewTable();
+                Set(lua, "name", name);
+                if (setting.Name == "accent")
+                    Set(lua, "color", Accent.From(Accent.ReadyMade[index].Color, host.Look.Current.IsDark).Middle.ToString());
+                if (setting.Name == "wallpaper" && name == LookSettings.NoWallpaper)
+                    Set(lua, "color", new DesktopLook(host.Look.Current).Backdrop.ToString());
+                else if (setting.Name == "wallpaper")
+                    Set(lua, "picture", FileRoot.Script(host.Root, host.Look.Wallpapers.SmallPathOf(name)));
+                lua.RawSetI(-2, index + 1);
+            }
+
+            return 1;
+        });
+        Add("setLook", lua =>
+        {
+            var setting = Setting(lua, "setLook");
+            var value = LuaText.Decode(lua.L_CheckString(2));
+            if (host.Look.Set(setting, value))
+            {
+                lua.PushBoolean(true);
+                return 1;
+            }
+
+            lua.PushNil();
+            lua.PushString(LuaText.Encode($"{setting.Name} can't be {value}"));
+            return 2;
+        });
+        Add("restoreLook", _ =>
+        {
+            host.Look.Restore();
+            return 0;
+        });
+        Add("vdb", lua =>
+        {
+            if (host.Vdb is not var (access, address))
+            {
+                lua.PushNil();
+                return 1;
+            }
+
+            lua.NewTable();
+            SetFlag(lua, "on", access.IsOn);
+            Set(lua, "address", address());
+            lua.PushInteger(VdbProtocol.Port);
+            lua.SetField(-2, "port");
+            Set(lua, "problem", access.Problem);
+            lua.NewTable();
+            for (var index = 0; index < access.Computers.Count; index++)
+            {
+                var computer = access.Computers[index];
+                lua.NewTable();
+                Set(lua, "name", computer.Name);
+                SetFlag(lua, "builtIn", computer.IsBuiltIn);
+                SetFlag(lua, "connected", computer == access.Connected);
+                lua.RawSetI(-2, index + 1);
+            }
+
+            lua.SetField(-2, "computers");
+            return 1;
+        });
+        Add("setVdb", lua =>
+        {
+            if (lua.Type(1) != LuaType.LUA_TBOOLEAN)
+                return LuaArguments.Fail(lua, "foundation.desktop.setVdb needs true or false");
+            if (host.Vdb is not var (access, _))
+                return LuaArguments.Fail(lua, "foundation.desktop.setVdb: no computer can connect to this system");
+            if (lua.ToBoolean(1))
+                access.TurnOn();
+            else
+                access.TurnOff();
+            return 0;
+        });
+        Add("forget", lua =>
+        {
+            var name = LuaText.Decode(lua.L_CheckString(1));
+            var access = host.Vdb?.Access;
+            var computer = access?.Computers.FirstOrDefault(computer => computer.Name == name);
+            lua.PushBoolean(computer is not null && access!.Forget(computer));
+            return 1;
+        });
         Add("onChange", lua =>
         {
             if (lua.Type(1) != LuaType.LUA_TFUNCTION)
@@ -106,6 +214,15 @@ internal static class DesktopLibrary
         state.SetField(-2, "desktop");
         state.Pop(1);
 
+        LookSetting Setting(ILuaState lua, string function)
+        {
+            var name = LuaText.Decode(lua.L_CheckString(1));
+            if (host.Look.Find(name) is { } setting)
+                return setting;
+            LuaArguments.Fail(lua, $"foundation.desktop.{function}: there's no setting called \"{name}\"");
+            throw new UnreachableException("Lua's own error should have been thrown.");
+        }
+
         string Directory() => owner.Interpreter.WorkingDirectory ?? "/";
 
         void Add(string name, Func<ILuaState, int> function)
@@ -116,6 +233,12 @@ internal static class DesktopLibrary
                 : LuaArguments.Fail(lua, FoundationLibrary.UndeclaredMessage($"desktop.{name}", ScriptScopes.System)));
             state.SetField(-2, name);
         }
+    }
+
+    private static void SetFlag(ILuaState lua, string name, bool value)
+    {
+        lua.PushBoolean(value);
+        lua.SetField(-2, name);
     }
 
     private static void Push(ILuaState lua, Bundle bundle, FileRoot? root)

@@ -126,6 +126,56 @@ public sealed class VdbWindowsTests
         Assert.True(Frame());
     }
 
+    [Fact]
+    public void ChoicesAreUsedByName()
+    {
+        var window = Open("""
+            <Window width="300" height="200"/><Checkbox name="motion" x="0" y="0" width="100" text="Motion"/>
+            <Popup name="theme" x="0" y="30" width="100"><Item name="light" text="Light"/><Item name="dark" text="Dark"/></Popup>
+            <Swatches name="accent" x="0" y="70" width="100"><Item name="red" text="Red" color="#FF0000"/><Item text="Blue" color="#0000FF"/></Swatches>
+            """);
+        Do("press", "front motion");
+        Do("choose", "front theme", "dark");
+        Do("choose", "front accent", "Blue");
+        Assert.Null(session.Choices);
+        Assert.Equal(["motion Changed", "theme Chosen", "accent Chosen"], heard);
+        Assert.Equal($"""
+            window {window.Id} "Dice", in front
+            - checkbox motion "Motion", checked
+            - popup theme, 2 items
+              - "Light" named light
+              - "Dark" named dark, chosen
+            - swatches accent, 2 items, has the keyboard
+              - "Red" named red
+              - "Blue", chosen
+
+            """, Read("snapshot", "front"));
+        Assert.Equal("nothing in \"theme\" opens, since it isn't a list or a grid", Refused("open", "front theme", "dark"));
+
+        // One that a key opened stays for the next key, and anything else closes it.
+        window.View.Focus(window.View.Document.Find("theme")!);
+        Do("key", "front Down");
+        Do("key", "front Up");
+        Assert.NotNull(session.Choices);
+        Do("key", "front Enter");
+        Assert.Equal("theme Chosen", heard[^1]);
+        Do("key", "front Down");
+        Do("press", "front motion");
+        Assert.Null(session.Choices);
+        Assert.Equal("motion Changed", heard[^1]);
+
+        // A mouse that's resting where the menu opens hasn't chosen anything.
+        Do("choose", "front theme", "dark");
+        window.View.Focus(window.View.Document.Find("theme")!);
+        var (x, y) = (window.Content.X + 20, window.Content.Y + 21);
+        Frame(x, y);
+        Do("key", "front Down");
+        Frame(x, y);
+        Assert.Equal(1, session.Choices!.Lit);
+        Frame(x + 1, y);
+        Assert.Equal(0, session.Choices.Lit);
+    }
+
     // It's how a text that's too long for one message is finished, so it can't end up as Enter in a field.
     [Fact]
     public void ALongTextIsTypedInParts()

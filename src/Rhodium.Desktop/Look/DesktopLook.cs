@@ -24,6 +24,12 @@ public sealed class DesktopLook
     /// <summary>How far across an icon is in a grid.</summary>
     public const int IconSize = 48;
 
+    /// <summary>How big a picture is in a grid with large ones.</summary>
+    public const int LargeIconWidth = 128;
+
+    /// <inheritdoc cref="LargeIconWidth"/>
+    public const int LargeIconHeight = 96;
+
     /// <summary>How far across an icon is in a list.</summary>
     public const int SmallIconSize = 16;
 

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Security.Cryptography;
 using Rhodium.Airo.Projects;
 using Rhodium.Bundles;
 using Rhodium.Desktop;
@@ -7,12 +8,15 @@ using Rhodium.Desktop.Automation;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Strings;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell;
+using Rhodium.Shell.Commands;
+using Rhodium.Vdb;
 
 namespace Rhodium.Airo.Simulation;
 
@@ -47,10 +51,23 @@ internal sealed class SimulatedSystem : IDisposable
         SimulatedSystemInfo info = new(version, disk.Root);
         DesktopText text = new(StringTables.Shared(paths.Strings), log);
         Dialogs dialogs = new(windows, new RoughTypeface(), text, version.Number);
-        appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings) { LoadPicture = path => BlankPicture(path, log), Root = disk.Root };
+        LookSettings look = new(new Wallpapers(paths.Wallpapers, _ => null));
+
+        // Nothing listens for a computer here, but what turns it on and off works.
+        VdbAccess vdb = new(RandomNumberGenerator.Fill);
+        appWindows = new AppWindows(windows, dialogs, printed, log, paths.Strings)
+        {
+            LoadPicture = path => BlankPicture(path, log),
+            Root = disk.Root,
+            Look = look,
+            Notifications = new NotificationCenter(() => info.WallClock?.Now),
+            Vdb = (vdb, NoAddress),
+        };
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
         appWindows.Opener = shell.Apps;
         shell.Sessions.Output = printed;
+        shell.Register(new AppearanceCommand(look));
+        shell.Register(new VdbCommand(vdb, NoAddress));
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance { HasMotion = false }), dialogs, new Clipboard(),
             notifications: appWindows.Notifications);
 
@@ -59,6 +76,8 @@ internal sealed class SimulatedSystem : IDisposable
         if (shell.Apps.OpenApp(app, disk.Root.ToScript(paths.User), printed))
             process = shell.Apps.Running[0].Process;
         Wait();
+
+        static string? NoAddress() => null;
     }
 
     /// <summary>Whether the app opened. When it didn't, <see cref="Printed"/> says why.</summary>

@@ -76,6 +76,9 @@ public readonly record struct ColorValue
         return null;
     }
 
+    /// <summary>As documents and code write it.</summary>
+    public override string ToString() => Role is { } role ? NameOf(role) ?? role.ToString() : Exact.ToString();
+
     public static implicit operator ColorValue(ColorRole role) => new() { Role = role };
 
     public static implicit operator ColorValue(Color color) => new() { Exact = color };

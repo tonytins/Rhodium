@@ -10,6 +10,7 @@ using Rhodium.Interface.Documents;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell;
+using Rhodium.Vdb;
 
 namespace Rhodium.Tests.Apps;
 
@@ -32,6 +33,8 @@ public sealed class AppWindowsTests : IDisposable
     private readonly WindowManager windows = new();
     private readonly Supervisor supervisor = new(() => TimeSpan.Zero);
     private readonly AppWindows appWindows;
+    private readonly VdbAccess vdb = new(bytes => bytes.Fill(7));
+    private DateTime now = new(2026, 12, 30, 9, 0, 0);
     private readonly Dialogs dialogs;
     private readonly AppManager apps;
     private readonly DesktopSession session;
@@ -40,7 +43,7 @@ public sealed class AppWindowsTests : IDisposable
     {
         Directory.CreateDirectory(root);
         dialogs = TestDialogs.For(windows);
-        appWindows = new AppWindows(windows, dialogs, held, log.Add);
+        appWindows = new AppWindows(windows, dialogs, held, log.Add) { Vdb = (vdb, () => "10.0.2.15"), Notifications = new(() => now) };
         apps = new AppManager(root, new RuntimeCommands(_ => false), supervisor, addToApp: appWindows.AddTo);
         appWindows.Opener = apps;
         session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard());
@@ -455,6 +458,98 @@ public sealed class AppWindowsTests : IDisposable
     }
 
     [Fact]
+    public void AnAppHearsWhatChangedAndCanChangeTheDesktop()
+    {
+        Assert.True(Open("""
+            local desktop = foundation.desktop
+            foundation.ui.open("main.uix")
+            foundation.ui.onShow(function(part) print("shows " .. part) end)
+            desktop.onChange(function(what) print(what) end)
+            print(desktop.look().theme, desktop.setLook("theme", "Dark"))
+            print(desktop.setLook("theme", "pink"))
+            print(#desktop.choices("accent"), desktop.choices("wallpaper")[1].name)
+            desktop.setLook("accent", "8a5a2b")
+            print(desktop.look().accent, desktop.look().theme)
+            desktop.setVdb(true)
+            print(desktop.vdb().on, desktop.vdb().address, #desktop.vdb().computers, desktop.forget("Computer 1"))
+            """, needs: "system"));
+        appWindows.Tick();
+        Assert.Equal(
+            ["light\ttrue", "nil\ttheme can't be pink", "9\tnone", "#8A5A2B\tdark", "true\t10.0.2.15\t0\tfalse"], output.All);
+        Assert.Equal("apps\nlook\nvdb\nclock", Written());
+        Assert.True(appWindows.Look.Current.IsDark && vdb.IsOn);
+
+        // Each is told of once, and by itself.
+        appWindows.Tick();
+        Assert.Equal("", Written());
+        now = now.AddSeconds(59);
+        appWindows.Tick();
+        Assert.Equal("", Written());
+        now = now.AddSeconds(1);
+        appWindows.Tick();
+        Assert.Equal("clock", Written());
+        appWindows.Look.Restore();
+        appWindows.Tick();
+        Assert.Equal("look", Written());
+        vdb.TurnOff("the network went");
+        appWindows.Tick();
+        Assert.Equal("vdb", Written());
+
+        appWindows.Ask("Counter", root, "clock");
+        appWindows.Tick();
+        Assert.Equal("shows clock", Written());
+        appWindows.Ask("Counter", root);
+        appWindows.Tick();
+        Assert.Equal("", Written());
+    }
+
+    [Fact]
+    public void AnAppOpenedAtOneOfItsPartsHearsWhichOnceItsOpen()
+    {
+        Write("Counter", """foundation.ui.open("main.uix") foundation.ui.onShow(print)""");
+        Write("Plain", """foundation.ui.open("main.uix")""");
+        appWindows.Ask("Counter", root, "clock");
+        appWindows.Ask("Plain", root, "clock");
+        appWindows.Tick();
+        Assert.Equal("clock", Written());
+        Assert.Equal(2, apps.Running.Count);
+    }
+
+    [Theory]
+    [InlineData("""desktop.setLook("shape", "round")""", "there's no setting called")]
+    [InlineData("""desktop.setVdb("on")""", "needs true or false")]
+    [InlineData("""ui.onShow("clock")""", "needs a function")]
+    public void AMistakeWithTheDesktopSaysWhatItIs(string call, string expected)
+    {
+        Assert.False(Open($"foundation.{call}", needs: "system"));
+        Assert.Contains(output.All, line => line.Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnAppUsesPopupsSwatchesAndCheckboxes()
+    {
+        Assert.True(Open("""
+            local window = foundation.ui.open("main.uix")
+            window:setItems("kind", { { name = "a", text = "A" }, { name = "b", text = "B" } })
+            window:setItems("color", { { name = "red", text = "Red", color = "#FF0000" } })
+            window:setChecked("on", true)
+            print(window:chosen("kind"), window:chosen("color"), window:checked("on"), window:items("color")[1].color)
+            print(pcall(window.setChosen, window, "kind", nil))
+            print(pcall(window.setItems, window, "color", { "Red" }))
+            window:on("on", function(event) print(event.kind, event.checked) end)
+            window:focus("on")
+            """, """
+            <Interface><Window width="200" height="100"/><Popup name="kind" x="0" y="0" width="90"/><Swatches name="color" x="0" y="30" width="90"/>
+            <Checkbox name="on" x="0" y="60" width="90" text="On"/></Interface>
+            """));
+        Press(DesktopKey.Character, ' ');
+        Assert.Equal("1\ttrue\t#FF0000", output.All[0].Replace("\tnil", "", StringComparison.Ordinal));
+        Assert.Contains("one always has something chosen", output.All[1], StringComparison.Ordinal);
+        Assert.Contains("needs a color for everything", output.All[2], StringComparison.Ordinal);
+        Assert.Equal("changed\tfalse", Written());
+    }
+
+    [Fact]
     public void OnlyAnAppTrustedWithTheSystemHasThePanelAndOnlyOne()
     {
         Write("Plain", """foundation.ui.open("main.uix")""", Shelf);
@@ -816,7 +911,7 @@ public sealed class AppWindowsTests : IDisposable
     [InlineData("""setItems("list", { { name = "a" } })""", "needs item 1 to be text")]
     [InlineData("""setItems("list", { { text = "A", name = "a" }, { text = "B", name = "a" } })""", "more than one item called \"a\"")]
     [InlineData("""setItems("list", { { text = "A", icon = "../a.png" } })""", "needs icons in Contents/Resources")]
-    [InlineData("""setItems("field", {})""", "which isn't a list or a grid")]
+    [InlineData("""setItems("field", {})""", "which isn't a list, a grid, a popup, or swatches")]
     [InlineData("""setChosen("list", 1)""", "found no item 1 in \"list\", which has 0")]
     [InlineData("""setChosen("list", "a")""", "found no item called \"a\"")]
     [InlineData("""setValue("slider", 0/0)""", "needs a number")]

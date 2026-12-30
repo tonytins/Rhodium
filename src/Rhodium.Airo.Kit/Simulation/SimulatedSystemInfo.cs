@@ -17,6 +17,8 @@ internal sealed class SimulatedSystemInfo(SystemVersion version, FileRoot root) 
 
     public string CosmosVersion => "none (airo)";
 
+    public string? Processor => null;
+
     public TimeSpan? Uptime => Stopwatch.GetElapsedTime(started);
 
     public MemoryInfo? Memory => null;

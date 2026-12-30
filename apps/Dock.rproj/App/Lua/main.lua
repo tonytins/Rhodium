@@ -41,5 +41,7 @@ local function refresh()
 end
 
 window:on("shelf", function(event) actions[event.index]() end)
-desktop.onChange(refresh)
+desktop.onChange(function(what)
+  if what == "apps" then refresh() end
+end)
 refresh()

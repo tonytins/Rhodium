@@ -66,10 +66,25 @@ public sealed class DesktopHands(DesktopSession session, HandsFrame frame)
         Update(isButtonDown: false);
     }
 
+    /// <summary>Clicks a line of what a popup has open, once it can be seen.</summary>
+    internal void ClickChoice(int index)
+    {
+        if (session.Choices is not { } open)
+            throw new WindowUseException("it didn't open");
+        open.Reveal(index);
+        var row = open.RowAt(index);
+        Click(row.X + (row.Width / 2), row.Y + (row.Height / 2));
+    }
+
     /// <summary>Whether a click at a point would land on a window, rather than on something over it or off the screen.</summary>
     internal bool CanReach(DesktopWindow window, int x, int y) => session.CanReach(window, x, y);
 
-    private void Press(KeyPress key) => Update(isButtonDown: false, key);
+    // The mouse stays where the person has it. Moving it back to the last click would light the line under it in an open menu.
+    private void Press(KeyPress key)
+    {
+        pointer = session.Pointer;
+        Update(isButtonDown: false, key);
+    }
 
     private void Update(bool isButtonDown, params KeyPress[] keys) => frame(pointer.X, pointer.Y, isButtonDown, keys);
 }

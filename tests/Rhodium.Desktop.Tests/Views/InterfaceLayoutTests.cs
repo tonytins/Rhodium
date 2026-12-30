@@ -181,4 +181,64 @@ public sealed class InterfaceLayoutTests
         Assert.Equal(DesktopLook.RowHeight + 2, Area(view, "a").Height);
         Assert.Equal(30, Area(view, "b").Height);
     }
+
+    // The letters are 6 across and 17 tall, and a name has a pixel to spare.
+    [Fact]
+    public void AFormsControlsStartTogetherWithTheirNamesAtTheirRight()
+    {
+        var view = View("""
+            <Form name="form" x="10" y="20" width="200" spacing="6">
+              <Row name="theme" text="Theme"><Popup name="a" width="80"/></Row>
+              <Row name="menu" text="Menu bar"><Checkbox name="b" text="B"/><Checkbox name="c" text="C"/></Row>
+              <Row/>
+              <Row><Button name="d"/></Row>
+            </Form><Text name="after" x="0" y="0" width="50" text="After"/>
+            """);
+
+        const int Left = 10 + (8 * 6) + 1 + InterfaceLayout.FormGap;
+        Assert.Equal(new Rect(Left, 20, 80, 27), Area(view, "a"));
+        Assert.Equal(new Rect(Left, 53, 210 - Left, 18), Area(view, "b"));
+        Assert.Equal(new Rect(Left, 75, 210 - Left, 18), Area(view, "c"));
+        Assert.Equal(new Rect(Left, 105, 210 - Left, 27), Area(view, "d"));
+        Assert.Equal(new Rect(10, 20, 200, 27 + 40 + 0 + 27 + 18), Area(view, "form"));
+
+        var name = ((RowElement)view.Document.Find("theme")!).Label!;
+        Assert.Equal(new Rect(10, 25, 49, 17), view.AreaOf(name));
+        Assert.Equal(TextAlignment.Right, name.Alignment);
+        Assert.Equal(53, view.AreaOf(((RowElement)view.Document.Find("menu")!).Label!).Y);
+    }
+
+    [Fact]
+    public void AFormInAStackIsAsTallAsItsRows()
+    {
+        var view = View("""<VStack x="0" y="0" width="200" spacing="5"><Form name="a"><Row><Text text="one"/></Row></Form><Button name="b"/></VStack>""");
+
+        Assert.Equal(new Rect(0, 0, 200, 17), Area(view, "a"));
+        Assert.Equal(22, Area(view, "b").Y);
+    }
+
+    [Fact]
+    public void WhatsInAFormIsHiddenWithItsPane()
+    {
+        var view = View("""
+            <List name="pages" x="0" y="0" width="50"><Item text="1" pane="one"/><Item text="2" pane="two"/></List>
+            <Pane name="one"><Form x="60" y="0" width="100"><Row name="r" text="A"><Checkbox name="a" text="A"/></Row></Form></Pane><Pane name="two"/>
+            """);
+        var name = ((RowElement)view.Document.Find("r")!).Label!;
+        Assert.True(view.IsShown(name));
+        view.SetChosen((ChoiceElement)view.Document.Find("pages")!, 1);
+        Assert.False(view.IsShown(name));
+        Assert.False(view.IsShown(view.Document.Find("a")!));
+    }
+
+    [Fact]
+    public void AGridsLargeIconsTakeMoreRoom()
+    {
+        var view = View("""<Grid name="a" x="0" y="0" width="290" icons="large"><Item text="1"/><Item text="2"/><Item text="3"/></Grid>""");
+        var grid = (GridElement)view.Document.Find("a")!;
+
+        Assert.Equal(new Rect(1, 9, 144, 130), view.AreaOf(grid, 0));
+        Assert.Equal(new Rect(145, 9, 144, 130), view.AreaOf(grid, 1));
+        Assert.Equal(new Rect(1, 143, 144, 130), view.AreaOf(grid, 2));
+    }
 }

@@ -22,6 +22,7 @@ selectAll ^Select All^
 aboutSystem ^About Rhodium^
 systemDescription ^A hobby operating system written in C#.^
 openApp ^Open %s^
+settings ^Settings^
 returnToShell ^Return to Shell^
 
 // An app's menu, and the window about it.
@@ -51,3 +52,4 @@ trust ^Trust^
 dontTrust ^Don't Trust^
 computerConnected ^%s is connected^
 disconnect ^Disconnect^
+developerSettings ^Developer Settings^

@@ -353,7 +353,7 @@ public sealed class ControlTests
     public void AGridsArrowsGoAcrossAndDown()
     {
         var items = string.Concat(Enumerable.Range(1, 5).Select(number => $"<Item text=\"{number}\"/>"));
-        Show($"""<Grid name="a" x="0" y="0" width="{(ItemsControl.CellWidth * 3) + 2}" height="200">{items}</Grid>""");
+        Show($"""<Grid name="a" x="0" y="0" width="236" height="200">{items}</Grid>""");
         var grid = Named<GridElement>("a");
         Press(DesktopKey.Tab);
         List<int?> visited = [];
@@ -533,5 +533,127 @@ public sealed class ControlTests
             Click(x, 5);
         for (var stop = 0; stop < 6; stop++)
             Press(DesktopKey.Tab);
+    }
+
+    private const string Choices = """
+        <Checkbox name="motion" x="0" y="0" width="100" text="Motion" checked="true"/>
+        <Popup name="theme" x="0" y="30" width="100"><Item name="light" text="Light"/><Item name="dark" text="Dark"/></Popup>
+        <Swatches name="accent" x="0" y="70" width="90"><Item name="r" text="Red" color="#FF0000"/><Item name="g" text="Green" color="good"/><Item name="b" text="Blue" color="accent"/><Item name="l" text="Lime" color="#80FF00"/></Swatches>
+        <Button name="ok" x="200" y="0" width="50" default="true"/>
+        """;
+
+    private void ShowChoices() => Show(Choices);
+
+    [Fact]
+    public void ACheckboxChangesOnceTheMouseComesUpOnIt()
+    {
+        ShowChoices();
+        var motion = Named<CheckboxElement>("motion");
+        Assert.True(view.IsChecked(motion));
+
+        // Its label is part of it.
+        view.PointerDown(80, 9, now);
+        Assert.True(view.IsChecked(motion));
+        view.PointerUp(80, 9);
+        Assert.False(view.IsChecked(motion));
+        Assert.False(Assert.Single(view.TakeEvents()).IsChecked);
+
+        view.PointerDown(5, 9, now);
+        view.PointerUp(5, 60);
+        Assert.False(view.IsChecked(motion));
+        Assert.Empty(view.TakeEvents());
+    }
+
+    [Fact]
+    public void SpaceChangesACheckboxAndEnterAnswers()
+    {
+        ShowChoices();
+        Press(DesktopKey.Tab);
+        Type(" ");
+        Press(DesktopKey.Enter);
+        Assert.False(view.IsChecked(Named<CheckboxElement>("motion")));
+        Assert.Equal("motion:Changed ok:Pressed", Told());
+
+        // Code already knows what it did.
+        view.SetChecked(Named<CheckboxElement>("motion"), true);
+        Assert.Empty(view.TakeEvents());
+    }
+
+    [Fact]
+    public void APopupAlwaysHasSomethingChosen()
+    {
+        ShowChoices();
+        var theme = Named<PopupElement>("theme");
+        Assert.Equal(0, view.ChosenIn(theme));
+        view.SetChosen(theme, 1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => view.SetChosen(theme, null));
+
+        view.SetItems(theme, [new InterfaceItem(null, "One"), new InterfaceItem(null, "Two")]);
+        Assert.Equal(0, view.ChosenIn(theme));
+        view.SetItems(theme, []);
+        Assert.Null(view.ChosenIn(theme));
+        ClickOn("theme");
+        Assert.Null(view.TakeOpening());
+    }
+
+    [Fact]
+    public void APopupAsksToOpenByMouseOrKey()
+    {
+        ShowChoices();
+        ClickOn("theme");
+        Assert.NotNull(view.TakeOpening());
+        Assert.Null(view.TakeOpening());
+        foreach (var key in (DesktopKey[])[DesktopKey.Up, DesktopKey.Down])
+        {
+            Press(key);
+            Assert.NotNull(view.TakeOpening());
+        }
+
+        Type(" ");
+        Assert.NotNull(view.TakeOpening());
+        Press(DesktopKey.Enter);
+        Assert.Null(view.TakeOpening());
+        Assert.Equal("ok:Pressed", Told());
+    }
+
+    [Fact]
+    public void SwatchesGoOntoAnotherRowAndArrowsFollow()
+    {
+        ShowChoices();
+        var accent = Named<SwatchesElement>("accent");
+        Assert.Equal(54, view.AreaOf(accent).Height);
+        Assert.Null(view.ChosenIn(accent));
+        view.Focus(accent);
+        List<int?> visited = [];
+        foreach (var key in (DesktopKey[])[DesktopKey.Down, DesktopKey.Down, DesktopKey.Right, DesktopKey.Up, DesktopKey.Up, DesktopKey.Right, DesktopKey.End, DesktopKey.Home])
+        {
+            Press(key);
+            visited.Add(view.ChosenIn(accent));
+        }
+
+        Assert.Equal([0, 3, 3, 0, 0, 1, 3, 0], visited);
+        Type("b");
+        Assert.Equal(2, view.ChosenIn(accent));
+        view.TakeEvents();
+        var place = view.AreaOf(accent, 3);
+        Click(place.X + 2, place.Y + 2);
+        Assert.Equal("accent:Chosen=l", Told());
+        Click(85, 120);
+        Assert.Equal(3, view.ChosenIn(accent));
+    }
+
+    [Fact]
+    public void AChoiceThatsTurnedOffStaysAsItIs()
+    {
+        ShowChoices();
+        foreach (var name in (string[])["motion", "theme", "accent"])
+        {
+            view.SetDisabled(view.Document.Find(name)!, true);
+            var area = view.AreaOf(view.Document.Find(name)!);
+            Click(area.X + 8, area.Y + 8);
+        }
+
+        Assert.Null(view.TakeOpening());
+        Assert.Empty(view.TakeEvents());
     }
 }

@@ -54,7 +54,7 @@ the docs.
   `VdbMcp` the Model Context Protocol server, and neither shares code with the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in
-  `wallpaper/`, and `init.lua`, which runs once before the prompt.
+  `wallpaper/`, each with a copy at 128 by 96 in `small/`, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   `airo test` runs.
 - `samples/<Name>.rproj/` is laid out the same, for an app that isn't built in. Sampler shows every control, so a change to one
@@ -85,7 +85,7 @@ List each one here in the change that adds it, with what it's for and what it ma
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
-dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Terminal.rproj
+dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Settings.rproj, apps/Terminal.rproj
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
 (cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building

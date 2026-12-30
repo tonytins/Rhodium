@@ -22,6 +22,14 @@
   <String name="textPage" table="1" key="textPage"/>
   <String name="outputPage" table="1" key="outputPage"/>
   <String name="valuesPage" table="1" key="valuesPage"/>
+  <String name="choicesPage" table="1" key="choicesPage"/>
+  <String name="kind" table="1" key="kind"/>
+  <String name="many" table="1" key="many"/>
+  <String name="color" table="1" key="color"/>
+  <String name="options" table="1" key="options"/>
+  <String name="bold" table="1" key="bold"/>
+  <String name="faint" table="1" key="faint"/>
+  <String name="choicesHint" table="1" key="choicesHint"/>
   <String name="drawingPage" table="1" key="drawingPage"/>
   <String name="windowsPage" table="1" key="windowsPage"/>
   <String name="besidePage" table="1" key="besidePage"/>
@@ -82,6 +90,7 @@
       <Item name="text" string="textPage" pane="textPane"/>
       <Item name="output" string="outputPage" pane="outputPane"/>
       <Item name="values" string="valuesPage" pane="valuesPane"/>
+      <Item name="choices" string="choicesPage" pane="choicesPane"/>
       <Item name="drawing" string="drawingPage" pane="drawingPane"/>
       <Item name="windows" string="windowsPage" pane="windowsPane"/>
       <Item name="beside" string="besidePage" pane="besidePane"/>
@@ -120,6 +129,20 @@
       <Text string="progress"/>
       <ProgressBar name="progress" max="100" value="50"/>
     </VStack>
+  </Pane>
+
+  <Pane name="choicesPane">
+    <Form x="16" y="14" right="16">
+      <Row string="kind"><Popup name="kind"/></Row>
+      <Row string="many"><Popup name="many" width="110"/></Row>
+      <Row string="color"><Swatches name="color"/></Row>
+      <Row string="options">
+        <Checkbox name="bold" string="bold" checked="true"/>
+        <Checkbox name="faint" string="faint"/>
+      </Row>
+      <Row><Button name="lockChoices" width="110" string="locked"/></Row>
+    </Form>
+    <Text name="choicesSays" x="16" right="16" bottom="16" string="choicesHint" style="dim" overflow="shorten"/>
   </Pane>
 
   <Pane name="drawingPane">

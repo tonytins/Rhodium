@@ -16,6 +16,14 @@ internal sealed class KernelSystemInfo(SystemPaths paths) : ISystemInfo
 
     public string CosmosVersion => Sys.Kernel.VersionString;
 
+    // Each kernel is built for one kind, so the build knows.
+    public string? Processor =>
+#if ARCH_ARM64
+        "ARM64";
+#else
+        "x64";
+#endif
+
     public string? SystemDirectory => paths.System;
 
     /// <summary>The apps' processes, on a clock that only goes forward.</summary>

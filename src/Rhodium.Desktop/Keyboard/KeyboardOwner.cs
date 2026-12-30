@@ -8,6 +8,9 @@ internal enum KeyOwner
     /// <summary>The way back to the prompt, which nothing can take.</summary>
     Exit,
 
+    /// <summary>What a popup has open to choose from.</summary>
+    Choices,
+
     /// <summary>The menu that's open.</summary>
     Menu,
 
@@ -38,8 +41,9 @@ internal enum KeyOwner
 /// <param name="IsWanted">Whether what has the keyboard has a use for it that comes before a shortcut.</param>
 /// <param name="IsOnPanel">Whether the keyboard is on the panel.</param>
 /// <param name="IsOnDrawer">Whether it's on what's open beside the windows, rather than the one in front.</param>
+/// <param name="IsChoosing">Whether a popup is open.</param>
 internal readonly record struct KeyChoices(
-    bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false, bool IsOnDrawer = false);
+    bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false, bool IsOnDrawer = false, bool IsChoosing = false);
 
 /// <summary>
 /// Decides who gets a key. It's the only place that does, and it gives each press to one of them, so a press never does two
@@ -50,6 +54,7 @@ internal static class KeyboardOwner
     public static KeyOwner Of(KeyPress key, KeyChoices choices) => key switch
     {
         { Key: DesktopKey.Character, Character: 'q', Control: true, Shift: true, Alt: false } => KeyOwner.Exit,
+        _ when choices.IsChoosing => KeyOwner.Choices,
         _ when choices.IsMenuOpen => KeyOwner.Menu,
         { Key: DesktopKey.F10 } => KeyOwner.MenuBar,
         { Key: DesktopKey.Tab, Alt: true, Control: true } => KeyOwner.PanelToggle,

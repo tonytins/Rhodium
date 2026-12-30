@@ -51,6 +51,7 @@ public sealed class DesktopSession
     private readonly BarMenu bell;
     private (DesktopWindow? Front, int Minimized, DesktopApp? Beside) menusAreFor;
     private readonly VdbAccess? vdb;
+    private readonly Action<string?>? openSettings;
     private (int Changes, TrustedComputer? Computer) itemsAreFor = (-1, null);
     private int notificationsDrawn;
     private DateTime? clockShows;
@@ -59,6 +60,10 @@ public sealed class DesktopSession
     private bool wasButtonDown;
     private bool menusHaveMouse;
     private bool drawerHasMouse;
+
+    // What a popup has open, and whether a click that started while it was has yet to end.
+    private ChoiceMenu? choices;
+    private bool choicesHaveMouse;
 
     // What was open beside the windows when the mouse went down somewhere else.
     private DrawerContent? clickedAwayFrom;
@@ -69,9 +74,11 @@ public sealed class DesktopSession
     /// </param>
     /// <param name="notifications">What apps have said, and the clock. Left out, there's neither.</param>
     /// <param name="vdb">Which computer is connected, for the menu bar to say so. Left out, none ever is.</param>
+    /// <param name="openSettings">Opens Settings, at one of its pages if it's given one. Left out, the menus don't offer it.</param>
     public DesktopSession(
         int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard,
-        (string Name, Action Open)? desktopApp = null, NotificationCenter? notifications = null, VdbAccess? vdb = null)
+        (string Name, Action Open)? desktopApp = null, NotificationCenter? notifications = null, VdbAccess? vdb = null,
+        Action<string?>? openSettings = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
@@ -87,6 +94,7 @@ public sealed class DesktopSession
         this.clipboard = clipboard;
         this.desktopApp = desktopApp;
         this.vdb = vdb;
+        this.openSettings = openSettings;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
         mouse = new WindowMouse(windows, width, height);
         drawer = new OpenDrawer(width, height);
@@ -131,6 +139,12 @@ public sealed class DesktopSession
     internal bool IsButtonDown => wasButtonDown;
 
     internal MenuBar Menus => menus;
+
+    /// <summary>What a popup has open to choose from, or <see langword="null"/>.</summary>
+    internal ChoiceMenu? Choices => choices;
+
+    /// <summary>Where the mouse was in the last frame.</summary>
+    internal (int X, int Y) Pointer => pointer;
 
     internal OpenDrawer Drawer => drawer;
 
@@ -184,10 +198,13 @@ public sealed class DesktopSession
     /// <summary>
     /// Puts a window where it can be used, as someone going to it would: in front, with nothing open over it, and with the keyboard.
     /// </summary>
+    /// <param name="keepsChoices">Whether what one of its popups has open stays, for a key that's meant for it.</param>
     /// <returns>Why it can't be, or <see langword="null"/>.</returns>
-    internal string? GoTo(DesktopWindow window)
+    internal string? GoTo(DesktopWindow window, bool keepsChoices = false)
     {
         KeepUp();
+        if (!keepsChoices || choices?.Window != window)
+            CloseChoices();
         var isDrawer = drawer.Content is AppContent { Window: var beside } && beside == window;
         if (windows.IsWaiting(window) || (isDrawer && !IsOnDrawer))
             return "it's waiting for an alert to be answered";
@@ -217,14 +234,14 @@ public sealed class DesktopSession
     /// <summary>Whether a click at a point would land on a window, rather than on something over it or off the screen.</summary>
     internal bool CanReach(DesktopWindow window, int x, int y)
     {
-        if (x < 0 || x >= width || y < 0 || y >= height)
+        if (choices is not null || x < 0 || x >= width || y < 0 || y >= height)
             return false;
         return IsDrawerAt(x, y) ? drawer.Content is AppContent { Window: var beside } && beside == window : windows.At(x, y) == window;
     }
 
     /// <summary>Whether a key would go to an app's window or its menus, or move the window, rather than leave it for something else.</summary>
     internal bool IsForWindow(KeyPress key) =>
-        OwnerOf(key, menus.Find(key)) is KeyOwner.Window or KeyOwner.Shortcut or KeyOwner.Drawer or KeyOwner.Windows;
+        OwnerOf(key, menus.Find(key)) is KeyOwner.Window or KeyOwner.Choices or KeyOwner.Shortcut or KeyOwner.Drawer or KeyOwner.Windows;
 
     /// <summary>Draws the desktop as it is. It changes nothing.</summary>
     public void Draw(IPainter painter)
@@ -251,6 +268,8 @@ public sealed class DesktopSession
             DrawerPainter.Draw(painter, look, drawer);
         if (notifications.Toast is { } toast)
             DrawToast(painter, toast);
+        if (choices is not null)
+            MenuPainter.Draw(painter, look, choices);
         MenuPainter.Draw(painter, look, menus, width);
     }
 
@@ -262,6 +281,8 @@ public sealed class DesktopSession
             DrawerPainter.Draw(painter, look, drawer);
         else
             WindowPainter.Draw(painter, look, window, window == windows.Front, down: null);
+        if (choices?.Window == window)
+            MenuPainter.Draw(painter, look, choices);
     }
 
     private void DrawBackdrop(IPainter painter)
@@ -350,6 +371,7 @@ public sealed class DesktopSession
             new MenuLine(dialogs.Text.With("computerConnected", computer.Name)) { Disabled = () => true },
             MenuLine.Separator,
             new MenuLine(dialogs.Text["disconnect"]) { Chosen = vdb!.Disconnect },
+            .. openSettings is null ? (MenuLine[])[] : [new(dialogs.Text["developerSettings"]) { Chosen = () => openSettings("developer") }],
         ]);
 
     private void KeepUpItems()
@@ -393,12 +415,48 @@ public sealed class DesktopSession
         windows.PlaceNew(width, height);
         FollowDrawer();
         KeepUpItems();
+        KeepUpChoices();
         var now = (windows.Front, windows.MinimizedChanges, IsOnDrawer ? drawer.Content?.App : null);
         if (menus.Menus.Count > 0 && menusAreFor == now)
             return;
 
         menusAreFor = now;
-        menus.Show(StandardMenus.For(windows.Front, windows, dialogs, clipboard, () => IsFinished = true, desktopApp, now.Item3));
+        menus.Show(StandardMenus.For(windows.Front, windows, dialogs, clipboard, () => IsFinished = true, desktopApp, now.Item3, openSettings));
+    }
+
+    // A popup asks from inside its window, and what it opens reaches past that, so it's opened here.
+    private void KeepUpChoices()
+    {
+        foreach (var window in windows.All)
+        {
+            if (window.View.TakeOpening() is not { } popup || !HasPopups(window) || !window.View.CanChooseIn(popup))
+                continue;
+            var isHeld = wasButtonDown && popup.Area.Offset(window.Content.X, window.Content.Y).Contains(pointer.X, pointer.Y);
+            (choices, windows.NeedsDrawing) = (new ChoiceMenu(window, popup, dialogs.Typeface, (width, height), isHeld ? pointer : null), true);
+        }
+
+        if (choices is not null && (IsFinished || !HasPopups(choices.Window) || !choices.IsStillFor))
+            CloseChoices();
+
+        // Anything over the window, such as an alert, is what someone is looking at now.
+        bool HasPopups(DesktopWindow window) => window == windows.Front || window == Focused;
+    }
+
+    private void CloseChoices()
+    {
+        if (choices is null)
+            return;
+        (choices, windows.NeedsDrawing) = (null, true);
+    }
+
+    // Its window hears of the choice once the menu has gone, since what it does can open another.
+    private void SettleChoices()
+    {
+        windows.NeedsDrawing = true;
+        if (choices is not { IsFinished: true, Window: var window })
+            return;
+        CloseChoices();
+        window.Report();
     }
 
     // Whichever part the button went down on has the mouse until it comes up.
@@ -410,6 +468,30 @@ public sealed class DesktopSession
         var hasMoved = (x, y) != pointer;
         wasButtonDown = input.IsButtonDown;
         pointer = (x, y);
+
+        // While a popup is open, a click anywhere else only closes it.
+        if (wentDown && choices is not null)
+        {
+            choicesHaveMouse = true;
+            choices.PointerDown(x, y);
+            SettleChoices();
+            return;
+        }
+
+        if (choices is not null && (hasMoved || cameUp))
+        {
+            if (hasMoved)
+                choices.PointerMoved(x, y);
+            if (cameUp)
+                choices.PointerUp(x, y);
+            SettleChoices();
+        }
+
+        if (choicesHaveMouse)
+        {
+            choicesHaveMouse = !cameUp;
+            return;
+        }
 
         if (wentDown)
         {
@@ -449,12 +531,19 @@ public sealed class DesktopSession
             (menusHaveMouse, drawerHasMouse, clickedAwayFrom) = (false, false, null);
         }
 
-        mouse.Over(x, y, isFree: !input.IsButtonDown && !menus.IsOpen);
+        mouse.Over(x, y, isFree: !input.IsButtonDown && !menus.IsOpen && choices is null);
 
         // While the button is down, the mouse is already doing something with what the wheel would move.
         if (input.Wheel == 0 || input.IsButtonDown || menus.IsOpen)
             return;
         var distance = Math.Clamp(input.Wheel, -MostWheel, MostWheel) * WheelStep;
+        if (choices is not null)
+        {
+            choices.Wheel(x, y, distance);
+            SettleChoices();
+            return;
+        }
+
         if (!IsDrawerAt(x, y))
             mouse.Wheel(x, y, distance);
         else if (drawer.HasArrived)
@@ -473,7 +562,7 @@ public sealed class DesktopSession
     private KeyOwner OwnerOf(KeyPress key, MenuLine? shortcut)
     {
         var isWanted = IsOnDrawer ? drawer.Content!.Wants(key) : windows.Front?.View.Wants(key) == true;
-        return KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer));
+        return KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer, choices is not null));
     }
 
     private void Press(KeyPress key, TimeSpan now)
@@ -483,6 +572,10 @@ public sealed class DesktopSession
         {
             case KeyOwner.Exit:
                 IsFinished = true;
+                break;
+            case KeyOwner.Choices:
+                choices!.Press(key);
+                SettleChoices();
                 break;
             case KeyOwner.Menu:
                 Choose(menus.Press(key));

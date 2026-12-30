@@ -21,14 +21,19 @@ internal static class StandardMenus
     /// The app that has the keyboard beside the windows, or <see langword="null"/>. When it isn't the one in front, its own menu takes
     /// the place of theirs.
     /// </param>
+    /// <param name="openSettings">Opens Settings, at one of its pages if it's given one, or <see langword="null"/> when there isn't any.</param>
     public static IReadOnlyList<BarMenu> For(
         DesktopWindow? front, WindowManager windows, Dialogs dialogs, Clipboard clipboard, Action leave,
-        (string Name, Action Open)? desktopApp = null, DesktopApp? beside = null)
+        (string Name, Action Open)? desktopApp = null, DesktopApp? beside = null, Action<string?>? openSettings = null)
     {
         var text = dialogs.Text;
         List<MenuLine> system = [new(text["aboutSystem"]) { Chosen = dialogs.ShowAboutSystem }, MenuLine.Separator];
         if (desktopApp is var (name, open))
-            system.AddRange([new(text.With("openApp", name)) { Chosen = open }, MenuLine.Separator]);
+            system.Add(new(text.With("openApp", name)) { Chosen = open });
+        if (openSettings is not null)
+            system.Add(new(text["settings"]) { Chosen = () => openSettings(null) });
+        if (!system[^1].IsSeparator)
+            system.Add(MenuLine.Separator);
         system.Add(new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = leave });
         List<BarMenu> menus = [new("Rh", BarTitle.System, system)];
         if (beside is not null && beside != front?.App)

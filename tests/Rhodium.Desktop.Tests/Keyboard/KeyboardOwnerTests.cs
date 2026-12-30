@@ -44,6 +44,14 @@ public sealed class KeyboardOwnerTests
     }
 
     [Fact]
+    public void AnOpenPopupHasEveryKeyButTheWayOut()
+    {
+        foreach (var key in Enum.GetValues<DesktopKey>())
+            Assert.Equal(KeyOwner.Choices, KeyboardOwner.Of(new KeyPress(key, 'w', Control: true, Alt: true), new(false, true, true, IsOnDrawer: true, IsChoosing: true)));
+        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, new(false, false, IsChoosing: true)));
+    }
+
+    [Fact]
     public void WhateverIsLeftIsTheWindows()
     {
         foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key != DesktopKey.F10))

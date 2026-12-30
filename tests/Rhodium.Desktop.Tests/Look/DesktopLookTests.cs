@@ -1,5 +1,6 @@
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Views;
 using Rhodium.Interface;
 using Rhodium.Interface.Documents;
 
@@ -144,5 +145,15 @@ public sealed class DesktopLookTests
         AssertReads(look.SelectionBehind, Contrast.ForText);
         var thumb = Math.Max(Contrast.Between(look.Thumb.Edge, look.Track), Contrast.Between(look.Thumb.Right, look.Track));
         Assert.True(thumb >= Contrast.ForShapes, $"The thumb is {thumb:0.00} to 1 on its track.");
+    }
+
+    [Fact]
+    public void TheMarkOnASwatchReadsOnEveryColour()
+    {
+        for (var step = 0; step < 4096; step++)
+        {
+            Color color = new((byte)((step >> 8) * 17), (byte)(((step >> 4) & 15) * 17), (byte)((step & 15) * 17));
+            Assert.True(Contrast.Between(ControlPainter.InkOn(color), color) >= Contrast.ForShapes, $"On {color}");
+        }
     }
 }

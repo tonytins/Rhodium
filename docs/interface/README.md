@@ -29,7 +29,7 @@ write a reader for it.
 - The root is `<Interface>`. Its `version` is `1`, and stays there while the format is a draft. A newer version is refused.
 - It's for one thing: a `<Window>`, or a [`<Panel>`](#panel-and-shelf), a [`<Drawer>`](#drawer), or a
   [`<StatusItem>`](#statusitem) in its place. With a window goes up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
-- Only stacks, toolbars, sidebars, panes, lists, grids, and menus hold other elements. Text goes in attributes, never between
+- Only stacks, forms, toolbars, sidebars, panes, lists, grids, popups, swatches, and menus hold other elements. Text goes in attributes, never between
   tags.
 - Elements are drawn in the order they're written, with later ones on top.
 - Names are unique, menu items' included. Styles and strings each have a set of their own.
@@ -163,6 +163,28 @@ other stacks.
 
 When code changes text so that it takes more lines, whatever is below it in the stack moves down. The window doesn't grow.
 
+### `<Form>`
+
+Rows of a name and its controls. The names share a column as wide as the longest, and keep to its right.
+
+```xml
+<Form x="16" y="16" right="16">
+  <Row text="Theme"><Popup name="theme" width="140"/></Row>
+  <Row text="Windows">
+    <Checkbox name="pinstripes" text="Pinstripes"/>
+    <Checkbox name="motion" text="Motion"/>
+  </Row>
+  <Row><Button name="restore" text="Restore Defaults" width="140"/></Row>
+</Form>
+```
+
+- **`<Form>`** holds only `<Row>`s, and takes a place like a stack's: no `height`, nor both `y` and `bottom`. `spacing` is the room between
+  rows, 10 unless it's given.
+- **`<Row>`** can have `text`, or `string`, its name, and holds what goes beside it. Several things go one under another, 4 apart. A row
+  without a name still keeps to the controls' column. It has no place or size of its own.
+- **The name is level with the first control.** It isn't part of it, so clicking a name does nothing.
+- It only lays things out. The button that Enter presses has `default="true"`, and the one for Escape has `keys="Escape"`.
+
 ### `<Box>`
 
 A `<VStack>` with a background, an edge, and 12 pixels of room inside, for controls that belong together. Its attributes are
@@ -252,6 +274,21 @@ It's pressed by letting go of the mouse on it. Letting go anywhere else changes 
 the `keys`, or clicking another button, takes the keyboard off it, so Enter answers again. Keys held with Ctrl or Alt never
 reach a button.
 
+## `<Checkbox>`
+
+A setting that's on or off, with what it's for beside it.
+
+| Attribute | Value |
+| --- | --- |
+| `name` | Required |
+| `text`, or `string` | Required. Its label, shortened if it doesn't fit. Clicking it counts |
+| `checked` | `true` starts it on |
+
+It's 18 pixels tall. Letting go of the mouse on it changes it, and so does Space. Enter is still the default button's.
+
+For something that happens once, use a [`<Button>`](#button). Say what's true when it's on, such as `Pinstripes`, so nobody has to work
+out what off means.
+
 ## `<TextField>` and `<TextArea>`
 
 Somewhere to type: a line, or as many as it takes. An area wraps, and scrolls once it's full.
@@ -318,9 +355,11 @@ Things to choose one of: rows, or icons.
 | --- | --- | --- |
 | `name` | Both | Required on a list or a grid. An item's is how code knows it, and only has to be its own among the others |
 | `frame` | `<List>`, `<Grid>` | `false` leaves out the edge |
+| `icons` | `<Grid>` | `large` shows pictures, up to 128 by 96. `small`, the default, shows icons at 48 |
 | `text`, or `string` | `<Item>` | Required. What it's called |
 | `detail` | `<Item>` | What a list shows at the end of its row |
 | `icon` | `<Item>` | A PNG in `Contents/Resources`, shown at 48 pixels in a grid and 16 in a list. Without one, a grid shows the first letter |
+| `color` | `<Item>` | A [style](#style)'s colour. A large grid shows it in place of an icon |
 | `pane` | `<Item>` | The [pane](#pane) that shows while it's chosen |
 
 - Without a `height`, or a `y` and `bottom`, each is as tall as its items. Otherwise it scrolls.
@@ -328,6 +367,34 @@ Things to choose one of: rows, or icons.
 
 **From the keyboard,** the arrows, Page Up, Page Down, Home, and End choose, a letter goes to the next item that starts with it,
 and Enter opens what's chosen. So does a double click. Clicking where there's no item chooses nothing.
+
+## `<Popup>` and `<Swatches>`
+
+One choice of several, where a list would take too much room. A popup is a button that says what's chosen, and opens the rest as a menu.
+Swatches are a row of colours.
+
+```xml
+<Popup name="size" width="140">
+  <Item name="small" text="Small"/>
+  <Item name="large" text="Large"/>
+</Popup>
+<Swatches name="ink">
+  <Item name="blue" text="Blue" color="#1D63D1"/>
+  <Item name="good" text="Green" color="good"/>
+</Swatches>
+```
+
+- Both need a `name`, and hold [`<Item>`](#list-and-grid)s. An item here can't show a pane.
+- **A popup always has one chosen,** the first to begin with. It's 27 pixels tall. Its menu opens with what's chosen over the button, and shows
+  up to 16 at a time, then scrolls. It can reach past the window.
+- **A swatch needs a `color`** as well as its `text`, which is its name for airo, vdb, and a letter typed. None is chosen until something
+  chooses one, and the one that is has a check mark and a ring. A row that's too long carries on below.
+
+**From the keyboard,** Space, Up, or Down opens a popup. In its menu, the arrows, Home, and End move, a letter goes to the next line that
+starts with it, Enter or Space chooses, and Escape or Tab closes it with nothing changed. The arrows choose a swatch straight away, and so does
+a letter.
+
+With the mouse, a popup can be clicked open and clicked again, or held down, dragged, and let go.
 
 ## `<Slider>` and `<ProgressBar>`
 
@@ -466,6 +533,7 @@ end)
 | Function | What it does |
 | --- | --- |
 | `foundation.ui.open(path, options)` | Opens a window, or whatever the document is for. `options.title` is its title |
+| `foundation.ui.onShow(function)` | Calls the function when another app opens this one at a part of it, with the part's name, such as `clock`. It's called once the app has started, too |
 | `foundation.notify(text)` | Shows a [notification](#notifications) |
 | `window:on(name, function)` | Calls the function with an [event](#events) when something is done with a control or a menu item. Each has one, so a second replaces the first |
 | `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off. The ring stays out of sight until the keyboard is used |
@@ -473,12 +541,13 @@ end)
 | `window:setText(name, text)` | Changes it. It can't be undone from the keyboard |
 | `window:append(name, text, role)` | Adds to an area's [output](#output). The role is optional. In place of text, it takes a table of parts, each with `text`, and `role` if it has one. A line ends where the text has a line break |
 | `window:clear(name)` | Removes an area's output, and leaves what's typed |
-| `window:setChecked(name, on)` | Checks a button or a menu item, or doesn't. Checking a button that's for a pane shows it, and that one can't be unchecked |
+| `window:checked(name)` | Whether a checkbox, a button, or a menu item is checked |
+| `window:setChecked(name, on)` | Checks a checkbox, a button, or a menu item, or doesn't. Checking a button that's for a pane shows it, and that one can't be unchecked |
 | `window:setDisabled(name, off)` | Turns a control, a menu item, or a submenu off with `true` |
-| `window:items(name)` | What a list or a grid holds, as `setItems` takes it |
-| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, or `icon` if it has them. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards. On a shelf there's no `detail`, `open` puts a mark under one, `window` shows it as a small window, and a line goes between one `group` and the next |
+| `window:items(name)` | What a list, a grid, a popup, or swatches hold, as `setItems` takes it |
+| `window:setItems(name, items)` | Replaces it, with up to 10,000. Each is text, or a table with `text`, and `name`, `detail`, `icon`, or `color` if it has them. A swatch has to have a `color`. With the `files` scope, an icon can be a full path. Nothing is chosen afterwards, except in a popup, where the first is. On a shelf there's no `detail`, `open` puts a mark under one, `window` shows it as a small window, and a line goes between one `group` and the next |
 | `window:chosen(name)` | The chosen item's place, counting from 1, and its name. Nothing when none is |
-| `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen |
+| `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen. A popup always needs one |
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
 | `window:size(name)` | A region's width and height |
 | `window:draw(name, shapes)` | Replaces what's [drawn](#drawing) in a region |
@@ -495,12 +564,13 @@ An event is a table with `name`, the control's, and `kind`:
 | --- | --- | --- | --- |
 | `pressed` | Buttons, menu items, status items that open nothing | It's pressed or chosen | |
 | `changed` | Fields, areas | Something was typed, pasted, or undone | `text` |
+| `changed` | Checkboxes | It was turned on or off | `checked` |
 | `submitted` | Fields, areas with output | Enter was pressed in it | `text` |
 | `key` | Areas with output | A key that's the app's was pressed | `key`, such as `Up` or `Ctrl+C`, and `text` |
 | `pasted` | Areas with output | Several lines were pasted | `text`, which is what was pasted |
 | `changed` | Sliders | It moved, at each step on the way | `value` |
 | `settled` | Sliders | It was let go, somewhere new | `value` |
-| `chosen` | Lists, grids | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
+| `chosen` | Lists, grids, popups, swatches | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
 | `opened` | Lists, grids, shelves | An item was double-clicked, or had Enter pressed on it. On a shelf, one click does it | `index`, `item` |
 | `pressed`, `moved`, `released` | Regions | The mouse went down in it, moved while it was down, and came up | `x`, `y`, which can be outside it |
 | `resized` | Regions | The window gave it another size | `width`, `height` |
@@ -574,12 +644,19 @@ These need the `system` scope.
 
 | Function | What it does |
 | --- | --- |
-| `foundation.desktop.open(app)` | Opens an app, by its name or its bundle's path, or brings its windows forward, which brings them back when they're all minimized. It happens once the function that asked has finished, and the system says so if the app won't open |
+| `foundation.desktop.open(app, part)` | Opens an app, by its name or its bundle's path, or brings its windows forward, which brings them back when they're all minimized. It happens once the function that asked has finished, and the system says so if the app won't open. `part` is optional, and goes to the app's `foundation.ui.onShow` |
 | `foundation.desktop.describe(path)` | What a bundle says about itself: a table with `name`, and `icon`, a full path, `version`, and `description` if it has them. Or `nil` and why |
 | `foundation.desktop.apps()` | The apps there are, as a table. Each has `name`, `path`, `identifier`, `icon` if it has one, and `open`, whether it's running |
 | `foundation.desktop.minimized()` | The windows that are minimized, oldest first. Each has `id`, `title`, and `icon` if its app has one |
 | `foundation.desktop.restore(id)` | Brings one back, and gives whether it was still there |
-| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed. An app that's added or deleted can take 5 seconds to count |
+| `foundation.desktop.look()` | How the desktop looks: a table with each setting's name and what it is, such as `theme = "dark"`. They're the ones `appearance` lists |
+| `foundation.desktop.choices(setting)` | What a setting can be, as a table. Each has `name`, with `color` for an accent, and `picture`, a small one, for a wallpaper |
+| `foundation.desktop.setLook(setting, value)` | Changes one, and gives `true`, or `nil` and why not. An accent can also be `#RRGGBB` |
+| `foundation.desktop.restoreLook()` | Puts them all back but the wallpaper |
+| `foundation.desktop.vdb()` | Whether [vdb](../vdb/README.md) is `on`, its `address` and `port`, a `problem` if it has one, and `computers`, which it trusts. Each has `name`, `builtIn` if the build trusts it, and `connected`. `nil` when the system hasn't got vdb |
+| `foundation.desktop.setVdb(on)` | Turns it on or off. A computer still has to be trusted by a person |
+| `foundation.desktop.forget(name)` | Stops trusting a computer, and gives whether it did |
+| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed, with what did: `apps`, `look`, `vdb`, or `clock`. An app that's added or deleted can take 5 seconds to count |
 
 ### Commands
 

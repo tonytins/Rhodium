@@ -86,6 +86,7 @@ public static class InterfaceReader
         Stack,
         JoinedRow,
         Toolbar,
+        Form,
     }
 
     /// <summary>One document being read.</summary>
@@ -507,6 +508,9 @@ public static class InterfaceReader
             if (holder == Holder.Toolbar && source.Name is not ("Button" or "TextField" or "Text" or "HStack"))
                 throw attributes.Problem($"A <{source.Name}> can't be in a <Toolbar>.");
 
+            if (holder == Holder.Form && source.Name != "Row")
+                throw attributes.Problem($"A <Form> holds <Row>s, not a <{source.Name}>.");
+
             InterfaceElement element = source.Name switch
             {
                 "Text" or "FormattedText" => ReadText(index, place, attributes),
@@ -514,6 +518,12 @@ public static class InterfaceReader
                 "TextField" => ReadTextField(index, place, attributes, holder == Holder.Toolbar),
                 "TextArea" => ReadTextArea(index, place, attributes),
                 "List" or "Grid" => ReadItems(index, place, attributes),
+                "Popup" => new PopupElement { Line = attributes.Line, Index = place, Items = ReadContents(index) },
+                "Swatches" => ReadSwatches(index, place, attributes),
+                "Checkbox" => ReadCheckbox(index, place, attributes),
+                "Form" => ReadForm(index, place, attributes),
+                "Row" when holder == Holder.Form => ReadRow(index, place, attributes),
+                "Row" => throw attributes.Problem("A <Row> can only be in a <Form>."),
                 "Slider" or "ProgressBar" => ReadRange(index, place, attributes),
                 "Region" => ReadRegion(index, place, attributes),
                 "Shelf" when holder == Holder.Window && !isInPane => ReadShelf(index, place, attributes),
@@ -521,12 +531,12 @@ public static class InterfaceReader
                 "VStack" or "HStack" or "Box" => ReadStack(index, place, attributes, holder),
                 "Window" or "Panel" or "Drawer" or "StatusItem" or "Style" or "String" or "Menu" or "Toolbar" or "Sidebar" or "Pane" =>
                     throw attributes.Problem($"A <{source.Name}> can only be directly in <Interface>."),
-                "Item" => throw attributes.Problem("An <Item> can only be in a <List> or a <Grid>."),
+                "Item" => throw attributes.Problem("An <Item> can only be in a <List>, a <Grid>, a <Popup>, or <Swatches>."),
                 _ => throw attributes.Problem($"<{source.Name}> isn't something this can read."),
             };
 
             element = Place(element with { Name = UniqueName(attributes) }, attributes, holder);
-            if (element is TextEntryElement or ItemsElement or SliderElement or RegionElement or ShelfElement && element.Name is null)
+            if (element is TextEntryElement or ChoiceElement or CheckboxElement or SliderElement or RegionElement or ShelfElement && element.Name is null)
                 throw attributes.Problem($"A <{source.Name}> needs a name, which is how code uses it.");
             if (element is RegionElement { Height: null } and not { Y: not null, Bottom: not null })
                 throw attributes.Problem("A <Region> needs a height, since what's drawn in it doesn't give it one.");
@@ -559,7 +569,15 @@ public static class InterfaceReader
                 return element;
             }
 
+            if (element is RowElement)
+            {
+                RefusePlace(attributes, "Its form places it", "width", "height");
+                return element;
+            }
+
             element = element with { Width = attributes.Number("width", 0), Height = attributes.Number("height", 0) };
+            if (element is FormElement && element.Height is not null)
+                throw attributes.Problem("A form is as tall as what it holds, so it can't have a height.");
             if (element is StackElement && element.Height is not null)
                 throw attributes.Problem("A stack is as tall as what it holds, so it can't have a height.");
 
@@ -583,6 +601,8 @@ public static class InterfaceReader
                 throw attributes.Problem("It needs a y or a bottom.");
             if (element is { Y: not null, Bottom: not null, Height: not null })
                 throw attributes.Problem("Its y and bottom give it a height, so it can't have one of its own.");
+            if (element is FormElement { Y: not null, Bottom: not null })
+                throw attributes.Problem("A form is as tall as what it holds, so it can't have a y and a bottom.");
             if (element is StackElement { Y: not null, Bottom: not null })
                 throw attributes.Problem("A stack is as tall as what it holds, so it can't have a y and a bottom.");
             return element;
@@ -676,18 +696,83 @@ public static class InterfaceReader
 
         private ItemsElement ReadItems(int index, int place, AttributeReader attributes)
         {
-            HashSet<string> known = new(StringComparer.Ordinal);
-            List<InterfaceItem> items = [];
-            foreach (var child in xml.ChildrenOf(index))
-                items.Add(ReadItem(child, known));
-
+            var items = ReadContents(index);
             var hasFrame = !isInSidebar && attributes.Flag("frame", otherwise: true);
             ItemsElement element = xml.Children[index].Name == "List"
                 ? new ListElement { Line = attributes.Line, Index = place, Items = items, HasFrame = hasFrame, IsInSidebar = isInSidebar }
-                : new GridElement { Line = attributes.Line, Index = place, Items = items, HasFrame = hasFrame };
+                : new GridElement
+                {
+                    Line = attributes.Line,
+                    Index = place,
+                    Items = items,
+                    HasFrame = hasFrame,
+                    IsLarge = attributes.Choice("icons", false, ("small", false), ("large", true)),
+                };
 
             ChoosePanes([.. items.Select(item => item.Pane)], "<Item>", attributes);
             return element;
+        }
+
+        private List<InterfaceItem> ReadContents(int index)
+        {
+            HashSet<string> known = new(StringComparer.Ordinal);
+            List<InterfaceItem> items = [];
+            foreach (var child in xml.ChildrenOf(index))
+            {
+                items.Add(ReadItem(child, known));
+                if (items[^1].Pane is not null && xml.Children[index].Name is not ("List" or "Grid"))
+                    throw new InterfaceException("Only an <Item> in a <List> or a <Grid> can show a pane.", xml.Children[child].Line);
+            }
+
+            return items;
+        }
+
+        private SwatchesElement ReadSwatches(int index, int place, AttributeReader attributes)
+        {
+            var items = ReadContents(index);
+            return items.TrueForAll(item => item.Color is not null)
+                ? new SwatchesElement { Line = attributes.Line, Index = place, Items = items }
+                : throw attributes.Problem("Every <Item> in <Swatches> needs a color.");
+        }
+
+        private CheckboxElement ReadCheckbox(int index, int place, AttributeReader attributes)
+        {
+            RefuseContents(index);
+            CheckboxElement checkbox = new()
+            {
+                Line = attributes.Line,
+                Index = place,
+                Text = Words(attributes, "text") ?? "",
+                IsChecked = attributes.Flag("checked"),
+            };
+            return string.IsNullOrWhiteSpace(checkbox.Text) ? throw attributes.Problem("A <Checkbox> needs text, which is what it turns on.") : checkbox;
+        }
+
+        private FormElement ReadForm(int index, int place, AttributeReader attributes) => new()
+        {
+            Line = attributes.Line,
+            Index = place,
+            Spacing = attributes.Number("spacing", 0) ?? FormElement.DefaultSpacing,
+            Rows = [.. xml.ChildrenOf(index).Select(child => (RowElement)ReadElement(child, Holder.Form))],
+        };
+
+        // Its name is text like any other, so whatever draws or reads out text has it already.
+        private RowElement ReadRow(int index, int place, AttributeReader attributes)
+        {
+            TextElement? label = null;
+            if (Words(attributes, "text") is { } words)
+            {
+                label = new TextElement { Line = attributes.Line, Index = elements.Count, Text = words, Alignment = TextAlignment.Right };
+                elements.Add(label);
+            }
+
+            return new RowElement
+            {
+                Line = attributes.Line,
+                Index = place,
+                Label = label,
+                Children = [.. xml.ChildrenOf(index).Select(child => ReadElement(child, Holder.Stack))],
+            };
         }
 
         // One thing chooses the pane, and it's always in sight, so every pane can be got to and got out of.
@@ -710,7 +795,7 @@ public static class InterfaceReader
             var source = xml.Children[index];
             AttributeReader attributes = new(source, skipped);
             if (source.Name != "Item")
-                throw attributes.Problem($"A list or a grid holds <Item>s, not a <{source.Name}>.");
+                throw attributes.Problem($"It holds <Item>s, not a <{source.Name}>.");
             RefuseContents(index);
             var name = attributes.Name();
             if (name is not null && !known.Add(name))
@@ -718,7 +803,7 @@ public static class InterfaceReader
             var text = Words(attributes, "text");
             if (string.IsNullOrWhiteSpace(text))
                 throw attributes.Problem("An <Item> needs text.");
-            InterfaceItem item = new(name, text, attributes.Text("detail") ?? "", attributes.Text("icon"), attributes.Text("pane"));
+            InterfaceItem item = new(name, text, attributes.Text("detail") ?? "", attributes.Text("icon"), attributes.Text("pane"), attributes.Color("color"));
             attributes.Finish();
             return item;
         }

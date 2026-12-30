@@ -7,23 +7,32 @@ namespace Rhodium.Desktop.Views.Controls;
 /// <summary>
 /// A list or a grid: things to choose one of. They differ in where each thing goes, and in how many an arrow passes.
 /// </summary>
-internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Control(element, host)
+internal sealed class ItemsControl : ChoiceControl
 {
-    public const int CellWidth = 78;
-    public const int CellHeight = 82;
+    /// <summary>The room between an icon in a grid and the edge of what marks it as chosen.</summary>
+    public const int PlateSides = 4;
 
-    // From the top of one row of cells to the next.
-    private const int CellPitch = CellHeight + 4;
+    /// <inheritdoc cref="PlateSides"/>
+    public const int PlateEnds = 3;
+
     private const int GridEnds = 8;
+
+    // Around an icon and its plate, and the name below them.
+    private int CellSides => Element is GridElement { IsLarge: true } ? 8 : 22;
+    private const int CellEnds = 28;
+
+    public ItemsControl(ItemsElement element, IControlHost host)
+        : base(element, host) => StartOver();
 
     public ItemsElement Kind => (ItemsElement)Element;
 
     public bool IsGrid => Element is GridElement;
 
-    public IReadOnlyList<InterfaceItem> Items { get; private set; } = element.Items;
+    /// <summary>How big the icons in a grid are. A large one's are the shape of a screen.</summary>
+    public (int Width, int Height) IconSize =>
+        Element is GridElement { IsLarge: true } ? (DesktopLook.LargeIconWidth, DesktopLook.LargeIconHeight) : (DesktopLook.IconSize, DesktopLook.IconSize);
 
-    /// <summary>Which is chosen, counting from 0, or <see langword="null"/>. One that chooses a pane always has one.</summary>
-    public int? Chosen { get; private set; } = element.Items.Any(item => item.Pane is not null) ? 0 : null;
+    public override bool NeedsChoice => Items is [{ Pane: not null }, ..];
 
     public ScrollBar Bar { get; } = new();
 
@@ -49,6 +58,13 @@ internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Co
         }
     }
 
+    private int CellWidth => IconSize.Width + (PlateSides * 2) + CellSides;
+
+    private int CellHeight => IconSize.Height + (PlateEnds * 2) + CellEnds;
+
+    // From the top of one row of cells to the next.
+    private int CellPitch => CellHeight + 4;
+
     private int RowHeight => Element is ListElement { IsInSidebar: true } ? DesktopLook.SidebarRowHeight : DesktopLook.RowHeight;
 
     // How wide things can be, beside the bar.
@@ -60,27 +76,14 @@ internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Co
         return ContentHeight(width - edges) + edges;
     }
 
-    /// <summary>Replaces what it holds. Nothing is chosen afterwards, and it starts at the top.</summary>
-    public void SetItems(IReadOnlyList<InterfaceItem> items)
+    /// <summary>Replaces what it holds, and starts at the top.</summary>
+    public override void SetItems(IReadOnlyList<InterfaceItem> items)
     {
-        Items = items;
-        Chosen = null;
+        base.SetItems(items);
         Bar.ScrollTo(0);
     }
 
-    /// <summary>Chooses from code, which reports nothing.</summary>
-    /// <returns>Whether that's different.</returns>
-    public bool SetChosen(int? index)
-    {
-        var isDifferent = Chosen != index;
-        Chosen = index;
-        if (index is { } shown)
-            Reveal(shown);
-        return isDifferent;
-    }
-
-    /// <summary>Where one of its things is in the view, which can be past its edge.</summary>
-    public Rect PlaceOf(int index)
+    public override Rect PlaceOf(int index)
     {
         var inside = Inside;
         if (!IsGrid)
@@ -113,8 +116,7 @@ internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Co
         return null;
     }
 
-    /// <summary>Scrolls until one can be seen.</summary>
-    public void Reveal(int index)
+    public override void Reveal(int index)
     {
         var place = PlaceOf(index).Offset(0, Bar.Offset - Inside.Y);
         if (!Area.IsEmpty && Bar.Reveal(IsGrid && index < Columns(Room) ? 0 : place.Y, place.Height))
@@ -173,7 +175,7 @@ internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Co
             return true;
         }
 
-        var target = key.Key == DesktopKey.Character ? StartingWith(key.Character) : Target(key.Key);
+        var target = key.Key == DesktopKey.Character ? StartingWith(key.Character, Chosen) : Target(key.Key);
         if (target is not { } index)
             return false;
         Choose(index);
@@ -190,9 +192,7 @@ internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Co
         Bar.Arrange(inside, height, inside.Height, corner);
     }
 
-    private static int Columns(bool isGrid, int width) => isGrid ? Math.Max(1, width / CellWidth) : 1;
-
-    private int Columns(int width) => Columns(IsGrid, width);
+    private int Columns(int width) => IsGrid ? Math.Max(1, width / CellWidth) : 1;
 
     private int ContentHeight(int width)
     {
@@ -232,39 +232,9 @@ internal sealed class ItemsControl(ItemsElement element, IControlHost host) : Co
         return to < 0 || to > last ? from : to;
     }
 
-    // The next one that starts with it, going around, so pressing it again moves on.
-    private int? StartingWith(char character)
+    protected override void ChoiceMade()
     {
-        if (char.IsControl(character) || character == ' ')
-            return null;
-        var from = Chosen ?? -1;
-        for (var step = 1; step <= Items.Count; step++)
-        {
-            var index = (from + step) % Items.Count;
-            if (Items[index].Text.StartsWith(character.ToString(), StringComparison.OrdinalIgnoreCase))
-                return index;
-        }
-
-        return null;
-    }
-
-    private void Choose(int? index)
-    {
-        if (index is { } shown)
-            Reveal(shown);
-        if (index == Chosen)
-            return;
-
-        Chosen = index;
-        Host.Redraw();
         if (ChoosesPane)
             Host.Rearrange();
-        ReportChosen(ViewEventKind.Chosen);
     }
-
-    private void ReportChosen(ViewEventKind kind) => Host.Report(new ViewEvent(Element.Name!, kind)
-    {
-        Index = Chosen,
-        Item = Chosen is { } index ? Items[index].Name : null,
-    });
 }

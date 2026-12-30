@@ -34,6 +34,9 @@ internal sealed class InterfaceLayout
     /// <summary>How wide a button in a toolbar is when it only has a symbol.</summary>
     public const int SymbolButtonWidth = 30;
 
+    /// <summary>The room between a form's names and its controls.</summary>
+    public const int FormGap = 12;
+
     /// <summary>The room at each end of a toolbar, and around a label in one.</summary>
     public const int ToolbarPadding = 8;
 
@@ -157,6 +160,8 @@ internal sealed class InterfaceLayout
     {
         Rect area = new(x, y, width, HeightOf(element, width));
         areas[element.Index] = area;
+        if (element is FormElement form)
+            PlaceForm(form, area);
         if (element is not StackElement stack)
             return;
 
@@ -174,6 +179,43 @@ internal sealed class InterfaceLayout
             Place(child, area.X, y, child.Width ?? area.Width);
             y += areas[child.Index]!.Value.Height + stack.Spacing;
         }
+    }
+
+    // What's in a row starts level with its name, or is centred beside it when it isn't as tall.
+    private void PlaceForm(FormElement form, Rect area)
+    {
+        var names = NamesWidth(form);
+        var y = area.Y;
+        foreach (var row in form.Rows)
+        {
+            var width = Math.Max(0, area.Width - names);
+            var height = HeightOf(row, width);
+            areas[row.Index] = new Rect(area.X, y, area.Width, height);
+            var line = row.Label is null ? 0 : HeightOf(row.Label, names);
+            var first = row.Children.Count == 0 ? 0 : HeightOf(row.Children[0], WidthIn(row.Children[0], width));
+            if (row.Label is { } label)
+                areas[label.Index] = new Rect(area.X, y + Math.Max(0, (Math.Min(first, DesktopLook.ButtonHeight) - line) / 2), names - FormGap, line);
+
+            var top = y + Math.Max(0, (line - first) / 2);
+            foreach (var child in row.Children)
+            {
+                Place(child, area.X + names, top, WidthIn(child, width));
+                top += areas[child.Index]!.Value.Height + RowElement.Spacing;
+            }
+
+            y += height + form.Spacing;
+        }
+    }
+
+    private static int WidthIn(InterfaceElement child, int width) => child.Width ?? width;
+
+    // The gap after them is part of it. With no names at all, there's no column.
+    private int NamesWidth(FormElement form)
+    {
+        var longest = 0;
+        foreach (var row in form.Rows)
+            longest = row.Label is { } label ? Math.Max(longest, WidthOf(label) + 1) : longest;
+        return longest == 0 ? 0 : longest + FormGap;
     }
 
     private void PlaceRow(StackElement stack, Rect area)
@@ -252,6 +294,12 @@ internal sealed class InterfaceLayout
                 foreach (var child in column.Children)
                     total += HeightOf(child, child.Width ?? (width - (column.Padding * 2)));
                 return total;
+            case FormElement form:
+                var inside = Math.Max(0, width - NamesWidth(form));
+                return form.Rows.Sum(row => HeightOf(row, inside)) + (form.Spacing * Math.Max(0, form.Rows.Count - 1));
+            case RowElement { Children: var held } row:
+                var name = row.Label is null ? 0 : HeightOf(row.Label, width);
+                return Math.Max(name, held.Sum(child => HeightOf(child, WidthIn(child, width))) + (RowElement.Spacing * Math.Max(0, held.Count - 1)));
             default:
                 return contents.HeightOf(element, width);
         }

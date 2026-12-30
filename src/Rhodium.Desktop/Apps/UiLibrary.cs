@@ -23,6 +23,8 @@ namespace Rhodium.Desktop.Apps;
 /// foundation.ui.alert({ title = "Delete Notes?", text = "It can't be undone.", buttons = { "Delete", "Cancel" }, cancel = 2 },
 ///   function(button) if button == 1 then ... end end)
 /// </code>
+/// <para><c>foundation.ui.onShow(function(part) ... end)</c> hears when something opens the app at one of its parts, such as a page of
+/// Settings.</para>
 /// <para>With <c>field = "notes.txt"</c>, it also has a field that says that, and the function's second argument is what it
 /// says in the end.</para>
 /// <para>The document is a file in the app's <c>Contents/Resources</c>. The title is the app's name unless it's
@@ -42,6 +44,16 @@ internal static class UiLibrary
         state.SetField(-2, "open");
         state.PushCSharpFunction(lua => ShowAlert(lua, owner, host));
         state.SetField(-2, "alert");
+        state.PushCSharpFunction(lua =>
+        {
+            if (lua.Type(1) != LuaType.LUA_TFUNCTION)
+                return LuaArguments.Fail(lua, "foundation.ui.onShow needs a function");
+            lua.PushValue(1);
+            if (host.ListenForParts(owner, lua.L_Ref(LuaDef.LUA_REGISTRYINDEX)) is { } before)
+                lua.L_Unref(LuaDef.LUA_REGISTRYINDEX, before);
+            return 0;
+        });
+        state.SetField(-2, "onShow");
         state.SetField(-2, "ui");
         state.PushCSharpFunction(lua =>
         {

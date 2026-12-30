@@ -1,6 +1,6 @@
 # The 0.3 tools and settings
 
-**Status:** agreed, and phases 1 and 2 are built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
+**Status:** agreed, and phases 1 to 3 are built. **For:** 0.3, Lyra. **Date:** 2026-12-29.
 
 0.3 brings vdb, which sends apps to a running Rhodium and lets an agent use them, the rest of the controls, and two apps that
 need them: Settings and Notes. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says
@@ -308,6 +308,27 @@ ends the connection with nothing installed.
 - Settings.
 
 **Done when** everything `appearance` can change can be changed in Settings, by mouse or by keyboard alone.
+
+**Found out:**
+
+- **Reading the wallpapers was slow.** Settings' Wallpaper page held the desktop up for two seconds and used 90 MB to show four small
+  pictures. Each wallpaper now ships with a small copy, and the page opens at once. Choosing one still takes up to a second.
+- **Changing the theme reads the wallpaper again,** since its veil changes. That holds the desktop up for about half a second, and a click
+  made in that time is lost.
+- **vdb's keys moved the mouse.** A key it pressed put the pointer back where it had last clicked, so an open menu followed the person's mouse
+  when it came back. Keys now leave it alone.
+
+**Built differently:**
+
+- **There's no `cancel="true"`.** `keys="Escape"` already does it.
+- **Another accent is typed in a field that's always there,** in place of the mockup's `+` at the end of the row.
+- **Restore Defaults leaves the wallpaper,** which is on a page of its own.
+- **Settings' window is wider than the mockup's,** so that two large pictures fit side by side. The form has no lines between its rows.
+- **`<Grid>` gained `icons="large"`,** and an item `color`, for the wallpapers and None.
+- **An app with the `system` scope can turn vdb on.** Pairing still needs a person to press Trust.
+- **An offset is chosen, not typed.** The list has the ones in use, daylight time's included. Rhodium doesn't change for daylight time
+  by itself, and the page says so.
+- **Settings has no icon yet.** The dock shows its first letter.
 
 ### Phase 4: Longer windows
 

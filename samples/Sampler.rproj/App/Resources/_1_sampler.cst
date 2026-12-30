@@ -2,6 +2,14 @@
 textPage ^Text^
 outputPage ^Output^
 valuesPage ^Values^
+choicesPage ^Choices^
+kind ^Shape^
+many ^Number^
+color ^Colour^
+options ^Options^
+bold ^Bold^
+faint ^Faint^
+choicesHint ^Choose something.^
 drawingPage ^Drawing^
 windowsPage ^Windows^
 besidePage ^Beside^

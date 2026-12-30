@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A page for each thing there is to set. The code fills what can be chosen, since the system knows what that is. -->
+<Interface version="1">
+  <Window width="400" height="404"/>
+
+  <String name="appearance" table="1" key="appearance"/>
+  <String name="wallpaper" table="1" key="wallpaper"/>
+  <String name="clock" table="1" key="clock"/>
+  <String name="developer" table="1" key="developer"/>
+  <String name="about" table="1" key="about"/>
+  <String name="theme" table="1" key="theme"/>
+  <String name="accent" table="1" key="accent"/>
+  <String name="customColor" table="1" key="customColor"/>
+  <String name="corners" table="1" key="corners"/>
+  <String name="menubar" table="1" key="menubar"/>
+  <String name="windows" table="1" key="windows"/>
+  <String name="pinstripes" table="1" key="pinstripes"/>
+  <String name="transparency" table="1" key="transparency"/>
+  <String name="motion" table="1" key="motion"/>
+  <String name="motionNote" table="1" key="motionNote"/>
+  <String name="restore" table="1" key="restore"/>
+  <String name="lasts" table="1" key="lasts"/>
+  <String name="fromUtc" table="1" key="fromUtc"/>
+  <String name="noDaylight" table="1" key="noDaylight"/>
+  <String name="letConnect" table="1" key="letConnect"/>
+  <String name="whatTrustMeans" table="1" key="whatTrustMeans"/>
+  <String name="forget" table="1" key="forget"/>
+  <String name="version" table="1" key="version"/>
+  <String name="cosmos" table="1" key="cosmos"/>
+  <String name="processor" table="1" key="processor"/>
+  <String name="memory" table="1" key="memory"/>
+
+  <Style name="note" textColor="secondaryText" fontSize="caption"/>
+  <Style name="problem" textColor="warning" fontSize="caption"/>
+  <Style name="big" fontSize="largeTitle"/>
+  <Style name="heading" fontSize="title"/>
+
+  <Sidebar width="132">
+    <List name="pages">
+      <Item name="appearance" string="appearance" pane="appearancePage"/>
+      <Item name="wallpaper" string="wallpaper" pane="wallpaperPage"/>
+      <Item name="clock" string="clock" pane="clockPage"/>
+      <Item name="developer" string="developer" pane="developerPage"/>
+      <Item name="about" string="about" pane="aboutPage"/>
+    </List>
+  </Sidebar>
+
+  <Pane name="appearancePage">
+    <Form x="16" right="16" y="16">
+      <Row string="theme"><Popup name="theme" width="140"/></Row>
+      <Row string="accent">
+        <Swatches name="accent"/>
+        <HStack align="center">
+          <TextField name="customColor" width="110" placeholderString="customColor" maximumLength="7"/>
+          <Text name="colorProblem" style="problem" overflow="shorten"/>
+        </HStack>
+      </Row>
+      <Row string="corners"><Popup name="corners" width="140"/></Row>
+      <Row string="menubar">
+        <HStack align="center"><Popup name="menubar" width="140"/><Text name="menubarNote" style="note" overflow="shorten"/></HStack>
+      </Row>
+      <Row string="windows">
+        <Checkbox name="pinstripes" string="pinstripes"/>
+        <Checkbox name="transparency" string="transparency"/>
+        <Checkbox name="motion" string="motion"/>
+        <Text string="motionNote" style="note"/>
+      </Row>
+      <Row><Button name="restore" width="140" string="restore"/></Row>
+    </Form>
+  </Pane>
+
+  <Pane name="wallpaperPage">
+    <Grid name="wallpaper" x="16" right="16" y="16" bottom="40" icons="large"/>
+  </Pane>
+
+  <Pane name="clockPage">
+    <Text name="time" x="16" right="16" y="16" style="big"/>
+    <Form x="16" right="16" y="60">
+      <Row string="fromUtc">
+        <Popup name="offset" width="140"/>
+        <Text string="noDaylight" style="note"/>
+      </Row>
+    </Form>
+  </Pane>
+
+  <Pane name="developerPage">
+    <VStack x="16" right="16" y="16" spacing="6">
+      <Checkbox name="vdb" string="letConnect"/>
+      <Text name="address" style="note" overflow="wrap"/>
+    </VStack>
+    <Text name="trusted" x="16" right="16" y="72" overflow="shorten"/>
+    <List name="computers" x="16" right="16" y="96" bottom="124"/>
+    <Button name="forget" x="16" bottom="88" width="110" string="forget"/>
+    <Text x="16" right="16" bottom="40" string="whatTrustMeans" style="note" overflow="wrap"/>
+  </Pane>
+
+  <Pane name="aboutPage">
+    <Text name="system" x="16" right="16" y="16" style="big"/>
+    <Form x="16" right="16" y="60">
+      <Row string="version"><Text name="version" overflow="shorten"/></Row>
+      <Row string="cosmos"><Text name="cosmos" overflow="shorten"/></Row>
+      <Row string="processor"><Text name="processor" overflow="shorten"/></Row>
+      <Row string="memory"><Text name="memorySays"/><ProgressBar name="memory"/></Row>
+    </Form>
+  </Pane>
+
+  <Text x="16" right="16" bottom="12" string="lasts" style="note"/>
+</Interface>

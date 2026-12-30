@@ -165,6 +165,7 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `Clipboard` | What was copied last. There's one, and it lasts until a restart |
 | `KeyboardOwner` | Who gets a key |
 | `MenuBar` | Which menus are open, which line is lit, and which was chosen |
+| `ChoiceMenu` | What a popup has open: where it goes, which line is lit, and which was chosen |
 | `StandardMenus` | What's in the menu bar for the window in front |
 | `NotificationCenter` | Which notification shows, for how long, and which are kept |
 | `OpenDrawer` | Which drawer is open, or which status item's controls, how far it has slid, and when it has arrived |
@@ -174,12 +175,13 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |
 | `DesktopLook` | Every colour, corner, and size, from the `Appearance` someone chose |
+| `LookSettings` | Every setting of the look, and what each can be. `appearance` and Settings both ask it |
 | `Wallpapers` | Which pictures can go behind the windows, and how one covers the screen |
 | `AppWindows` | Which windows are whose, when an app is finished, and when one that was asked for opens |
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
-**A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open;
-the desktop's own keys; the panel, while the keyboard is on it; what's open at the side, unless an alert is in front; a menu's shortcut; then the window in front. In the window, the
+**A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open; what a
+popup has open; the desktop's own keys; the panel, while the keyboard is on it; what's open at the side, unless an alert is in front; a menu's shortcut; then the window in front. In the window, the
 control with the keyboard comes first, then the buttons.
 
 | Key | Does |
@@ -211,6 +213,11 @@ control with the keyboard comes first, then the buttons.
 - **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Shell in the system's menu, goes back to the prompt with apps still
   open.
 - **Closing a window** asks its app first, when someone does it. Quitting doesn't ask.
+- **What a popup opens** belongs to the session, not the window, since it can reach past the window's edge. It closes with its window, when
+  its items or its place change, and when anything else is clicked.
+- **Settings is an ordinary app** with the `system` scope, `SystemPaths.SettingsApp`. The system's menu opens it, and vdb's opens it at its
+  Developer page. An app hears which part was asked for through `foundation.ui.onShow`.
+- **Settings shows small copies of the wallpapers,** from `wallpaper/small`. Reading the four whole ones took two seconds and 90 MB.
 - **Files is the desktop app,** `SystemPaths.DesktopApp`. `desktop` opens it when no window is open, and the system's menu always
   can. Nothing else sets it apart.
 - **Dock is an app** with a `<Panel>` for a window. `kept="true"` in its `Info.xml` has the desktop open it, and open it again however it

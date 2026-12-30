@@ -44,7 +44,7 @@ internal static class WindowReport
         {
             if (view.IsShown(element) && Describe(window, element) is { } line)
                 report.Append("- ").Append(line).Append(view.Focused == element ? ", has the keyboard" : "").Append('\n');
-            if (view.IsShown(element) && element is ItemsElement items)
+            if (view.IsShown(element) && element is ChoiceElement items)
                 AddItems(report, view, items);
             if (report.Length > MostCharacters)
                 return report.Append("There's more than this in the window.\n").ToString();
@@ -102,7 +102,8 @@ internal static class WindowReport
             ButtonElement button => Button(window, button),
             TextFieldElement field => $"field{name} {Typed(view, field)}",
             TextAreaElement area => $"area{name} {Typed(view, area)}",
-            ItemsElement items => $"{(items is GridElement ? "grid" : "list")}{name}, {Count(view.ItemsOf(items).Count)}",
+            CheckboxElement checkbox => $"checkbox{name} {Cut(view.TextOf(checkbox))}, {(view.IsChecked(checkbox) ? "checked" : "unchecked")}",
+            ChoiceElement choice => $"{Kind(choice)}{name}, {Count(view.ItemsOf(choice).Count)}",
             SliderElement slider => $"slider{name} {Number(view.ValueOf(slider))}, from {Number(slider.Minimum)} to {Number(slider.Maximum)}"
                 + (slider.Step is { } step ? $" by {Number(step)}" : ""),
             ProgressBarElement bar => $"progress{name} {Number(view.ValueOf(bar))}, from {Number(bar.Minimum)} to {Number(bar.Maximum)}",
@@ -111,6 +112,14 @@ internal static class WindowReport
         };
         return words is not null && view.IsDisabled(element) ? words + ", disabled" : words;
     }
+
+    private static string Kind(ChoiceElement element) => element switch
+    {
+        GridElement => "grid",
+        PopupElement => "popup",
+        SwatchesElement => "swatches",
+        _ => "list",
+    };
 
     // An alert's buttons are numbered by the system, and go by what they say.
     private static string Button(DesktopWindow window, ButtonElement button)
@@ -141,7 +150,7 @@ internal static class WindowReport
         return entry.IsReadOnly ? words + ", read-only" : words;
     }
 
-    private static void AddItems(StringBuilder report, InterfaceView view, ItemsElement element)
+    private static void AddItems(StringBuilder report, InterfaceView view, ChoiceElement element)
     {
         var items = view.ItemsOf(element);
         var chosen = view.ChosenIn(element);

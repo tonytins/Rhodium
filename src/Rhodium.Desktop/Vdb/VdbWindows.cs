@@ -107,7 +107,7 @@ public sealed class VdbWindows
             throw new WindowUseException($"no more than {MostTyped} characters can be typed at once");
         if (session.IsButtonDown)
             throw new WindowUseException("someone there is holding the mouse button down");
-        if (session.GoTo(window) is { } problem)
+        if (session.GoTo(window, keepsChoices: command is "key" or "type") is { } problem)
             throw new WindowUseException(problem);
 
         WindowUser user = new(window, hands);

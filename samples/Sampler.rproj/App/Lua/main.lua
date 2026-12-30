@@ -112,6 +112,32 @@ local function setUpValues(window)
   end)
 end
 
+-- Everything that's chosen from without a list, in a form.
+local function setUpChoices(window)
+  local numbers, colors = {}, {}
+  for number = 1, 40 do numbers[number] = "Number " .. number end
+  for index, color in ipairs({ "accent", "good", "warning", "folder", "#FFFFFF", "#7F7F7F", "#000000" }) do
+    colors[index] = { name = color, text = color, color = color }
+  end
+  window:setItems("kind", shapes)
+  window:setItems("many", numbers)
+  window:setItems("color", colors)
+
+  local names = { "kind", "many", "color", "bold", "faint" }
+  for _, name in ipairs({ "kind", "many", "color" }) do
+    window:on(name, function(event) window:setText("choicesSays", name .. " " .. event.kind .. ", " .. (event.item or event.index)) end)
+  end
+  for _, name in ipairs({ "bold", "faint" }) do
+    window:on(name, function(event) window:setText("choicesSays", name .. " " .. event.kind .. ", " .. tostring(event.checked)) end)
+  end
+
+  window:on("lockChoices", function()
+    local isLocked = not window:checked("lockChoices")
+    window:setChecked("lockChoices", isLocked)
+    for _, name in ipairs(names) do window:setDisabled(name, isLocked) end
+  end)
+end
+
 local function setUpDrawing(window)
   local dots = {}
 
@@ -203,6 +229,7 @@ local function open()
   setUpText(window)
   setUpOutput(window)
   setUpValues(window)
+  setUpChoices(window)
   setUpDrawing(window)
 
   local function ask()

@@ -26,6 +26,17 @@ public sealed class SystemScriptTests
         }
     }
 
+    // Settings shows these, since reading the whole pictures holds the desktop up.
+    [Fact]
+    public void EveryWallpaperHasASmallCopy()
+    {
+        var folder = Path.Combine(AppContext.BaseDirectory, "system", "wallpaper");
+        var names = Directory.GetFiles(folder, "*.png").Select(Path.GetFileName).Order(StringComparer.Ordinal);
+
+        Assert.NotEmpty(names);
+        Assert.Equal(names, Directory.GetFiles(Path.Combine(folder, "small")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
     [Fact]
     public void EchoJoinsItsArguments()
     {

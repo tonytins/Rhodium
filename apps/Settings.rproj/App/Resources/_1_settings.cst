@@ -1,0 +1,68 @@
+// Settings' words. %s is filled in. The names of accents and choices are the system's, such as "blue" and "round".
+
+// The pages.
+appearance ^Appearance^
+wallpaper ^Wallpaper^
+clock ^Clock^
+developer ^Developer^
+about ^About^
+lasts ^Settings last until Rhodium restarts.^
+
+// Appearance.
+theme ^Theme^
+light ^Light^
+dark ^Dark^
+accent ^Accent^
+blue ^Blue^
+teal ^Teal^
+green ^Green^
+yellow ^Yellow^
+orange ^Orange^
+red ^Red^
+pink ^Pink^
+violet ^Violet^
+graphite ^Graphite^
+customColor ^Another colour^
+colorProblem ^Six digits, such as 8A5A2B^
+corners ^Corners^
+round ^Round^
+square ^Square^
+menubar ^Menu bar^
+solid ^Solid^
+glass ^Glass^
+needsTransparency ^Glass needs transparency^
+windows ^Windows^
+pinstripes ^Pinstripes^
+transparency ^Transparency^
+motion ^Motion^
+motionNote ^Without motion, drawers appear at once.^
+restore ^Restore Defaults^
+
+// Wallpaper.
+none ^None^
+
+// Clock.
+fromUtc ^From UTC^
+noDaylight ^There's no daylight saving.^
+clockNotSet ^The hardware clock isn't set^
+
+// Developer.
+letConnect ^Let computers connect^
+listening ^Listening at %s, port %s^
+noAddress ^Listening, with no network address yet^
+notListening ^No computer can connect.^
+trusted ^Trusted computers^
+noneTrusted ^No computer is trusted^
+whatTrustMeans ^A trusted computer can install any app and use it, with everything the app can reach.^
+builtIn ^Trusted by this build^
+paired ^Paired^
+connected ^Connected^
+forget ^Forget^
+
+// About.
+version ^Version^
+cosmos ^Cosmos^
+processor ^Processor^
+memory ^Memory^
+memorySays ^%s of %s MB used^
+unknown ^Unknown^

@@ -9,6 +9,7 @@ internal sealed class FakeSystemInfo : ISystemInfo
 {
     public SystemVersion Version { get; init; } = new("1.2.3", "abc1234", IsModified: false);
     public string CosmosVersion { get; init; } = "3.0.99";
+    public string? Processor { get; init; } = "x64";
     public TimeSpan? Uptime { get; init; } = TimeSpan.FromSeconds(3725);
     public MemoryInfo? Memory { get; init; } = new(100UL * 1024 * 1024, 512UL * 1024 * 1024);
 

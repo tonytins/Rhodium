@@ -38,6 +38,15 @@ internal readonly struct ControlPainter(
             case ItemsControl items:
                 DrawItems(items);
                 break;
+            case CheckboxControl checkbox:
+                DrawCheckbox(checkbox);
+                break;
+            case PopupControl popup:
+                DrawPopup(popup);
+                break;
+            case SwatchesControl swatches:
+                DrawSwatches(swatches);
+                break;
             case RangeControl { Element: SliderElement } slider:
                 DrawSlider(slider);
                 break;
@@ -72,6 +81,13 @@ internal readonly struct ControlPainter(
             painter.Fill(area.Inset(-Ring), corners.Outset(Ring), new Paint(look.Accent.Middle));
         painter.Fill(area, corners, new Paint(isOn ? look.Accent.Middle : edge));
         painter.Fill(area.Inset(1), corners.Inset(1), inside);
+    }
+
+    // A gap between the two, so the ring shows around something that's the accent already.
+    private void DrawRingAround(Rect area, Corners corners)
+    {
+        painter.Fill(area.Inset(-3), corners.Outset(3), new Paint(look.Accent.Middle));
+        painter.Fill(area.Inset(-1), corners.Outset(1), new Paint(Role(ColorRole.Panel)));
     }
 
     // For what has no edge, and may reach the window's own.
@@ -292,6 +308,92 @@ internal readonly struct ControlPainter(
             TextLines.Break(item.Text, right - left, Size, TextOverflow.Shorten, painter.Typeface)[0], left, y, Size, isBold: false, color);
     }
 
+    private void DrawCheckbox(CheckboxControl checkbox)
+    {
+        const int Box = CheckboxControl.BoxSize;
+        var area = OnScreen(checkbox.Area);
+        Rect box = new(area.X, area.Y + ((area.Height - Box) / 2), Box, Box);
+        var corners = look.ReadoutCorners;
+        if (HasKeyboard(checkbox))
+            DrawRingAround(box, corners);
+
+        var face = checkbox.IsDisabled ? look.Disabled
+            : checkbox.IsChecked && isFront ? look.AccentFace
+            : checkbox.IsDown ? look.Alternate : look.Standard;
+        painter.Fill(box, corners, new Paint(face.Edge));
+        painter.Fill(box.Inset(1), corners.Inset(1), face.Paint);
+        if (checkbox.IsChecked)
+            CheckMark.Draw(painter, box.X + 3, box.Y + 1, face.Text);
+
+        var element = (CheckboxElement)checkbox.Element;
+        var typeface = DesktopLook.Font(element.Style, painter.Typeface);
+        var size = DesktopLook.Size(element.Style?.FontSize);
+        var left = box.Right + CheckboxControl.Gap;
+        var label = TextLines.Break(view.TextOf(element), area.Right - left, size, TextOverflow.Shorten, typeface)[0];
+        var color = checkbox.IsDisabled ? Role(ColorRole.DisabledText) : look.Text(element.Style) ?? Role(ColorRole.Text);
+        painter.DrawText(label, left, area.Y + ((area.Height - typeface.LineHeight(size)) / 2), size, isBold: false, color, typeface);
+    }
+
+    private void DrawPopup(PopupControl popup)
+    {
+        const int Size = 13;
+        const int Arrow = 4;
+        var area = OnScreen(popup.Area);
+        var corners = look.ControlCorners;
+        if (HasKeyboard(popup))
+            DrawRingAround(area, corners);
+        else if (!popup.IsDisabled)
+            painter.Fill(area.Offset(0, 1), corners, new Paint(look.Lip));
+
+        var face = popup.IsDisabled ? look.Disabled : look.Standard;
+        painter.Fill(area, corners, new Paint(face.Edge));
+        painter.Fill(area.Inset(1), corners.Inset(1), face.Paint);
+
+        // One pointing up and one pointing down, since the menu goes both ways.
+        var (x, middle) = (area.Right - 17, area.Y + (area.Height / 2));
+        for (var row = 0; row < Arrow; row++)
+        {
+            Rect line = new(x + Arrow - 1 - row, middle - 2 - Arrow + row, (row * 2) + 1, 1);
+            painter.Fill(line, Corners.Square, new Paint(face.Text));
+            painter.Fill(line with { Y = middle + 1 + Arrow - row }, Corners.Square, new Paint(face.Text));
+        }
+
+        var left = area.X + PopupControl.TextLeft;
+        var says = TextLines.Break(popup.Says, x - 6 - left, Size, TextOverflow.Shorten, painter.Typeface)[0];
+        painter.DrawText(says, left, area.Y + ((area.Height - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, face.Text);
+    }
+
+    // What's chosen has a mark on it, and a ring around it, so it doesn't rest on telling two colours apart.
+    private void DrawSwatches(SwatchesControl swatches)
+    {
+        const int Size = SwatchesControl.Size;
+        var round = Corners.All((Size + 1) / 2);
+        for (var index = 0; index < swatches.Items.Count; index++)
+        {
+            var place = OnScreen(swatches.PlaceOf(index));
+            var isChosen = swatches.Chosen == index;
+            var hasKeyboard = HasKeyboard(swatches) && swatches.Marked == index;
+            if (isChosen || hasKeyboard)
+            {
+                painter.Fill(place.Inset(-3), round.Outset(3), new Paint(hasKeyboard ? look.Accent.Middle : Role(ColorRole.SecondaryText)));
+                painter.Fill(place.Inset(hasKeyboard ? -1 : -2), round.Outset(hasKeyboard ? 1 : 2), new Paint(Role(ColorRole.Panel)));
+            }
+
+            var color = look.Resolve(swatches.Items[index].Color!.Value);
+            painter.Fill(place, round, new Paint(look.WindowEdge));
+            painter.Fill(place.Inset(1), round.Inset(1), new Paint(swatches.IsDisabled ? Paint.Mix(color, Role(ColorRole.Panel), 140) : color));
+            if (isChosen)
+                CheckMark.Draw(painter, place.X + ((Size - CheckMark.Width) / 2), place.Y + 3, InkOn(color));
+        }
+    }
+
+    /// <summary>Which of white and near black reads better on a colour.</summary>
+    internal static Color InkOn(Color color)
+    {
+        Color dark = new(0x15, 0x17, 0x1C);
+        return Contrast.Between(color, Color.White) >= Contrast.Between(color, dark) ? Color.White : dark;
+    }
+
     // What's chosen is marked twice: its name takes the accent, and its icon sits on a neutral plate, so no icon has to work
     // on every accent.
     private void DrawCell(ItemsControl items, int index, Rect cell)
@@ -300,24 +402,29 @@ internal readonly struct ControlPainter(
         const int NameHeight = 18;
         var item = items.Items[index];
         var isChosen = items.Chosen == index;
-        Rect plate = new(cell.X + ((cell.Width - 56) / 2), cell.Y + 2, 56, 54);
+        var (iconWidth, iconHeight) = items.IconSize;
+        const int Sides = ItemsControl.PlateSides;
+        const int Ends = ItemsControl.PlateEnds;
+        var plateWidth = iconWidth + (Sides * 2);
+        Rect plate = new(cell.X + ((cell.Width - plateWidth) / 2), cell.Y + 2, plateWidth, iconHeight + (Ends * 2));
         if (isChosen)
             painter.Fill(plate, look.ControlCorners, new Paint(Role(ColorRole.Selection)));
 
-        const int Icon = DesktopLook.IconSize;
-        Rect icon = new(plate.X + 4, plate.Y + 3, Icon, Icon);
+        Rect icon = new(plate.X + Sides, plate.Y + Ends, iconWidth, iconHeight);
         if (view.PictureOf(item) is { } picture)
             painter.DrawPicture(picture, icon);
+        else if (item.Color is { } color)
+            painter.Fill(icon, look.ReadoutCorners, new Paint(look.Resolve(color)));
         else
-            Tile.Draw(painter, look, item.Text, icon.Inset(3));
+            Tile.Draw(painter, look, item.Text, new Rect(icon.X + ((iconWidth - iconHeight) / 2), icon.Y, iconHeight, iconHeight).Inset(3));
 
         var name = TextLines.Break(item.Text, cell.Width - 10, Size, TextOverflow.Shorten, painter.Typeface)[0];
         var width = painter.Typeface.Measure(name, Size);
         Rect label = new(cell.X + ((cell.Width - width - 10) / 2), plate.Bottom + 3, width + 10, NameHeight);
         if (isChosen)
             painter.Fill(label, look.ReadoutCorners, new Paint(isFront ? look.Selection.Paint.Middle : look.SelectionBehind.Paint.Bottom));
-        var color = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
-        painter.DrawText(name, label.X + 5, label.Y + ((NameHeight - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, color);
+        var ink = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
+        painter.DrawText(name, label.X + 5, label.Y + ((NameHeight - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, ink);
     }
 
     private void DrawScrollBar(ScrollBar bar) => ScrollBarPainter.Draw(painter, look, bar, offset, isFront);
@@ -340,8 +447,7 @@ internal readonly struct ControlPainter(
         var face = slider.IsDisabled || !isFront ? look.Disabled : slider.IsHeld ? look.Alternate : look.Standard;
         if (HasKeyboard(slider))
         {
-            painter.Fill(knob.Inset(-3), Corners.All((Knob + 7) / 2), new Paint(look.Accent.Middle));
-            painter.Fill(knob.Inset(-1), Corners.All((Knob + 3) / 2), new Paint(Role(ColorRole.Panel)));
+            DrawRingAround(knob, round);
         }
 
         painter.Fill(knob, round, new Paint(face.Edge));

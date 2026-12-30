@@ -8,6 +8,7 @@ namespace Rhodium.Tests.Apps;
 public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposable
 {
     private readonly string folder = Directory.CreateTempSubdirectory("rhodium-wallpaper").FullName;
+    private readonly LookSettings look;
     private readonly AppearanceCommand command;
     private readonly List<string> lines = [];
 
@@ -15,7 +16,8 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
     {
         foreach (var file in (string[])["Sea.png", "hills.PNG", "notes.txt"])
             File.WriteAllText(Path.Combine(folder, file), "");
-        command = new AppearanceCommand(new Wallpapers(folder, _ => null));
+        look = new LookSettings(new Wallpapers(folder, _ => null));
+        command = new AppearanceCommand(look);
     }
 
     public void Dispose() => Directory.Delete(folder, recursive: true);
@@ -36,10 +38,10 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
             {
                 IsDark = true, Accent = new Color(0x21, 0x90, 0xA4), HasPinstripes = false, HasSquareCorners = true, Wallpaper = "Sea",
             },
-            command.Current);
+            look.Current);
         Assert.Empty(lines);
         Run("wallpaper", "none");
-        Assert.Null(command.Current.Wallpaper);
+        Assert.Null(look.Current.Wallpaper);
     }
 
     [Fact]
@@ -55,7 +57,7 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
         Run("theme");
         Assert.Equal(["theme is light. It can be dark or light."], lines);
         Run("theme", "dark");
-        Assert.True(command.Current.IsDark);
+        Assert.True(look.Current.IsDark);
     }
 
     [Fact]
@@ -63,7 +65,7 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
     {
         Run("accent", "#a1b2c3");
 
-        Assert.Equal(new Color(0xA1, 0xB2, 0xC3), command.Current.Accent);
+        Assert.Equal(new Color(0xA1, 0xB2, 0xC3), look.Current.Accent);
     }
 
     [Theory]
@@ -77,11 +79,11 @@ public sealed class AppearanceCommandTests : IShellOutput, IShellHost, IDisposab
     [InlineData("sparkles")]
     public void RefusesWhatItDoesntKnowAndChangesNothing(params string[] arguments)
     {
-        var before = command.Current;
+        var before = look.Current;
 
         Run(arguments);
 
-        Assert.Same(before, command.Current);
+        Assert.Same(before, look.Current);
         Assert.Single(lines);
     }
 

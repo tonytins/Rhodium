@@ -6,7 +6,7 @@ public enum ViewEventKind
     /// <summary>A button was pressed, a menu item chosen, or the mouse went down in a region.</summary>
     Pressed,
 
-    /// <summary>Text or a value isn't what it was.</summary>
+    /// <summary>Text, a value, or whether something is on isn't what it was.</summary>
     Changed,
 
     /// <summary>Enter was pressed in a field, or in an area that shows output.</summary>
@@ -21,7 +21,7 @@ public enum ViewEventKind
     /// <summary>A slider was let go, so its value is meant.</summary>
     Settled,
 
-    /// <summary>A list or a grid has something else chosen, or nothing.</summary>
+    /// <summary>A list, or anything else to choose from, has something else chosen, or nothing.</summary>
     Chosen,
 
     /// <summary>What's chosen was double-clicked, or Enter was pressed on it.</summary>
@@ -49,6 +49,9 @@ public sealed record ViewEvent(string Name, ViewEventKind Kind)
 
     /// <summary>What a slider is at.</summary>
     public double? Value { get; init; }
+
+    /// <summary>Whether a checkbox is on.</summary>
+    public bool? IsChecked { get; init; }
 
     /// <summary>Which item is chosen, counting from 0, or <see langword="null"/> for none.</summary>
     public int? Index { get; init; }

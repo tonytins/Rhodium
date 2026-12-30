@@ -20,13 +20,13 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
     public bool Has(string name) =>
         window.View.Document.FindMenuEntry(name) is not null || (Find(name) is { } element && window.View.IsShown(element));
 
-    /// <summary>Clicks a button, or chooses a menu item.</summary>
+    /// <summary>Clicks a button or a checkbox, or chooses a menu item.</summary>
     public void Press(string name)
     {
         if (window.View.Document.FindMenuEntry(name) is not null)
             ChooseMenuItem(name);
         else
-            ClickOn(name, Button(name));
+            ClickOn(name, Existing(name) as CheckboxElement ?? (LabelledElement)Button(name));
     }
 
     /// <summary>Chooses one of its own menu items, by name.</summary>
@@ -71,14 +71,23 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
         hands.Type(text);
     }
 
-    /// <summary>Clicks something in a list or a grid, or double-clicks it.</summary>
+    /// <summary>Clicks something in a list, a grid, or swatches, or double-clicks it. In a popup, that's two clicks: one to open it.</summary>
     /// <param name="item">What it says, or its name.</param>
     public void Choose(string name, string item, bool opens)
     {
-        var list = List(name);
+        var list = Choices(name);
         var index = window.View.ItemsOf(list).ToList().FindIndex(candidate => candidate.Name == item || candidate.Text == item);
         if (index < 0)
             throw new WindowUseException($"there's no \"{item}\" in \"{name}\"");
+        if (opens && list is not ItemsElement)
+            throw new WindowUseException($"nothing in \"{name}\" opens, since it isn't a list or a grid");
+        if (list is PopupElement)
+        {
+            ClickOn(name, list);
+            hands.ClickChoice(index);
+            return;
+        }
+
         if (window.View.IsShown(list))
             window.View.Reveal(list, index);
         ClickOn(name, list, Middle(window.View.AreaOf(list, index)), opens ? 2 : 1);
@@ -108,18 +117,18 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
 
     public bool IsChecked(string name) => window.View.Document.FindMenuEntry(name) is not null
         ? window.View.IsMenuChecked(name)
-        : window.View.IsChecked(Button(name));
+        : Existing(name) is CheckboxElement checkbox ? window.View.IsChecked(checkbox) : window.View.IsChecked(Button(name));
 
     public bool IsDisabled(string name) => window.View.Document.FindMenuEntry(name) is not null
         ? IsMenuItemDisabled(window.View, name)
         : window.View.IsDisabled(Existing(name));
 
-    public IReadOnlyList<InterfaceItem> ItemsOf(string name) => window.View.ItemsOf(List(name));
+    public IReadOnlyList<InterfaceItem> ItemsOf(string name) => window.View.ItemsOf(Choices(name));
 
-    /// <summary>What's chosen in a list or a grid, or <see langword="null"/>.</summary>
+    /// <summary>What's chosen in a list, or anything else to choose from, or <see langword="null"/>.</summary>
     public InterfaceItem? ChosenIn(string name)
     {
-        var list = List(name);
+        var list = Choices(name);
         return window.View.ChosenIn(list) is { } index ? window.View.ItemsOf(list)[index] : null;
     }
 
@@ -196,8 +205,8 @@ public sealed class WindowUser(DesktopWindow window, DesktopHands hands)
     }
 
     private ButtonElement Button(string name) =>
-        Existing(name) as ButtonElement ?? throw new WindowUseException($"\"{name}\" isn't a button or a menu item");
+        Existing(name) as ButtonElement ?? throw new WindowUseException($"\"{name}\" isn't a button, a checkbox, or a menu item");
 
-    private ItemsElement List(string name) =>
-        Existing(name) as ItemsElement ?? throw new WindowUseException($"\"{name}\" isn't a list or a grid");
+    private ChoiceElement Choices(string name) =>
+        Existing(name) as ChoiceElement ?? throw new WindowUseException($"\"{name}\" isn't a list, a grid, a popup, or swatches");
 }

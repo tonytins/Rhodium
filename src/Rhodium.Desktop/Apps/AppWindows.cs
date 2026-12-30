@@ -1,12 +1,15 @@
 using System.Globalization;
+using Cosmos.Executable.Lua;
 using Rhodium.Bundles;
 using Rhodium.Desktop.Drawing;
+using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
 using Rhodium.Processes;
 using Rhodium.Scripting;
 using Rhodium.Shell;
+using Rhodium.Vdb;
 
 namespace Rhodium.Desktop.Apps;
 
@@ -37,6 +40,12 @@ public sealed class AppWindows(
     /// <summary>What an app's <c>/</c> is on this computer, or <see langword="null"/> when they're the same, as in the kernel.</summary>
     public FileRoot? Root { get; init; }
 
+    /// <summary>How the desktop looks, for an app that changes it.</summary>
+    public LookSettings Look { get; init; } = new(new Wallpapers("", _ => null));
+
+    /// <summary>Which computers can connect, and this machine's address, for an app that shows them. Left out, none ever can.</summary>
+    public (VdbAccess Access, Func<string?> Address)? Vdb { get; init; }
+
     // How often to look for apps that were added or deleted while the desktop shows, which nothing else notices.
     private static readonly TimeSpan BetweenLooks = TimeSpan.FromSeconds(5);
 
@@ -46,11 +55,14 @@ public sealed class AppWindows(
     // What apps that show other apps have been told of, against how things are now.
     private int appChanges;
     private (int Apps, int Minimized) told;
+    private Appearance? toldLook;
+    private object? toldVdb;
+    private DateTime? toldMinute;
     private string folders = "";
     private TimeSpan nextLook;
 
-    // Apps to open once no app's code is running, with the folder each was asked for from.
-    private readonly Queue<(string App, string Directory)> asked = [];
+    // Apps to open once no app's code is running, with the folder each was asked for from, and what to show.
+    private readonly Queue<(string App, string Directory, string? Part)> asked = [];
 
     // Looking through the apps in every frame would be for nothing, until a window closes or an app is asked to quit.
     private bool mayHaveFinished;
@@ -117,11 +129,12 @@ public sealed class AppWindows(
     /// </summary>
     /// <param name="app">Its name, or its bundle's path.</param>
     /// <param name="directory">Where a path that isn't a full one starts.</param>
-    public void Ask(string app, string directory)
+    /// <param name="part">What to show in it, by a name of its own that it listens for, or <see langword="null"/>.</param>
+    public void Ask(string app, string directory, string? part = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(app);
         ArgumentNullException.ThrowIfNull(directory);
-        asked.Enqueue((app, directory));
+        asked.Enqueue((app, directory, part));
     }
 
     /// <summary>
@@ -178,9 +191,13 @@ public sealed class AppWindows(
         // Only those asked for by now: one that asks for another as it opens gets it in the next frame.
         for (var left = asked.Count; left > 0; left--)
         {
-            var (app, directory) = asked.Dequeue();
+            var (app, directory, part) = asked.Dequeue();
             if (OpenOrRaise(app, directory, Output))
+            {
+                if (part is not null && Opener.FindOpen(app, directory) is { } open)
+                    Show(open.Owner, part);
                 continue;
+            }
 
             // The reason was written, but nobody can read that from here.
             var text = Dialogs.Text;
@@ -204,7 +221,30 @@ public sealed class AppWindows(
         return before;
     }
 
-    // At most once a frame, however much has changed.
+    /// <summary>Keeps the function an app wants called when it's asked to show a part of itself.</summary>
+    /// <returns>The one it had before, which is no longer needed.</returns>
+    internal int? ListenForParts(LuaOwner owner, int function)
+    {
+        if (apps.Find(app => app.Owner == owner) is not { } app)
+            return null;
+        var before = app.PartListener;
+        app.PartListener = function;
+        return before;
+    }
+
+    // An app that doesn't listen has only come forward.
+    private void Show(LuaOwner owner, string part)
+    {
+        if (apps.Find(app => app.Owner == owner)?.PartListener is not { } function || owner.IsDisposed)
+            return;
+        owner.Call(function, lua =>
+        {
+            lua.PushString(LuaText.Encode(part));
+            return 1;
+        }, Output, owner.Interpreter.WorkingDirectory ?? "/", ScriptStop.After(HandlerLimit));
+    }
+
+    // At most once a frame for each kind of change, however much has changed.
     private void TellOfChanges()
     {
         if (!apps.Exists(app => app.Listener is not null))
@@ -221,13 +261,48 @@ public sealed class AppWindows(
         }
 
         var changes = (appChanges, Windows.MinimizedChanges);
-        if (changes == told)
-            return;
-        told = changes;
+        if (changes != told)
+        {
+            told = changes;
+            Tell("apps");
+        }
+
+        if (Look.Current != toldLook)
+        {
+            toldLook = Look.Current;
+            Tell("look");
+        }
+
+        if (Vdb is var (access, _))
+        {
+            var state = (access.IsOn, access.Problem, access.Connected, access.Computers.Count, access.Computers.LastOrDefault());
+            if (!state.Equals(toldVdb))
+            {
+                toldVdb = state;
+                Tell("vdb");
+            }
+        }
+
+        // The minute the menu bar shows, which moves with the offset from UTC as well.
+        var minute = Notifications.Now is { } time ? time.AddTicks(-(time.Ticks % TimeSpan.TicksPerMinute)) : (DateTime?)null;
+        if (minute != toldMinute)
+        {
+            toldMinute = minute;
+            Tell("clock");
+        }
+    }
+
+    private void Tell(string what)
+    {
         foreach (var app in apps.ToArray())
         {
-            if (app.Listener is { } function && !app.Owner.IsDisposed)
-                app.Owner.Call(function, _ => 0, Output, app.Owner.Interpreter.WorkingDirectory ?? "/", ScriptStop.After(HandlerLimit));
+            if (app.Listener is not { } function || app.Owner.IsDisposed)
+                continue;
+            app.Owner.Call(function, lua =>
+            {
+                lua.PushString(what);
+                return 1;
+            }, Output, app.Owner.Interpreter.WorkingDirectory ?? "/", ScriptStop.After(HandlerLimit));
         }
     }
 
@@ -343,6 +418,9 @@ public sealed class AppWindows(
 
         /// <summary>Its function that hears what changes on the desktop.</summary>
         public int? Listener { get; set; }
+
+        /// <summary>Its function that hears which part of it to show.</summary>
+        public int? PartListener { get; set; }
 
         /// <summary>Its icon, once it has been needed.</summary>
         public Drawing.Picture? Picture { get; set; }

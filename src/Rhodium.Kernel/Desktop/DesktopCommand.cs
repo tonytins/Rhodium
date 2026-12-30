@@ -27,12 +27,11 @@ internal sealed class DesktopCommand(
     Clipboard clipboard,
     CosmosTypeface typeface,
     HeldOutput held,
-    string desktopApp,
-    Wallpapers wallpapers,
+    SystemPaths paths,
+    LookSettings chosen,
     VdbAccess vdb,
     VdbApps reached,
     VdbListener listener,
-    Func<Appearance> appearance,
     Func<bool> isStopping) : IShellCommand
 {
     public string Name => "desktop";
@@ -102,17 +101,18 @@ internal sealed class DesktopCommand(
         return appWindows.OpenOrRaise(app, context.CurrentDirectory, context.Output);
     }
 
-    private void AskForDesktopApp() => appWindows.Ask(desktopApp, "/");
+    private void AskForDesktopApp() => appWindows.Ask(paths.DesktopApp, "/");
 
     private void Show(Canvas canvas)
     {
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("The screen has no pixels to draw on.");
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
-        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(appearance()), dialogs, clipboard,
-            (Path.GetFileNameWithoutExtension(desktopApp), AskForDesktopApp), appWindows.Notifications, vdb);
+        DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(chosen.Current), dialogs, clipboard,
+            (Path.GetFileNameWithoutExtension(paths.DesktopApp), AskForDesktopApp), appWindows.Notifications, vdb,
+            page => appWindows.Ask(paths.SettingsApp, "/", page));
         VdbQuestion question = new(vdb, windows, dialogs);
-        session.Show(session.Look, wallpapers.For(session.Look, canvas.Width, canvas.Height));
+        session.Show(session.Look, chosen.Wallpapers.For(session.Look, canvas.Width, canvas.Height));
         FrameTimes drawn = new("Frames drawn");
         FrameTimes moved = new("Pointer moves");
 
@@ -138,11 +138,11 @@ internal sealed class DesktopCommand(
             appWindows.Tick();
 
             // Someone can change it from a window. Reading a wallpaper takes a moment, so it's only read again for that.
-            if (appearance() is var chosen && chosen != session.Look.Appearance)
+            if (chosen.Current is var wanted && wanted != session.Look.Appearance)
             {
-                var isSamePicture = chosen.Wallpaper == session.Look.Appearance.Wallpaper && chosen.IsDark == session.Look.Appearance.IsDark;
-                DesktopLook look = new(chosen);
-                session.Show(look, isSamePicture ? session.Wallpaper : wallpapers.For(look, canvas.Width, canvas.Height));
+                var isSamePicture = wanted.Wallpaper == session.Look.Appearance.Wallpaper && wanted.IsDark == session.Look.Appearance.IsDark;
+                DesktopLook look = new(wanted);
+                session.Show(look, isSamePicture ? session.Wallpaper : chosen.Wallpapers.For(look, canvas.Width, canvas.Height));
             }
 
             // Commands running in windows take their turns here, so what they print is drawn with the next frame.

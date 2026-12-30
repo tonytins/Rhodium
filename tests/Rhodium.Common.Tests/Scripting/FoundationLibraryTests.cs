@@ -12,11 +12,11 @@ public sealed class FoundationLibraryTests
     {
         Run(new FakeSystemInfo(), """
             local v = foundation.version()
-            print(v.name, v.version, v.commit, v.modified, v.cosmos)
+            print(v.name, v.version, v.commit, v.modified, v.cosmos, v.processor)
             print(v.display)
             """);
 
-        Assert.Equal(["Rhodium\t1.2.3\tabc1234\tfalse\t3.0.99", "Rhodium 1.2.3 (abc1234)"], output.Lines);
+        Assert.Equal(["Rhodium\t1.2.3\tabc1234\tfalse\t3.0.99\tx64", "Rhodium 1.2.3 (abc1234)"], output.Lines);
     }
 
     [Fact]

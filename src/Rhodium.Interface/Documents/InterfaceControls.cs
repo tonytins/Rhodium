@@ -51,14 +51,26 @@ public sealed record TextAreaElement : TextEntryElement
 /// <param name="Detail">What's at the right of a list's row. A grid has no room for it.</param>
 /// <param name="Icon">A picture in the app's resources, or <see langword="null"/>.</param>
 /// <param name="Pane">The pane it shows while it's chosen, or <see langword="null"/>.</param>
-public sealed record InterfaceItem(string? Name, string Text, string Detail = "", string? Icon = null, string? Pane = null);
+/// <param name="Color">What a swatch shows, and a large grid in place of an icon. <see langword="null"/> for neither.</param>
+public sealed record InterfaceItem(
+    string? Name, string Text, string Detail = "", string? Icon = null, string? Pane = null, ColorValue? Color = null);
 
 /// <summary>Things to choose one of.</summary>
-public abstract record ItemsElement : InterfaceElement
+public abstract record ChoiceElement : InterfaceElement
 {
     /// <summary>What it holds until code changes it.</summary>
     public required IReadOnlyList<InterfaceItem> Items { get; init; }
+}
 
+/// <summary><c>&lt;Popup&gt;</c>, a button that says what's chosen, and opens the rest as a menu.</summary>
+public sealed record PopupElement : ChoiceElement;
+
+/// <summary><c>&lt;Swatches&gt;</c>, a row of colours.</summary>
+public sealed record SwatchesElement : ChoiceElement;
+
+/// <summary>Things to choose one of that are all in sight, with a name each.</summary>
+public abstract record ItemsElement : ChoiceElement
+{
     public bool HasFrame { get; init; } = true;
 }
 
@@ -70,7 +82,18 @@ public sealed record ListElement : ItemsElement
 }
 
 /// <summary><c>&lt;Grid&gt;</c>, an icon for each thing, with its name below.</summary>
-public sealed record GridElement : ItemsElement;
+public sealed record GridElement : ItemsElement
+{
+    /// <summary>Whether its icons are big enough to show pictures.</summary>
+    public bool IsLarge { get; init; }
+}
+
+/// <summary><c>&lt;Checkbox&gt;</c>, something that's on or off, with what it is beside it.</summary>
+public sealed record CheckboxElement : LabelledElement
+{
+    /// <summary>Whether it starts on.</summary>
+    public bool IsChecked { get; init; }
+}
 
 /// <summary>A number between two others.</summary>
 public abstract record RangeElement : InterfaceElement
@@ -97,6 +120,28 @@ public sealed record ProgressBarElement : RangeElement;
 public sealed record RegionElement : InterfaceElement
 {
     public bool HasFrame { get; init; } = true;
+}
+
+/// <summary><c>&lt;Form&gt;</c>, rows of a name and its controls. The names share a column, as wide as the longest.</summary>
+public sealed record FormElement : InterfaceElement
+{
+    public const int DefaultSpacing = 10;
+
+    public int Spacing { get; init; } = DefaultSpacing;
+
+    public required IReadOnlyList<RowElement> Rows { get; init; }
+}
+
+/// <summary><c>&lt;Row&gt;</c>, a line of a form.</summary>
+public sealed record RowElement : InterfaceElement
+{
+    /// <summary>The room between things in one row, which belong together.</summary>
+    public const int Spacing = 4;
+
+    /// <summary>What its controls are for, or <see langword="null"/> when they say so themselves.</summary>
+    public TextElement? Label { get; init; }
+
+    public required IReadOnlyList<InterfaceElement> Children { get; init; }
 }
 
 /// <summary><c>&lt;Pane&gt;</c>, a page of the window that shows while the item for it is chosen.</summary>
