@@ -26,5 +26,5 @@ public sealed class DesktopText(StringTables tables, Action<string> log)
     }
 
     /// <summary>The words for a key, with something filled in, such as an app's name.</summary>
-    public string With(string key, string value) => CST.Format(this[key], value);
+    public string With(string key, params string[] values) => CST.Format(this[key], [.. values]);
 }

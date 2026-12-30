@@ -205,6 +205,8 @@ public sealed class InterfaceReaderTests
     [InlineData("""<Form x="0" y="0" width="9" height="9"/>""", "A form is as tall as what it holds, so it can't have a height.")]
     [InlineData("""<Form x="0" y="0" bottom="0" width="9"/>""", "A form is as tall as what it holds, so it can't have a y and a bottom.")]
     [InlineData("""<Form x="0" y="0" width="9"><Row width="9"/></Form>""", "Its form places it, so it can't have width.")]
+    [InlineData("""<Grid name="a" x="0" y="0" width="9" height="9" flow="up"/>""", "flow=\"up\" has to be across or down.")]
+    [InlineData("""<Grid name="a" x="0" y="0" width="9" flow="down"/>""", "A <Grid> needs a height, since it fills one before it starts another column.")]
     [InlineData("""<Grid name="a" x="0" y="0" width="9" icons="huge"/>""", "icons=\"huge\" has to be small or large.")]
     [InlineData("""<Grid name="a" x="0" y="0" width="9"><Item name="b" text="B"/><Item name="b" text="C"/></Grid>""", "There's already an item called \"b\" here.")]
     [InlineData("""<List name="a" x="0" y="0" width="9"><Item text="B" pane="b"/><Item text="C"/></List>""", "Either every <Item> in it shows a pane, or none does.")]

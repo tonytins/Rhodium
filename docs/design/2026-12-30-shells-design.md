@@ -1,6 +1,6 @@
 # The 0.4 shell screens
 
-**Status:** agreed, and phase 1 is built. **For:** 0.4, Vela. **Date:** 2026-12-30.
+**Status:** agreed, and phases 1 and 2 are built. **For:** 0.4, Vela. **Date:** 2026-12-30.
 
 0.4 lets the desktop be arranged in more than one way, gives an app the whole screen, and adds a lock screen. It also adds a way out
 when part of the desktop stops working. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says what 0.4
@@ -159,7 +159,6 @@ A clock with the date under it, over the darkened wallpaper, and a line that say
 | --- | --- |
 | `Rhodium.Interface/Documents` | `<Shell>`, and `flow` on `<Grid>` |
 | `Rhodium.Common/Bundles` | `desktop="true"` in `Info.xml` |
-| `Rhodium.Common/Processes` | How often a kept app has ended |
 | `Rhodium.Desktop/Shells`, new | The two shells, the room each leaves, which app has which place, and what comes back after a failure |
 | `Rhodium.Desktop/Windows` | Shell screens in their places, title bars, menus in windows, and Running Apps |
 | `Rhodium.Desktop/Menus` | A bar at the top or the bottom, and a row of menus for a window |
@@ -200,6 +199,19 @@ Each leaves the project working on x64 and ARM64, with its tests passing, and is
 
 **Done when** an app sent by vdb has the desktop, crashes three times, and Files comes back with every other window still open.
 
+**Built differently:**
+
+- **The supervisor starts nothing again.** `kept="true"` has gone from `Info.xml`, and one part of the desktop looks after both apps. With two of
+  them deciding, each would have started what the other had given up on.
+- **An app that's opened again with only the desktop** hears `nil` from `foundation.ui.onShow`, so Files can open a window from the dock.
+- **A grid that flows down never scrolls.** It tells its app how many fit, and Files makes the last place.
+- **Ctrl+Alt+Backspace opens Running Apps too.**
+
+**Found out:**
+
+- **Ctrl+Alt+Del arrives in QEMU on x64.** On ARM64, Cosmos' keyboard has no Delete, Home, End, Page Up, or Page Down, in any app.
+- **Nothing says when a file changes,** so the desktop looks again when an app opens or closes, each minute, and on each visit.
+
 ### Phase 3: Taskbar
 
 - The system's bar at the bottom, title bars, and menus in windows.
@@ -233,4 +245,4 @@ the same windows open.
 - **Files does two jobs in one process,** so the desktop crashing takes its windows too. Splitting it in two would cure that, and cost a second copy of everything
   it does. It's worth it only if Files turns out to crash.
 - **More is drawn.** Icons over the wallpaper, and two bars' worth of controls, haven't been measured.
-- **Ctrl+Alt+Del may never arrive.** It hasn't been tried in QEMU yet, and the host computer can keep it. The system's menu is the other way in.
+- **Ctrl+Alt+Del may never arrive,** since the host computer can keep it. Ctrl+Alt+Backspace and the system's menu are the other ways in.

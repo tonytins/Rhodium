@@ -13,7 +13,7 @@ namespace Rhodium.Desktop.Vdb;
 /// between frames.
 /// </summary>
 /// <remarks>
-/// It only reaches apps' windows, their shell screens, their alerts, and their drawers. The menu bar, the panel, and what the system asks for itself, such as
+/// It only reaches apps' windows, their shell screens, the desktop, their alerts, and their drawers. The menu bar, the panel, and what the system asks for itself, such as
 /// whether to trust another computer, are left to whoever is there.
 /// </remarks>
 public sealed class VdbWindows
@@ -79,7 +79,7 @@ public sealed class VdbWindows
     }
 
     // The one an app has in front, whatever the system has over it.
-    private DesktopWindow? Front => session.Focused is { App: not null } focused ? focused : windows.Windows.LastOrDefault(IsReachable);
+    private DesktopWindow? Front => session.Focused is { App: not null } focused ? focused : windows.Windows.LastOrDefault(IsReachable) ?? windows.Desktop;
 
     private static bool IsReachable(DesktopWindow window) => window.App is not null && window.Kind is DocumentKind.Window or DocumentKind.Shell or DocumentKind.Drawer;
 
@@ -87,7 +87,7 @@ public sealed class VdbWindows
     private IEnumerable<DesktopWindow> Reachable()
     {
         var front = Front;
-        return ((DesktopWindow?[])[front, windows.Drawer, .. windows.Windows.Reverse(), .. windows.Minimized.Reverse()])
+        return ((DesktopWindow?[])[front, windows.Drawer, .. windows.Windows.Reverse(), .. windows.Minimized.Reverse(), windows.Desktop])
             .OfType<DesktopWindow>().Where(IsReachable).Distinct();
     }
 

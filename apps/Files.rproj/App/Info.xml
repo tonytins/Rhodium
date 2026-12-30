@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <App version="1">
-  <Info identifier="dev.tonytins.rhodium.files" name="Files" version="1.0" needs="files system" icon="Contents/Resources/AppIcon.png"
+  <Info identifier="dev.tonytins.rhodium.files" name="Files" version="1.0" needs="files system" desktop="true" icon="Contents/Resources/AppIcon.png"
         description="Browses folders, and opens what's in them."/>
 </App>

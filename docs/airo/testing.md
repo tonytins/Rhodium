@@ -102,6 +102,7 @@ Call these with a colon. Names are the ones in the `.uix`. What's further down a
 | `app:choose(name, item)` | Clicks an item in a list, a grid, a popup, swatches, or tabs, by its name or what it says, scrolling to it first |
 | `app:open(name, item)` | Double-clicks one, or clicks one on a shelf |
 | `app:slide(name, value)` | Drags a slider as near to a value as it goes. Give it a `step`, or test its ends, to know exactly where that is |
+| `app:desktop()` | Gives the app the desktop, as choosing it in Settings does, and goes there. What the test does next is done to it |
 | `app:wait()` | Waits for the commands that windows are running, for up to 10 seconds |
 | `app:click(name, x, y)` | Clicks a point in a region, from its top left corner |
 

@@ -3,6 +3,7 @@
 // The pages.
 appearance ^Appearance^
 wallpaper ^Wallpaper^
+desktop ^Desktop^
 clock ^Clock^
 developer ^Developer^
 about ^About^
@@ -40,6 +41,11 @@ restore ^Restore Defaults^
 
 // Wallpaper.
 none ^None^
+
+// Desktop.
+iconsFrom ^Desktop from^
+desktopNote ^What's behind the windows. Files shows your home folder. Open windows stay open.^
+desktopGone ^%s isn't there any more^
 
 // Clock.
 fromUtc ^From UTC^

@@ -148,3 +148,31 @@ test.case("Every setting can be reached and changed with the keyboard", function
   keys("Tab", "Down", "Tab", "End")
   test.equal(appearance(app, "wallpaper"), "none")
 end)
+
+local function writeDesktopApp(app, name)
+  app:write("/mnt/user/apps/" .. name .. ".app/Contents/Info.xml",
+    '<App version="1"><Info identifier="dev.example.' .. name:lower() .. '" name="' .. name .. '" desktop="true"/></App>')
+  app:write("/mnt/user/apps/" .. name .. ".app/Contents/Lua/main.lua", "")
+end
+
+test.case("Any app with a desktop can have it", function(app)
+  writeDesktopApp(app, "Cards")
+  app:choose("pages", "Desktop")
+  test.equal(app:chosen("desktopApp"), "Files")
+  test.equal(table.concat(app:items("desktopApp"), " "), "Cards Files")
+
+  app:choose("desktopApp", "Cards")
+  test.equal(app:text("desktopProblem"), "")
+  app:choose("pages", "Clock")
+  app:choose("pages", "Desktop")
+  test.equal(app:chosen("desktopApp"), "Cards")
+end)
+
+test.case("One that has gone says so, and what had the desktop keeps it", function(app)
+  writeDesktopApp(app, "Cards")
+  app:choose("pages", "Desktop")
+  app:command("rm -r /mnt/user/apps/Cards.app")
+  app:choose("desktopApp", "Cards")
+  test.equal(app:text("desktopProblem"), "Cards isn't there any more")
+  test.equal(app:chosen("desktopApp"), "Files")
+end)

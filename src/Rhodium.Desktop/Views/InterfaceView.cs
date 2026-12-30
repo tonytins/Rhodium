@@ -353,6 +353,20 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         return (inside.Width, inside.Height);
     }
 
+    /// <summary>How many things a grid that flows down has room for.</summary>
+    public int FitsIn(GridElement element)
+    {
+        Areas();
+        return Find<ItemsControl>(element).Fits;
+    }
+
+    /// <summary>Shows what has the keyboard, for someone who got here with it.</summary>
+    internal void ShowFocus()
+    {
+        NeedsDrawing |= !ShowsFocus;
+        ShowsFocus = true;
+    }
+
     /// <summary>Gives a control the keyboard, if it can have it now.</summary>
     /// <returns>Whether it does.</returns>
     public bool Focus(InterfaceElement element)
@@ -388,13 +402,15 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         (Width, Height) = (width, height);
         Rearrange();
 
-        // A region has to hear of its new size even if nothing asks where it is. A shell screen has none until it's on a screen, so
-        // its first is news as well.
+        // A region, or a grid that flows down, has to hear of its new size even if nothing asks where it is. A shell screen has none
+        // until it's on a screen, so its first is news as well.
         Areas();
         if (hadNoSize)
         {
             foreach (var region in controls.OfType<RegionControl>())
                 region.ReportSize();
+            foreach (var grid in controls.OfType<ItemsControl>())
+                grid.ReportFits();
         }
     }
 

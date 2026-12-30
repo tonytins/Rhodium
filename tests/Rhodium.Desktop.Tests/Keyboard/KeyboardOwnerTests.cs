@@ -17,7 +17,7 @@ public sealed class KeyboardOwnerTests
     [Fact]
     public void AnOpenMenuHasEverythingElse()
     {
-        foreach (var key in Enum.GetValues<DesktopKey>())
+        foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key is not (DesktopKey.Delete or DesktopKey.Backspace)))
         {
             foreach (var isHeld in (bool[])[false, true])
                 Assert.Equal(KeyOwner.Menu, KeyboardOwner.Of(new KeyPress(key, 'a', isHeld, isHeld, isHeld), new(true, true)));
@@ -46,9 +46,28 @@ public sealed class KeyboardOwnerTests
     [Fact]
     public void AnOpenPopupHasEveryKeyButTheWayOut()
     {
-        foreach (var key in Enum.GetValues<DesktopKey>())
+        foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key is not (DesktopKey.Delete or DesktopKey.Backspace)))
             Assert.Equal(KeyOwner.Choices, KeyboardOwner.Of(new KeyPress(key, 'w', Control: true, Alt: true), new(false, true, true, IsOnDrawer: true, IsChoosing: true)));
         Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, new(false, false, IsChoosing: true)));
+    }
+
+    [Theory]
+    [InlineData(DesktopKey.Delete)]
+    [InlineData(DesktopKey.Backspace)]
+    public void RunningAppsCanBeReachedFromAnywhere(DesktopKey pressed)
+    {
+        KeyPress key = new(pressed, Control: true, Alt: true);
+
+        Assert.Equal(KeyOwner.RunningApps, KeyboardOwner.Of(key, new(true, true, true, IsOnPanel: true, IsOnDrawer: true, IsChoosing: true)));
+        Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(new KeyPress(pressed, Control: true), new(false, false)));
+    }
+
+    [Fact]
+    public void WhatsOverEverythingHasEveryKeyButTheWayOut()
+    {
+        foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key is not (DesktopKey.Delete or DesktopKey.Backspace)))
+            Assert.Equal(KeyOwner.Window, KeyboardOwner.Of(new KeyPress(key, 'w', Control: true, Alt: true), new(true, true, IsOnDrawer: true, IsCovered: true)));
+        Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, new(false, false, IsCovered: true)));
     }
 
     [Fact]

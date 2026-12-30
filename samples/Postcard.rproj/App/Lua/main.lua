@@ -1,4 +1,4 @@
--- Postcard: a drawing that fills the screen, for trying out <Shell>.
+-- Postcard: a drawing that fills the screen, for trying out <Shell>. It can have the desktop too.
 
 local function word(key, ...)
   return foundation.cst.format(1, key, ...) or key
@@ -52,42 +52,52 @@ local function city()
 end
 
 local cards = { { "prairie", prairie }, { "harbour", harbour }, { "city", city } }
-local shown = 1
 
-local window = foundation.ui.open("main.uix")
-local details
+-- Each has a card of its own showing, since one can be the desktop while another has the screen.
+local function open()
+  local shown = 1
+  local window = foundation.ui.open("main.uix")
+  local details
 
-local function show(index)
-  shown = (index - 1) % #cards + 1
-  local name, draw = cards[shown][1], cards[shown][2]
-  local width, height = window:size("card")
-  local shapes = {}
-  for index, shape in ipairs(draw()) do
-    -- Both edges are rounded, rather than one and a width, so there's never a gap between two.
-    local x, y = math.floor(shape[1] * width), math.floor(shape[2] * height)
-    shapes[index] = {
-      x = x, y = y, color = shape[5],
-      width = math.floor((shape[1] + shape[3]) * width) - x, height = math.floor((shape[2] + shape[4]) * height) - y,
-    }
+  local function show(index)
+    shown = (index - 1) % #cards + 1
+    local name, draw = cards[shown][1], cards[shown][2]
+    local width, height = window:size("card")
+    local shapes = {}
+    for index, shape in ipairs(draw()) do
+      -- Both edges are rounded, rather than one and a width, so there's never a gap between two.
+      local x, y = math.floor(shape[1] * width), math.floor(shape[2] * height)
+      shapes[index] = {
+        x = x, y = y, color = shape[5],
+        width = math.floor((shape[1] + shape[3]) * width) - x, height = math.floor((shape[2] + shape[4]) * height) - y,
+      }
+    end
+    window:draw("card", shapes)
+    window:setText("caption", word(name))
+    if details then
+      details:setText("name", word(name))
+      details:setText("place", word("place", shown, #cards))
+    end
   end
-  window:draw("card", shapes)
-  window:setText("caption", word(name))
-  if details then
-    details:setText("name", word(name))
-    details:setText("place", word("place", shown, #cards))
-  end
+
+  for _, name in ipairs({ "previous", "goPrevious" }) do window:on(name, function() show(shown - 1) end) end
+  for _, name in ipairs({ "next", "goNext" }) do window:on(name, function() show(shown + 1) end) end
+  window:on("details", function()
+    if not details then
+      details = foundation.ui.open("details.uix")
+      details:onClose(function() details = nil end)
+      show(shown)
+    end
+  end)
+
+  -- It has no size until it's on a screen, and gets another when the dock comes or goes.
+  window:on("card", function(event) if event.kind == "resized" then show(shown) end end)
+  show(shown)
 end
 
-for _, name in ipairs({ "previous", "goPrevious" }) do window:on(name, function() show(shown - 1) end) end
-for _, name in ipairs({ "next", "goNext" }) do window:on(name, function() show(shown + 1) end) end
-window:on("details", function()
-  if not details then
-    details = foundation.ui.open("details.uix")
-    details:onClose(function() details = nil end)
-    show(shown)
-  end
+-- Asked for the desktop, or opened again with only that, it opens another.
+foundation.ui.onShow(function(part)
+  if part == "desktop" or not part then open() end
 end)
 
--- It has no size until it's on a screen, and gets another when the dock comes or goes.
-window:on("card", function(event) if event.kind == "resized" then show(shown) end end)
-show(shown)
+if foundation.ui.part ~= "desktop" then open() end

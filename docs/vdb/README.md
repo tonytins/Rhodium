@@ -107,7 +107,7 @@ window 3 "Calculator", in front
   either.
 - **It uses the desktop you're looking at.** A window comes to the front to be used. While you hold the mouse button down, an agent is
   told to wait.
-- **It reaches apps' windows, shell screens, alerts, and drawers.** The menu bar, the dock, and Rhodium's own alerts are yours, so an agent
+- **It reaches apps' windows, shell screens, alerts, and drawers, and the desktop.** The menu bar, the dock, and Rhodium's own alerts are yours, so an agent
   can't trust another computer for you. A picture of the screen does show them.
 - **What an app says is marked as data.** That warns an agent about an app that tries to give it orders. It can't stop an agent from
   following them.

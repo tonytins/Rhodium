@@ -29,11 +29,25 @@ public sealed class WindowManager
     private int placed;
     private int lastId;
 
+    // Whether the keyboard went to the desktop with windows still open, and how many windows have had their turn since one was last
+    // brought forward. The desktop's turn comes after them all.
+    private bool isOnDesktop;
+
+    // An alert that opened while someone was on the desktop, which is where they go back to once it's answered.
+    private DesktopWindow? askedOnDesktop;
+    private int turnsTaken;
+
     /// <summary>The open windows that show, from the back to the front.</summary>
     public IReadOnlyList<DesktopWindow> Windows => windows;
 
     /// <summary>The ones that are minimized, in the order they were.</summary>
     public IReadOnlyList<DesktopWindow> Minimized => minimized;
+
+    /// <summary>What's behind every window, over the wallpaper, or <see langword="null"/>. It's in neither list.</summary>
+    public DesktopWindow? Desktop { get; private set; }
+
+    /// <summary>The system's own window that comes before everything until it's closed, or <see langword="null"/>. It's in neither list.</summary>
+    public DesktopWindow? Above { get; private set; }
 
     /// <summary>What's at the bottom of the screen, over every window, or <see langword="null"/>. It's in neither list.</summary>
     public DesktopWindow? Panel { get; private set; }
@@ -53,8 +67,14 @@ public sealed class WindowManager
     /// <summary>Goes up whenever which windows are minimized, or what one of them is called, changes.</summary>
     internal int MinimizedChanges { get; private set; }
 
-    /// <summary>The one in front, which has the keyboard. It's never one that's waiting on an alert.</summary>
-    public DesktopWindow? Front => windows.Count == 0 ? null : windows[^1];
+    /// <summary>
+    /// The one in front, which has the keyboard. It's never one that's waiting on an alert. With no window to be in front, it's the
+    /// desktop, which can also be gone to while there are some.
+    /// </summary>
+    public DesktopWindow? Front => Above ?? FrontBelow;
+
+    /// <summary>The same, but for what's over everything: the one that's in front once that closes.</summary>
+    internal DesktopWindow? FrontBelow => isOnDesktop || windows.Count == 0 ? Desktop : windows[^1];
 
     /// <summary>Whether something changed how the windows look since this was last cleared.</summary>
     public bool NeedsDrawing { get; set; }
@@ -90,16 +110,53 @@ public sealed class WindowManager
                 StatusChanges++;
                 break;
             default:
+                if (window.IsAlert && Desktop is not null && Front == Desktop)
+                    askedOnDesktop = window;
                 BringForward(window);
                 break;
         }
+    }
+
+    /// <summary>Opens a shell screen as the desktop, behind every window.</summary>
+    public void OpenDesktop(DesktopWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (!window.IsScreen)
+            throw new ArgumentException("Only a shell screen can be the desktop.", nameof(window));
+        if (Desktop is not null)
+            throw new InvalidOperationException($"{Desktop.Title} already has the desktop.");
+        window.IsDesktop = true;
+        OpenApart(window);
+        Desktop = window;
+    }
+
+    /// <summary>Opens a window of the system's over everything. Until it's closed, it has the mouse and the keyboard to itself.</summary>
+    public void OpenAbove(DesktopWindow window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (window.App is not null)
+            throw new ArgumentException("Only the system can open a window over everything.", nameof(window));
+        if (Above is not null)
+            throw new InvalidOperationException($"{Above.Title} is already over everything.");
+        Front?.View.ReleasePointer();
+        OpenApart(window);
+        Above = window;
+    }
+
+    private void OpenApart(DesktopWindow window)
+    {
+        if (IsOpen(window))
+            throw new InvalidOperationException($"{window.Title} is already open.");
+        window.Id = ++lastId;
+        all.Add(window);
+        NeedsDrawing = true;
     }
 
     /// <summary>Whether a window is open, minimized or not.</summary>
     public bool IsOpen(DesktopWindow window) => all.Contains(window);
 
     /// <summary>Whether a window is somewhere on the screen. What opens beside the windows isn't one of them.</summary>
-    public bool IsShown(DesktopWindow window) => window == Panel || windows.Contains(window);
+    public bool IsShown(DesktopWindow window) => window == Panel || window == Desktop || window == Above || windows.Contains(window);
 
     /// <summary>
     /// Brings a window to the front, with any alert it's waiting on in front of it. One that's minimized comes back where it was.
@@ -107,6 +164,12 @@ public sealed class WindowManager
     public void Raise(DesktopWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
+        if (window == Desktop)
+        {
+            GoToDesktop();
+            return;
+        }
+
         if (minimized.Remove(window))
             MinimizedChanges++;
         else if (window == Front || !windows.Contains(window))
@@ -126,6 +189,7 @@ public sealed class WindowManager
         windows.Remove(window);
         minimized.Add(window);
         MinimizedChanges++;
+        turnsTaken = 0;
         NeedsDrawing = true;
         return true;
     }
@@ -150,7 +214,7 @@ public sealed class WindowManager
 
     /// <summary>
     /// Sends the front window to the back, so the next one is in front, or brings the back one forward. Doing it over and
-    /// over comes to every window. When none shows, the last one that was minimized comes back.
+    /// over comes to every window, then to the desktop. When none shows, the last one that was minimized comes back.
     /// </summary>
     public void Cycle(bool isBackward)
     {
@@ -161,12 +225,31 @@ public sealed class WindowManager
         }
 
         var usable = windows.FindAll(window => !IsWaiting(window));
-        if (usable.Count < 2)
+        if (usable.Count == 0)
             return;
 
+        // The desktop has a turn too, before the first window's comes around again.
+        var hasDesktop = CanGoToDesktop;
+        var turns = turnsTaken;
+        if (isOnDesktop)
+        {
+            BringForward(isBackward ? usable[0] : usable[^1]);
+            turnsTaken = isBackward ? usable.Count - 1 : 0;
+            return;
+        }
+
+        if (isBackward && hasDesktop && turns == 0)
+        {
+            GoToDesktop();
+            return;
+        }
+
+        if (usable.Count < 2 && !hasDesktop)
+            return;
         if (isBackward)
         {
             BringForward(usable[0]);
+            turnsTaken = Math.Max(0, turns - 1);
             return;
         }
 
@@ -177,7 +260,34 @@ public sealed class WindowManager
         windows.RemoveAll(going.Contains);
         windows.InsertRange(0, going);
         NeedsDrawing = true;
+        if (hasDesktop && turns + 1 >= usable.Count)
+        {
+            GoToDesktop();
+            return;
+        }
+
         BringForward(usable[^2]);
+        turnsTaken = turns + 1;
+    }
+
+    // It waits on its app's alerts as a window does, and under a shell screen there's nothing of it to see.
+    private bool CanGoToDesktop => Desktop is not null && !windows.Exists(window => window.IsScreen) && !IsWaiting(Desktop);
+
+    private void GoToDesktop()
+    {
+        if (Front == Desktop)
+            return;
+
+        // Whatever it's waiting for is what someone has to answer.
+        if (!CanGoToDesktop)
+        {
+            if (Desktop is not null && windows.FindLast(alert => BlocksWith(alert, Desktop)) is { } alert)
+                Raise(alert);
+            return;
+        }
+
+        Front?.View.ReleasePointer();
+        (isOnDesktop, turnsTaken, NeedsDrawing) = (true, 0, true);
     }
 
     /// <summary>Closes a window because someone asked to, unless it has a reason to stay open.</summary>
@@ -192,11 +302,16 @@ public sealed class WindowManager
     public void Close(DesktopWindow window)
     {
         ArgumentNullException.ThrowIfNull(window);
+        var wasFront = window == FrontBelow;
         if (!all.Remove(window))
             return;
 
         if (window == Panel)
             Panel = null;
+        else if (window == Desktop)
+            (Desktop, isOnDesktop) = (null, false);
+        else if (window == Above)
+            Above = null;
         else if (window == Drawer)
             Drawer = null;
         else if (statusItems.Remove(window))
@@ -205,6 +320,13 @@ public sealed class WindowManager
             MinimizedChanges++;
         else
             windows.Remove(window);
+
+        turnsTaken = 0;
+        if (window == askedOnDesktop)
+        {
+            askedOnDesktop = null;
+            isOnDesktop = wasFront && CanGoToDesktop;
+        }
 
         NeedsDrawing = true;
         window.Closed?.Invoke();
@@ -216,9 +338,13 @@ public sealed class WindowManager
     /// <summary>How many of the windows are behind the alerts at the front, which a drawer goes under.</summary>
     internal int BehindAlerts => windows.FindLastIndex(window => !window.IsAlert) + 1;
 
-    /// <summary>The window at a point on the screen, title bar included, or the panel, which is over them all.</summary>
+    /// <summary>
+    /// The window at a point on the screen, title bar included, or the panel, which is over them all. Behind them is the desktop.
+    /// </summary>
     public DesktopWindow? At(int x, int y)
     {
+        if (Above is not null)
+            return Above.Area.Contains(x, y) ? Above : null;
         if (Panel?.Area.Contains(x, y) == true)
             return Panel;
         for (var index = windows.Count - 1; index >= 0; index--)
@@ -227,7 +353,7 @@ public sealed class WindowManager
                 return windows[index];
         }
 
-        return null;
+        return Desktop?.Area.Contains(x, y) == true ? Desktop : null;
     }
 
     /// <summary>
@@ -279,7 +405,11 @@ public sealed class WindowManager
         if (!windows.Exists(window => window is { IsPlaced: true, IsScreen: false }))
             placed = 0;
 
+        if (Above is { IsPlaced: false } above)
+            above.Place(Math.Max(0, (screenWidth - above.FrameSize.Width) / 2), Math.Max(top, top + ((bottom - top - above.FrameSize.Height) / 2)));
         Rect forScreens = new(left, top, screenWidth, Math.Max(0, bottom - top));
+        if (Desktop is not null)
+            NeedsDrawing |= Desktop.Fill(room.Screen, forScreens);
         foreach (var window in windows)
         {
             if (window.IsScreen)
@@ -305,6 +435,7 @@ public sealed class WindowManager
     private void BringForward(DesktopWindow window)
     {
         Front?.View.ReleasePointer();
+        (isOnDesktop, turnsTaken) = (false, 0);
         windows.Remove(window);
         windows.Add(window);
 

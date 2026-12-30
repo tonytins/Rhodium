@@ -26,7 +26,7 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void StartsAProcessThatRuns()
     {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        var process = supervisor.Start(App("Dice"), _ => null);
 
         Assert.Equal(1, process.Id);
         Assert.Equal("Dice", process.Name);
@@ -41,24 +41,23 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void CountsIdsUpAndNeverReusesThem()
     {
-        var first = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        var first = supervisor.Start(App("Dice"), _ => null);
         supervisor.End(first, EndingKind.Quit, "Dice quit.");
 
-        var second = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
-        var third = supervisor.Start(App("Notes"), RestartPolicy.Always, _ => null);
+        var second = supervisor.Start(App("Dice"), _ => null);
+        var third = supervisor.Start(App("Notes"), _ => null);
 
         Assert.Equal([2, 3], [second.Id, third.Id]);
         Assert.Same(third, supervisor.Find(3));
         Assert.Null(supervisor.Find(1));
         Assert.Same(second, supervisor.FindApp("dev.example.dice"));
-        Assert.Equal(RestartPolicy.Always, third.Policy);
     }
 
     [Fact]
     public void RunsTheStartupInsideTheProcess()
     {
         AppProcess? seen = null;
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, starting =>
+        var process = supervisor.Start(App("Dice"), starting =>
         {
             seen = starting;
             Assert.Equal(ProcessState.Starting, starting.State);
@@ -73,7 +72,7 @@ public sealed class SupervisorTests : IDisposable
     public void AStartupThatFailsEndsTheProcessWithItsReason()
     {
         Disposable owned = new();
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, starting =>
+        var process = supervisor.Start(App("Dice"), starting =>
         {
             starting.Attach(owned);
             return "Dice has no main.lua.";
@@ -89,7 +88,7 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void AStartupThatThrowsFailsToStartWithoutTheCallerFailing()
     {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => throw new InvalidOperationException("boom"));
+        var process = supervisor.Start(App("Dice"), _ => throw new InvalidOperationException("boom"));
 
         Assert.Equal(EndingKind.FailedToStart, process.Ending!.Kind);
         Assert.Equal("Dice failed while starting (InvalidOperationException): boom", process.Ending.Reason);
@@ -99,9 +98,9 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void RefusesToStartAnAppThatIsRunning()
     {
-        supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        supervisor.Start(App("Dice"), _ => null);
 
-        var refusal = Assert.Throws<InvalidOperationException>(() => supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null));
+        var refusal = Assert.Throws<InvalidOperationException>(() => supervisor.Start(App("Dice"), _ => null));
 
         Assert.Equal("Dice is already running, as process 1.", refusal.Message);
     }
@@ -114,7 +113,7 @@ public sealed class SupervisorTests : IDisposable
     public void EndingDisposesWhatItOwnedAndSaysHow(EndingKind kind, ProcessState state)
     {
         Disposable owned = new();
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, starting =>
+        var process = supervisor.Start(App("Dice"), starting =>
         {
             starting.Attach(owned);
             return null;
@@ -134,7 +133,7 @@ public sealed class SupervisorTests : IDisposable
     public void EndingTwiceLeavesTheFirstEnding()
     {
         Disposable owned = new();
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, starting =>
+        var process = supervisor.Start(App("Dice"), starting =>
         {
             starting.Attach(owned);
             return null;
@@ -151,7 +150,7 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void WorkForAProcessThatEndedIsDropped()
     {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        var process = supervisor.Start(App("Dice"), _ => null);
         var ran = 0;
         Assert.True(process.Run(() => ran++));
 
@@ -167,7 +166,7 @@ public sealed class SupervisorTests : IDisposable
         AppProcess? process = null;
         var calledBack = true;
         Disposable owned = new() { OnDispose = () => calledBack = process!.Run(() => { }) };
-        process = supervisor.Start(App("Dice"), RestartPolicy.Never, starting =>
+        process = supervisor.Start(App("Dice"), starting =>
         {
             starting.Attach(owned);
             return null;
@@ -181,7 +180,7 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void TheThirdFailureInAMinuteCrashesItAtTheNextTick()
     {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        var process = supervisor.Start(App("Dice"), _ => null);
 
         supervisor.ReportFault(process);
         now += TimeSpan.FromSeconds(20);
@@ -205,7 +204,7 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void FailuresOlderThanAMinuteDoNotCount()
     {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        var process = supervisor.Start(App("Dice"), _ => null);
 
         supervisor.ReportFault(process);
         now += TimeSpan.FromSeconds(30);
@@ -220,7 +219,7 @@ public sealed class SupervisorTests : IDisposable
     [Fact]
     public void ACrashWaitsForTheAppsCodeToFinish()
     {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
+        var process = supervisor.Start(App("Dice"), _ => null);
 
         process.Run(() =>
         {
@@ -235,94 +234,10 @@ public sealed class SupervisorTests : IDisposable
         Assert.Equal(ProcessState.Crashed, process.State);
     }
 
-    [Theory]
-    [InlineData(EndingKind.Closed)]
-    [InlineData(EndingKind.Killed)]
-    [InlineData(EndingKind.Quit)]
-    public void AKeptAppStartsAgainAtOnceWhenItEnds(EndingKind how)
-    {
-        var starts = 0;
-        var first = supervisor.Start(App("Files"), RestartPolicy.Always, _ =>
-        {
-            starts++;
-            return null;
-        });
-        supervisor.End(first, how, "Ended.");
-
-        Assert.Equal(now, supervisor.NextStart("dev.example.files"));
-        Assert.True(supervisor.Tick());
-
-        var second = Assert.Single(supervisor.Processes);
-        Assert.Equal(2, second.Id);
-        Assert.Equal(RestartPolicy.Always, second.Policy);
-        Assert.Equal(2, starts);
-        Assert.Null(supervisor.NextStart("dev.example.files"));
-    }
-
     [Fact]
-    public void AKeptAppThatFailsToStartWaitsLongerEachTime()
+    public void AnAppThatEndedStaysEnded()
     {
-        supervisor.Start(App("Files"), RestartPolicy.Always, _ => "Files is broken.");
-        List<double> waits = [];
-        for (var attempt = 0; attempt < 5; attempt++)
-        {
-            var next = supervisor.NextStart("dev.example.files")!.Value;
-            waits.Add((next - now).TotalSeconds);
-            now = next - TimeSpan.FromMilliseconds(1);
-            Assert.False(supervisor.Tick());
-            now = next;
-            Assert.True(supervisor.Tick());
-        }
-
-        Assert.Equal([2, 5, 10, 30, 30], waits);
-        Assert.Empty(supervisor.Processes);
-    }
-
-    [Fact]
-    public void AKeptAppThatCrashesStartsAgainAtOnceThenWaits()
-    {
-        supervisor.Start(App("Files"), RestartPolicy.Always, _ => null);
-        List<double> waits = [];
-        supervisor.Ended += _ => waits.Add((supervisor.NextStart("dev.example.files")!.Value - now).TotalSeconds);
-        for (var crash = 0; crash < 3; crash++)
-        {
-            var process = Assert.Single(supervisor.Processes);
-            for (var fault = 0; fault < Supervisor.FaultsToCrash; fault++)
-                supervisor.ReportFault(process);
-            supervisor.Tick();
-            now += TimeSpan.FromSeconds(waits[^1]);
-            supervisor.Tick();
-        }
-
-        // At once: started again in the same tick that ended it.
-        Assert.Equal([0, 2, 5], waits);
-
-        // A minute of running settles it: the next crash restarts at once again.
-        now += Supervisor.SettledAfter;
-        var settled = Assert.Single(supervisor.Processes);
-        for (var fault = 0; fault < Supervisor.FaultsToCrash; fault++)
-            supervisor.ReportFault(settled);
-        supervisor.Tick();
-        Assert.Equal(0, waits[^1]);
-        Assert.Single(supervisor.Processes);
-    }
-
-    [Fact]
-    public void AnOrdinaryAppIsNotStartedAgain()
-    {
-        var process = supervisor.Start(App("Dice"), RestartPolicy.Never, _ => null);
-        supervisor.End(process, EndingKind.Closed, "Closed.");
-
-        Assert.Null(supervisor.NextStart("dev.example.dice"));
-        Assert.False(supervisor.Tick());
-        Assert.Empty(supervisor.Processes);
-    }
-
-    [Fact]
-    public void AnAppNoLongerKeptStaysEnded()
-    {
-        var process = supervisor.Start(App("Files"), RestartPolicy.Always, _ => null);
-        supervisor.StopKeeping("dev.example.files");
+        var process = supervisor.Start(App("Dice"), _ => null);
         supervisor.End(process, EndingKind.Closed, "Closed.");
 
         Assert.False(supervisor.Tick());

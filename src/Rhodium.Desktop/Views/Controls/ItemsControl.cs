@@ -5,7 +5,8 @@ using Rhodium.Interface.Documents;
 namespace Rhodium.Desktop.Views.Controls;
 
 /// <summary>
-/// A list or a grid: things to choose one of. They differ in where each thing goes, and in how many an arrow passes.
+/// A list or a grid: things to choose one of. They differ in where each thing goes, and in how many an arrow passes. A grid that
+/// flows down never scrolls: its app hears how many fit, and has to say when there are more.
 /// </summary>
 internal sealed class ItemsControl : ChoiceControl
 {
@@ -21,16 +22,28 @@ internal sealed class ItemsControl : ChoiceControl
     private int CellSides => Element is GridElement { IsLarge: true } ? 8 : 22;
     private const int CellEnds = 28;
 
+    private int? fits;
+
     public ItemsControl(ItemsElement element, IControlHost host)
-        : base(element, host) => StartOver();
+        : base(element, host)
+    {
+        HasIcons = HaveIcons(element.Items);
+        StartOver();
+    }
 
     public ItemsElement Kind => (ItemsElement)Element;
 
     public bool IsGrid => Element is GridElement;
 
+    /// <summary>How many of its things there's room for, when it can't scroll to the rest. Otherwise, it's all of them.</summary>
+    public int Fits => FlowsDown ? PerColumn * Columns(Room) : int.MaxValue;
+
     /// <summary>How big the icons in a grid are. A large one's are the shape of a screen.</summary>
     public (int Width, int Height) IconSize =>
         Element is GridElement { IsLarge: true } ? (DesktopLook.LargeIconWidth, DesktopLook.LargeIconHeight) : (DesktopLook.IconSize, DesktopLook.IconSize);
+
+    /// <summary>Whether any of its things has an icon. In a list, the names of those that don't line up with the ones that do.</summary>
+    public bool HasIcons { get; private set; }
 
     public override bool NeedsChoice => Items is [{ Pane: not null }, ..];
 
@@ -52,6 +65,8 @@ internal sealed class ItemsControl : ChoiceControl
     {
         get
         {
+            if (FlowsDown)
+                return (0, Math.Min(Items.Count, Fits));
             var pitch = IsGrid ? CellPitch : RowHeight;
             var first = Math.Max(0, (Bar.Offset - (IsGrid ? GridEnds : 0)) / pitch);
             var last = (Bar.Offset + Inside.Height) / pitch;
@@ -59,6 +74,12 @@ internal sealed class ItemsControl : ChoiceControl
             return (Math.Min(Items.Count, first * columns), (int)Math.Min(Items.Count, (last + 1L) * columns));
         }
     }
+
+    private static bool HaveIcons(IReadOnlyList<InterfaceItem> items) => items.Any(item => item.Icon is not null);
+
+    private bool FlowsDown => Element is GridElement { FlowsDown: true };
+
+    private int PerColumn => Math.Max(1, (Inside.Height - (GridEnds * 2) + CellPitch - CellHeight) / CellPitch);
 
     private int CellWidth => IconSize.Width + (PlateSides * 2) + CellSides;
 
@@ -81,6 +102,7 @@ internal sealed class ItemsControl : ChoiceControl
     /// <summary>Replaces what it holds, and starts at the top.</summary>
     public override void SetItems(IReadOnlyList<InterfaceItem> items)
     {
+        HasIcons = HaveIcons(items);
         base.SetItems(items);
         Bar.ScrollTo(0);
     }
@@ -90,6 +112,9 @@ internal sealed class ItemsControl : ChoiceControl
         var inside = Inside;
         if (!IsGrid)
             return new Rect(inside.X, inside.Y + (index * RowHeight) - Bar.Offset, Room, RowHeight);
+
+        if (FlowsDown)
+            return new Rect(inside.X + (index / PerColumn * CellWidth), inside.Y + GridEnds + (index % PerColumn * CellPitch), Math.Min(CellWidth, Room), CellHeight);
 
         // What's left over goes evenly between the columns, and at both ends.
         var columns = Columns(Room);
@@ -120,6 +145,8 @@ internal sealed class ItemsControl : ChoiceControl
 
     public override void Reveal(int index)
     {
+        if (FlowsDown)
+            return;
         var place = PlaceOf(index).Offset(0, Bar.Offset - Inside.Y);
         if (!Area.IsEmpty && Bar.Reveal(IsGrid && index < Columns(Room) ? 0 : place.Y, place.Height))
             Host.Redraw();
@@ -178,8 +205,8 @@ internal sealed class ItemsControl : ChoiceControl
             return true;
         }
 
-        var target = key.Key == DesktopKey.Character ? StartingWith(key.Character, Chosen) : Target(key.Key);
-        if (target is not { } index)
+        var target = key.Key == DesktopKey.Character ? StartingWith(key.Character, Chosen) : FlowsDown ? TargetFlowingDown(key.Key) : Target(key.Key);
+        if (target is not { } index || index >= Fits)
             return false;
         Choose(index);
         return true;
@@ -187,12 +214,36 @@ internal sealed class ItemsControl : ChoiceControl
 
     protected override void Arranged(Rect corner)
     {
+        if (FlowsDown)
+        {
+            HearHowManyFit();
+            return;
+        }
+
         // Fewer columns only make it taller, so a grid that needs the bar still does once the bar has taken its room.
         var inside = Inside;
         var height = ContentHeight(inside.Width);
         if (height > inside.Height)
             height = ContentHeight(inside.Width - ScrollBar.Width);
         Bar.Arrange(inside, height, inside.Height, corner);
+    }
+
+    /// <summary>Tells the app how many fit has changed, unless it's hidden.</summary>
+    public void ReportFits()
+    {
+        if (fits is not null)
+            Report(ViewEventKind.Resized);
+    }
+
+    // As a region does, it says nothing about its first size, or about being hidden.
+    private void HearHowManyFit()
+    {
+        if (Area.IsEmpty)
+            return;
+        var isNew = fits is { } known && known != Fits;
+        fits = Fits;
+        if (isNew)
+            ReportFits();
     }
 
     private int Columns(int width) => IsGrid ? Math.Max(1, width / CellWidth) : 1;
@@ -204,6 +255,29 @@ internal sealed class ItemsControl : ChoiceControl
         var columns = Columns(width);
         var rows = (Items.Count + columns - 1) / columns;
         return rows == 0 ? 0 : (rows * CellPitch) - (CellPitch - CellHeight) + (GridEnds * 2);
+    }
+
+    private int? TargetFlowingDown(DesktopKey key)
+    {
+        var last = Seen.End - 1;
+        int? step = key switch
+        {
+            DesktopKey.Up => -1,
+            DesktopKey.Down => 1,
+            DesktopKey.Left => -PerColumn,
+            DesktopKey.Right => PerColumn,
+            _ => null,
+        };
+        if (step is null)
+            return key switch { DesktopKey.Home or DesktopKey.PageUp => 0, DesktopKey.End or DesktopKey.PageDown => last, _ => null };
+        if (Chosen is not { } from)
+            return 0;
+
+        // Going right from beside a column that's cut short comes to its last one.
+        var to = from + step.Value;
+        if (key == DesktopKey.Right && to > last && from / PerColumn < last / PerColumn)
+            return last;
+        return to < 0 || to > last ? from : to;
     }
 
     private int? Target(DesktopKey key)

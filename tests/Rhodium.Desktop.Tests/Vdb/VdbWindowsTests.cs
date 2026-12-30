@@ -75,6 +75,26 @@ public sealed class VdbWindowsTests
 
     private void Do(string command, string argument, string text = "") => Assert.Equal(VdbAnswer.Done, reached.Do(command, argument, text));
 
+    [Fact]
+    public void TheDesktopIsReachedAsAWindowIs()
+    {
+        DesktopWindow desktop = new("Files", new InterfaceView(InterfaceReader.Parse("""
+            <Interface><Shell/><Grid name="icons" x="0" right="0" y="0" bottom="0" frame="false" flow="down"><Item text="notes.txt"/></Grid></Interface>
+            """), new FakeTypeface()))
+        {
+            App = app,
+            Reported = happened => heard.Add($"{happened.Name} {happened.Kind}"),
+        };
+        windows.OpenDesktop(desktop);
+        Open("""<Window width="200" height="100"/>""");
+        Frame();
+
+        Assert.Contains($"desktop {desktop.Id} \"Files\"", Read("windows"));
+        Do("choose", $"{desktop.Id} icons", "notes.txt");
+        Assert.Contains("icons Chosen", heard);
+        Assert.Same(desktop, windows.Front);
+    }
+
     private string? Refused(string command, string argument, string text = "") => reached.Do(command, argument, text).Problem;
 
     [Fact]

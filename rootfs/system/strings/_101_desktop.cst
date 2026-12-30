@@ -22,6 +22,7 @@ selectAll ^Select All^
 aboutSystem ^About Rhodium^
 systemDescription ^A hobby operating system written in C#.^
 openApp ^Open %s^
+runningAppsMenu ^Running Apps…^
 settings ^Settings^
 returnToShell ^Return to Shell^
 
@@ -36,6 +37,23 @@ appCrashed ^%s crashed^
 appCrashedWhy ^Its code kept failing, so it was closed.^
 appNotOpened ^%s didn't open^
 appNotOpenedWhy ^The shell has the details.^
+
+// Running Apps, which ends what's stuck. Part is what an app is to the desktop, beside its name.
+runningApps ^Running Apps^
+desktopPart ^Desktop^
+panelPart ^Panel^
+quitRunning ^Quit App^
+changesLost ^Changes that aren't saved are lost.^
+startsAgain ^Starts again by itself.^
+startsAgainWithoutWindows ^Starts again by itself, without its windows.^
+restartDesktop ^Restart Desktop^
+restartDesktopWhat ^Other apps' windows stay open.^
+close ^Close^
+
+// When a part of the desktop stops.
+partStartedAgain ^%s stopped, and was started again.^
+partReplaced ^%s couldn't show the desktop, so %s does.^
+partLeftOut ^%s kept stopping, and wasn't started again.^
 
 // The notification history. %s is how many more an app has.
 notifications ^Notifications^

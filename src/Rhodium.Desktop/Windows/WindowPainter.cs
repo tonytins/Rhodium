@@ -42,7 +42,11 @@ internal static class WindowPainter
     {
         var style = window.View.Document.Window.Style;
         var own = look.For(style);
-        painter.Fill(window.Area, Corners.Square, own.Background(style) is { } color ? new Paint(color) : own.WindowBody);
+        var color = own.Background(style);
+
+        // What the desktop doesn't colour is the wallpaper's.
+        if (color is not null || !window.IsDesktop)
+            painter.Fill(window.Area, Corners.Square, color is { } known ? new Paint(known) : own.WindowBody);
         ViewPainter.Draw(painter, own, window.View, window.Content, isFront);
     }
 

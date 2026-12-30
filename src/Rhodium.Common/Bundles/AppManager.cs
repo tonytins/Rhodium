@@ -157,13 +157,8 @@ public sealed class AppManager
     /// Whether an app from outside both apps folders says what it needs first, a note for developers opening a bundle
     /// by path from the shell. Scopes are enforced either way.
     /// </param>
-    /// <param name="policy">
-    /// <see cref="RestartPolicy.Always"/> for an app the system keeps running, which the supervisor starts again
-    /// whenever it ends.
-    /// </param>
     /// <returns><see langword="true"/> if it opened.</returns>
-    public bool OpenApp(
-        string target, string currentDirectory, IShellOutput output, bool explainNeeds = true, RestartPolicy policy = RestartPolicy.Never)
+    public bool OpenApp(string target, string currentDirectory, IShellOutput output, bool explainNeeds = true)
     {
         ArgumentException.ThrowIfNullOrEmpty(target);
         ArgumentNullException.ThrowIfNull(currentDirectory);
@@ -198,7 +193,7 @@ public sealed class AppManager
             && (userAppsDirectory is null || !ShellPaths.IsWithin(bundle.Path, userAppsDirectory)))
             output.WriteLine($"{bundle.Name} needs {DescribeNeeds(bundle.Needs)}.");
 
-        var process = Supervisor.Start(bundle, policy, starting =>
+        var process = Supervisor.Start(bundle, starting =>
         {
             var library = libraryDirectory is null
                 ? $"{bundle.Path}/Contents/Lua"
@@ -241,9 +236,7 @@ public sealed class AppManager
 
         if (process.Ending is { } ending)
         {
-            // A kept app's failures are reported by whoever keeps it, the same way each time it's tried.
-            if (policy == RestartPolicy.Never)
-                output.WriteWarning($"open: {ending.Reason}");
+            output.WriteWarning($"open: {ending.Reason}");
             return false;
         }
 
@@ -280,8 +273,7 @@ public sealed class AppManager
         return true;
     }
 
-    // An app joins the list when its process starts, the supervisor's restarts included, and leaves it when its
-    // process ends, however it ends.
+    // An app joins the list when its process starts, and leaves it when its process ends, however it ends.
     private void Watch(Supervisor watched)
     {
         watched.Started += started =>

@@ -25,6 +25,7 @@ namespace Rhodium.Desktop.Apps;
 /// window:focus("search")
 /// window:append("log", { { text = "ls: ", role = "warning" }, { text = "there's no folder there\n" } })
 /// window:clear("log")
+/// window:fits("icons")                         -- how many a grid that flows down has room for
 /// window:setTitle("Sheep")
 /// window:isInFront()                           -- whether it has the keyboard
 /// window:onClose(function() return false end)   -- stays open
@@ -180,6 +181,16 @@ internal sealed class AppWindow
             state.PushInteger(width);
             state.PushInteger(height);
             return 2;
+        });
+
+        Add(lua, "fits", (state, call) =>
+        {
+            const string Otherwise = "isn't a grid with flow=\"down\"";
+            var grid = Find<GridElement>(call, Otherwise);
+            if (!grid.FlowsDown)
+                return call.Fail($"can't use \"{grid.Name}\" in {path}, which {Otherwise}");
+            state.PushInteger(View.FitsIn(grid));
+            return 1;
         });
 
         // Closing twice is harmless, so it's the one thing a closed window still answers.

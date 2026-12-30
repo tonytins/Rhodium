@@ -9,6 +9,7 @@ using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Strings;
@@ -40,7 +41,9 @@ internal sealed class SimulatedSystem : IDisposable
     private readonly AppWindows appWindows;
     private readonly SystemShell shell;
     private readonly DesktopSession session;
+    private readonly DesktopShell desktopShell;
     private readonly AppProcess? process;
+    private readonly string appPath;
     private TimeSpan now;
     private (int X, int Y) pointer;
 
@@ -65,16 +68,21 @@ internal sealed class SimulatedSystem : IDisposable
         };
         shell = new SystemShell(paths, info, new Console(commandOutput), printed, new Host(printed), appWindows.AddTo);
         appWindows.Opener = shell.Apps;
+
+        // Nothing has the desktop until a test asks, so an app starts with nothing else open.
+        desktopShell = new DesktopShell(appWindows, disk.Root.ToScript(paths.DesktopApp), panelApp: null);
+        appWindows.Shell = desktopShell;
         shell.Sessions.Output = printed;
         shell.Register(new AppearanceCommand(look));
         shell.Register(new VdbCommand(vdb, NoAddress));
         session = new DesktopSession(ScreenWidth, ScreenHeight, windows, new DesktopLook(new Appearance { HasMotion = false }), dialogs, new Clipboard(),
-            notifications: appWindows.Notifications);
+            notifications: appWindows.Notifications, showRunningApps: desktopShell.ShowRunningApps);
 
         Hands = new DesktopHands(session, Update);
 
         if (shell.Apps.OpenApp(app, disk.Root.ToScript(paths.User), printed))
             process = shell.Apps.Running[0].Process;
+        appPath = disk.Root.ToScript(Path.Combine(paths.UserApps, app + Bundle.Extension));
         Wait();
 
         static string? NoAddress() => null;
@@ -134,6 +142,20 @@ internal sealed class SimulatedSystem : IDisposable
         shell.Execute(line);
         Wait();
         return [.. commandOutput.All];
+    }
+
+    /// <summary>Gives the app the desktop, as choosing it in Settings does, and goes to it.</summary>
+    /// <returns>Why it couldn't, or <see langword="null"/>.</returns>
+    public string? GoToDesktop()
+    {
+        desktopShell.ChooseDesktop(appPath);
+        desktopShell.Start();
+        Wait();
+        if (windows.Desktop is not { } desktop || desktopShell.ChosenDesktop != appPath)
+            return "the app opened no desktop. It opens a <Shell> when foundation.ui.onShow hears \"desktop\"";
+        windows.Raise(desktop);
+        Wait();
+        return windows.Front == desktop ? null : $"the desktop can't be reached, since {windows.Front!.Title} is over it";
     }
 
     /// <summary>Lets commands that windows are running carry on until they've finished.</summary>

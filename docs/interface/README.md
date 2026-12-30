@@ -126,6 +126,29 @@ as a game or a slide show.
 
 An app's shell screen counts as one of its windows: the app ends when the last of them closes.
 
+### The desktop
+
+An app can also have the desktop, which is a shell screen behind every window. It says so with `desktop="true"` on the `<Info>` in its
+`Info.xml`, and someone chooses it in Settings. The system then opens the app, unless it's open, and asks it for its part called `desktop`:
+
+```lua
+foundation.ui.onShow(function(part)
+  if part == "desktop" then foundation.ui.open("desktop.uix") end
+end)
+
+-- Opened for its desktop, it needn't open a window too.
+if foundation.ui.part ~= "desktop" then foundation.ui.open("main.uix") end
+```
+
+- **The `<Shell>` it opens in answer** is the desktop. There's one, so a second is an error, and one opened at any other time has the whole screen
+  as usual.
+- **The wallpaper shows behind it** unless its `style` has a `backgroundColor`. A [`<Grid>`](#list-and-grid) with `frame="false"` puts its names on
+  dark plates there, so they can be read over any picture. Other text needs a colour, or something behind it.
+- **Its menus** are in the menu bar while no window is in front. Alt+Tab reaches it after the last window. It can't be minimized or closed by
+  whoever is using it.
+- **The app is kept running.** If it crashes, closes its desktop, or never opens one, it's started again. After three times in a minute, Files has the
+  desktop instead.
+
 ## `<StatusItem>`
 
 A picture, a word, or both, at the right of the menu bar. An app has one at most.
@@ -435,6 +458,7 @@ Things to choose one of: rows, or icons.
 | --- | --- | --- |
 | `name` | Both | Required on a list or a grid. An item's is how code knows it, and only has to be its own among the others |
 | `frame` | `<List>`, `<Grid>` | `false` leaves out the edge |
+| `flow` | `<Grid>` | `down` fills a column before it starts the next. `across`, the default, fills rows |
 | `icons` | `<Grid>` | `large` shows pictures, up to 128 by 96. `small`, the default, shows icons at 48 |
 | `text`, or `string` | `<Item>` | Required. What it's called |
 | `detail` | `<Item>` | What a list shows at the end of its row |
@@ -443,6 +467,9 @@ Things to choose one of: rows, or icons.
 | `pane` | `<Item>` | The [pane](#pane) that shows while it's chosen |
 
 - Without a `height`, or a `y` and `bottom`, each is as tall as its items. Otherwise it scrolls.
+- **A grid with `flow="down"` never scrolls,** and needs one of those. What doesn't fit isn't shown, so ask `window:fits` how many do, and
+  [hear `resized`](#events) when that changes.
+- In a list where anything has an icon, every name leaves room for one.
 - Code can't replace the items of one that chooses [panes](#pane).
 
 **From the keyboard,** the arrows, Page Up, Page Down, Home, and End choose, a letter goes to the next item that starts with it,
@@ -613,7 +640,8 @@ end)
 | Function | What it does |
 | --- | --- |
 | `foundation.ui.open(path, options)` | Opens a window, or whatever the document is for. `options.title` is its title |
-| `foundation.ui.onShow(function)` | Calls the function when another app opens this one at a part of it, with the part's name, such as `clock`. It's called once the app has started, too |
+| `foundation.ui.onShow(function)` | Calls the function when another app opens this one at a part of it, with the part's name, such as `clock`. It's called once the app has started, too. The part is `nil` when the app was opened again and had no window to bring forward, only [the desktop](#the-desktop) |
+| `foundation.ui.part` | The part the app was opened to show, or `nil` |
 | `foundation.notify(text)` | Shows a [notification](#notifications) |
 | `window:on(name, function)` | Calls the function with an [event](#events) when something is done with a control or a menu item. Each has one, so a second replaces the first |
 | `window:focus(name)` | Gives a control the keyboard, if it's shown and isn't turned off. The ring stays out of sight until the keyboard is used |
@@ -630,6 +658,7 @@ end)
 | `window:setChosen(name, item)` | Chooses one, by its place or its name, and scrolls to it. Without one, nothing is chosen. A popup and tabs always need one |
 | `window:value(name)`, `window:setValue(name, value)` | What a slider or a progress bar is at. It goes as near as it can |
 | `window:size(name)` | A region's width and height |
+| `window:fits(name)` | How many items a grid with `flow="down"` has room for |
 | `window:draw(name, shapes)` | Replaces what's [drawn](#drawing) in a region |
 | `window:setTitle(text)` | Changes its title, or what a status item says |
 | `window:isInFront()` | Whether it's the window in front |
@@ -654,6 +683,7 @@ An event is a table with `name`, the control's, and `kind`:
 | `opened` | Lists, grids, shelves | An item was double-clicked, or had Enter pressed on it. On a shelf, one click does it | `index`, `item` |
 | `pressed`, `moved`, `released` | Regions | The mouse went down in it, moved while it was down, and came up | `x`, `y`, which can be outside it |
 | `resized` | Regions | The window, or the screen, gave it another size | `width`, `height` |
+| `resized` | Grids with `flow="down"` | How many items fit has changed | |
 
 **Only what a person does is an event.** What code changes isn't, so two controls can keep each other in step.
 
@@ -724,7 +754,7 @@ These need the `system` scope.
 
 | Function | What it does |
 | --- | --- |
-| `foundation.desktop.open(app, part)` | Opens an app, by its name or its bundle's path, or brings its windows forward, which brings them back when they're all minimized. It happens once the function that asked has finished, and the system says so if the app won't open. `part` is optional, and goes to the app's `foundation.ui.onShow` |
+| `foundation.desktop.open(app, part)` | Opens an app, by its name or its bundle's path, or brings its windows forward, which brings them back when they're all minimized. It happens once the function that asked has finished, and the system says so if the app won't open. `part` is optional, and goes to the app's `foundation.ui.onShow`. It can't be `desktop` |
 | `foundation.desktop.describe(path)` | What a bundle says about itself: a table with `name`, and `icon`, a full path, `version`, and `description` if it has them. Or `nil` and why |
 | `foundation.desktop.apps()` | The apps there are, as a table. Each has `name`, `path`, `identifier`, `icon` if it has one, and `open`, whether it's running |
 | `foundation.desktop.minimized()` | The windows that are minimized, oldest first. Each has `id`, `title`, and `icon` if its app has one |
@@ -733,10 +763,12 @@ These need the `system` scope.
 | `foundation.desktop.choices(setting)` | What a setting can be, as a table. Each has `name`, with `color` for an accent, and `picture`, a small one, for a wallpaper |
 | `foundation.desktop.setLook(setting, value)` | Changes one, and gives `true`, or `nil` and why not. An accent can also be `#RRGGBB` |
 | `foundation.desktop.restoreLook()` | Puts them all back but the wallpaper |
+| `foundation.desktop.desktops()` | The apps that can have [the desktop](#the-desktop), as a table. Each has `name`, `path`, `icon` if it has one, and `chosen` |
+| `foundation.desktop.setDesktop(path)` | Gives it to one of them, and gives `true`, or `nil` and why not |
 | `foundation.desktop.vdb()` | Whether [vdb](../vdb/README.md) is `on`, its `address` and `port`, a `problem` if it has one, and `computers`, which it trusts. Each has `name`, `builtIn` if the build trusts it, and `connected`. `nil` when the system hasn't got vdb |
 | `foundation.desktop.setVdb(on)` | Turns it on or off. A computer still has to be trusted by a person |
 | `foundation.desktop.forget(name)` | Stops trusting a computer, and gives whether it did |
-| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed, with what did: `apps`, `look`, `vdb`, or `clock`. An app that's added or deleted can take 5 seconds to count |
+| `foundation.desktop.onChange(function)` | Calls the function when what those give may have changed, with what did: `apps`, `look`, `shell`, `vdb`, or `clock`. An app that's added or deleted can take 5 seconds to count |
 
 ### Commands
 

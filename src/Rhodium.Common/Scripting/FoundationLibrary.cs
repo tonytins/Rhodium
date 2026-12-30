@@ -95,7 +95,7 @@ public static class FoundationLibrary
             SetString(lua, "identifier", process.Bundle.Identifier);
             SetString(lua, "state", process.State == Processes.ProcessState.Starting ? "starting" : "running");
             SetInteger(lua, "seconds", (ulong)Math.Max(0, (now - process.Started).TotalSeconds));
-            SetBoolean(lua, "kept", process.Policy == Processes.RestartPolicy.Always);
+            SetBoolean(lua, "kept", process.IsKept);
             lua.RawSetI(-2, ++index);
         }
 
@@ -139,7 +139,7 @@ public static class FoundationLibrary
 
         supervisor.End(found, Processes.EndingKind.Killed, $"{found.Name} was killed.");
         lua.PushBoolean(true);
-        lua.PushBoolean(found.Policy == Processes.RestartPolicy.Always);
+        lua.PushBoolean(found.IsKept);
         return 2;
     }
 

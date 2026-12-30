@@ -114,7 +114,7 @@ Cosmos' file names ignore case, so Rhodium's code does too.
 2. **Registered commands,** which an app, `init.lua`, or the Lua prompt added while running. They go when their owner does.
 3. **Script commands,** a file each in `/mnt/system/commands`.
 
-After each command, the supervisor ends apps that crashed and restarts the ones being kept.
+After each command, the supervisor ends apps that crashed. It starts nothing again: the desktop does that for [its own parts](#the-desktop).
 
 ### Shells in windows
 
@@ -171,7 +171,10 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `NotificationCenter` | Which notification shows, for how long, and which are kept |
 | `OpenDrawer` | Which drawer is open, or which status item's controls, how far it has slid, and when it has arrived |
 | `HistoryDrawer` | What the notification history shows, and how far it's scrolled |
-| `WindowManager` | Which windows and shell screens are open or minimized, their order, where they are, which wait on an alert, the panel, the drawer, and status items |
+| `WindowManager` | Which windows and shell screens are open or minimized, their order, where they are, which wait on an alert, the desktop behind them, the panel, the drawer, and status items |
+| `ShellParts` | Which app has the desktop and which the panel, and what's done when one stops |
+| `DesktopShell` | Nothing. It opens what `ShellParts` says, notices when it stops, and says so |
+| `RunningApps` | What the window for ending apps shows |
 | `DesktopRoom` | What the system's bar leaves of the screen, for whatever has to keep clear of it |
 | `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
@@ -183,14 +186,16 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `AppWindows` | Which windows are whose, when an app is finished, and when one that was asked for opens |
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
-**A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; the menu that's open; what a
+**A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; Running Apps' keys, then
+Running Apps itself while it's open; the menu that's open; what a
 popup has open; the desktop's own keys; the panel, while the keyboard is on it; what's open at the side, unless an alert is in front; a menu's shortcut; then the window in front. In the window, the
 control with the keyboard comes first, then the buttons.
 
 | Key | Does |
 | --- | --- |
 | F10 | Opens the menu bar. Left from there goes to the bell and the status items |
-| Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back |
+| Ctrl+Alt+Delete, or Ctrl+Alt+Backspace | Opens Running Apps. ARM64 only has the second, since Cosmos' keyboard for it leaves out Delete |
+| Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back. The desktop comes after the last |
 | Ctrl+Alt+arrow | Moves the window in front. With Shift, resizes it |
 | Ctrl+Alt+Tab | Goes to the Dock, or back |
 | Ctrl+M | Minimizes the window in front |
@@ -229,10 +234,17 @@ control with the keyboard comes first, then the buttons.
   agent alike.
 - **Notes keeps each note as a text file** in `/mnt/user/notes`, written at every change, and renamed as its first line changes. Text that
   can't be written stays in the window.
-- **Files is the desktop app,** `SystemPaths.DesktopApp`. `desktop` opens it when no window is open, and the system's menu always
-  can. Nothing else sets it apart.
-- **Dock is an app** with a `<Panel>` for a window. `kept="true"` in its `Info.xml` has the desktop open it, and open it again however it
-  ends. That only counts for an app in `/mnt/system`. When it crashes, its error is at the prompt and there's no alert.
+- **The shell has two parts,** each an ordinary app: the desktop, which is Files' until another is chosen, and the panel, which is Dock's.
+  `SystemPaths` says which those are.
+- **A part that stops is started again,** and a notification says so. After three times in a minute, an app that was chosen for the desktop gives
+  way to Files, and Files or Dock is left out. The menu bar and the wallpaper are drawn by the system, so they're always there. A part that crashes
+  has no alert, and one that someone quits comes back with nothing said or counted.
+- **Running Apps is the system's own window,** over everything, with its document in the code so that it opens whatever is wrong with the disk. It
+  ends an app without asking it. Restart Desktop ends both parts and forgets how often they stopped.
+- **An app has the desktop when it's asked for it.** The system asks for its part called `desktop`, as Settings is asked for a page, and the first
+  `<Shell>` it opens in answer goes behind the windows.
+- **Files' desktop looks at the home folder again** when an app opens or closes, each minute, and on each visit, since nothing says when a file
+  changes.
 - **A window that's minimized** is still open: its app hears nothing of it, and what changes in it shows once it's back. Dock and the
   Window menu both bring it back, so it can be reached if Dock can't run.
 - **A drawer, or what's under a status item,** is one thing at a time, over the windows and under alerts and the menu bar. A click

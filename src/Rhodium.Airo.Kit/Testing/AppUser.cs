@@ -41,6 +41,13 @@ internal sealed class AppUser(SimulatedSystem system)
         Front.Press(name);
     }
 
+    /// <summary>Gives the app the desktop, and goes there.</summary>
+    public void GoToDesktop()
+    {
+        if (system.GoToDesktop() is { } problem)
+            throw new WindowUseException(problem);
+    }
+
     public void ClickAt(string name, int x, int y) => Front.ClickAt(name, x, y);
 
     /// <summary>Types, wherever the keyboard is.</summary>

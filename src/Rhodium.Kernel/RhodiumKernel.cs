@@ -4,6 +4,7 @@ using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Vdb;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Strings;
@@ -131,11 +132,12 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         Clipboard clipboard = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         appWindows.Opener = opened.Apps;
+        appWindows.Shell = new DesktopShell(appWindows, paths.DesktopApp, paths.PanelApp);
         opened.Register(new AppearanceCommand(look));
         opened.Register(new VdbCommand(vdb, Address));
         opened.Sessions.Output = held;
         VdbApps reached = new(paths, appWindows, held);
-        opened.Register(new DesktopCommand(windows, appWindows, opened.Sessions, dialogs, clipboard, typeface, held, paths, look, vdb, reached,
+        opened.Register(new DesktopCommand(windows, appWindows, appWindows.Shell, opened.Sessions, dialogs, clipboard, typeface, held, paths, look, vdb, reached,
             new VdbListener(vdb, reached, held), () => isHalted));
         return opened;
 

@@ -368,6 +368,65 @@ public sealed class ControlTests
         Assert.Equal([0, 1, 2, 4, 4, 1, 0], visited);
     }
 
+    // Cells are 78 wide and 86 apart, so there's room for 2 columns of 3.
+    private GridElement ShowFlowingDown(int count)
+    {
+        var items = string.Concat(Enumerable.Range(1, count).Select(number => $"<Item text=\"{number}\"/>"));
+        Show($"""<Grid name="a" x="0" right="0" y="0" bottom="0" flow="down">{items}</Grid>""", 180, 276, isResizable: true);
+        return Named<GridElement>("a");
+    }
+
+    [Fact]
+    public void AGridThatFlowsDownFillsAColumnBeforeTheNext()
+    {
+        var grid = ShowFlowingDown(5);
+
+        var (first, third, fourth) = (view.AreaOf(grid, 0), view.AreaOf(grid, 2), view.AreaOf(grid, 3));
+
+        Assert.Equal(6, view.FitsIn(grid));
+        Assert.Equal(first.X, third.X);
+        Assert.True(third.Y > first.Y);
+        Assert.Equal(first.Y, fourth.Y);
+        Assert.True(fourth.X >= first.X + first.Width);
+    }
+
+    [Fact]
+    public void ItsArrowsFollowTheColumnsAndNeverReachWhatDoesntFit()
+    {
+        var grid = ShowFlowingDown(5);
+        Press(DesktopKey.Tab);
+        List<int?> visited = [];
+        foreach (var key in (DesktopKey[])[DesktopKey.Down, DesktopKey.Down, DesktopKey.Down, DesktopKey.Right, DesktopKey.Left, DesktopKey.End, DesktopKey.Home, DesktopKey.Up])
+        {
+            Press(key);
+            visited.Add(view.ChosenIn(grid));
+        }
+
+        Assert.Equal([0, 1, 2, 4, 1, 4, 0, 0], visited);
+
+        grid = ShowFlowingDown(9);
+        Press(DesktopKey.Tab);
+        Press(DesktopKey.End);
+        Assert.Equal(5, view.ChosenIn(grid));
+        Type("9");
+        Assert.Equal(5, view.ChosenIn(grid));
+    }
+
+    [Fact]
+    public void ItSaysWhenHowManyFitChanges()
+    {
+        var grid = ShowFlowingDown(9);
+        view.AreaOf(grid);
+        Told();
+
+        view.Resize(181, 276);
+        Assert.Equal("", Told());
+
+        view.Resize(180, 190);
+        Assert.Equal("a:Resized", Told());
+        Assert.Equal(4, view.FitsIn(grid));
+    }
+
     [Fact]
     public void AHugeListOnlyLooksAtWhatCanBeSeen()
     {

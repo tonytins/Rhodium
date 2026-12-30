@@ -4,6 +4,7 @@ using Rhodium.Bundles;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
 using Rhodium.Processes;
@@ -24,6 +25,9 @@ public sealed class AppWindows(
 {
     /// <summary>The most windows an app can have open, alerts included, so one that opens them in a loop can't fill the memory.</summary>
     public const int MostWindows = 100;
+
+    /// <summary>The part of an app that the system asks for when it has the desktop.</summary>
+    public const string DesktopPart = "desktop";
 
     /// <summary>How long an app's code may take to answer a button. The whole desktop waits for it.</summary>
     public static readonly TimeSpan HandlerLimit = TimeSpan.FromSeconds(5);
@@ -57,6 +61,7 @@ public sealed class AppWindows(
     private (int Apps, int Minimized) told;
     private Appearance? toldLook;
     private object? toldVdb;
+    private string? toldDesktop;
     private DateTime? toldMinute;
     private string folders = "";
     private TimeSpan nextLook;
@@ -64,8 +69,15 @@ public sealed class AppWindows(
     // Apps to open once no app's code is running, with the folder each was asked for from, and what to show.
     private readonly Queue<(string App, string Directory, string? Part)> asked = [];
 
+    // What the app that's starting was opened to show, until it has been told, and the one that's being asked for a desktop.
+    private string? opensAt;
+    private App? givesDesktop;
+
     // Looking through the apps in every frame would be for nothing, until a window closes or an app is asked to quit.
     private bool mayHaveFinished;
+
+    /// <summary>What keeps the desktop and the panel there, or <see langword="null"/> when nothing does. It's made with this, so it's given afterwards.</summary>
+    public DesktopShell? Shell { get; set; }
 
     /// <summary>
     /// Whether an app's code is answering something someone did, rather than starting, or hearing from the system. What would get in
@@ -105,7 +117,11 @@ public sealed class AppWindows(
     {
         ArgumentNullException.ThrowIfNull(owner);
         ArgumentNullException.ThrowIfNull(bundle);
-        App app = new(owner);
+        App app = new(owner, bundle.Identifier);
+        var part = opensAt;
+        opensAt = null;
+        if (part == DesktopPart)
+            givesDesktop = app;
         app.Shown = new DesktopApp(bundle.Name)
         {
             Version = bundle.Version,
@@ -119,7 +135,7 @@ public sealed class AppWindows(
             apps.Remove(app);
             Dialogs.CloseAbout(app.Shown);
         });
-        UiLibrary.Open(owner, bundle, this);
+        UiLibrary.Open(owner, bundle, this, part);
         DesktopLibrary.Open(owner, bundle, this);
     }
 
@@ -138,29 +154,70 @@ public sealed class AppWindows(
     }
 
     /// <summary>
-    /// Opens the system's apps that are always kept running, such as the one with the panel, unless they are already. The supervisor
-    /// starts each again whenever it ends.
+    /// Opens an app, or brings its windows forward when it's open already. One that has none, only the desktop, is asked for one.
     /// </summary>
-    public void OpenKept()
+    /// <param name="output">Where the app writes as it starts, and why it can't.</param>
+    /// <param name="part">What to show in it, by a name of its own that it listens for, or <see langword="null"/>.</param>
+    /// <returns>Whether it's open.</returns>
+    public bool OpenOrRaise(string app, string directory, IShellOutput output, string? part = null)
     {
-        foreach (var listing in Opener.Available())
+        var open = Opener.FindOpen(app, directory);
+        if (open is null)
         {
-            // An app of someone's own can't make itself impossible to quit.
-            if (listing is not { IsUser: false, Bundle: { IsKept: true } bundle } || Opener.Supervisor.IsKept(bundle.Identifier))
-                continue;
-            Opener.OpenApp(listing.Path, "/", Output, explainNeeds: false, RestartPolicy.Always);
+            if (!Start(app, directory, output, part))
+                return false;
+            open = Opener.FindOpen(app, directory);
+        }
+        else if (Raise(open.Owner) && part is null)
+        {
+            return true;
+        }
+        else if (part is null)
+        {
+            Show(open.Owner, null);
+            return true;
+        }
+
+        if (part is not null && open is not null)
+            Show(open.Owner, part);
+        return true;
+    }
+
+    /// <summary>Opens an app for a part of the shell, unless it's open, and asks for its desktop when that's the part.</summary>
+    /// <returns>Its process, or <see langword="null"/> when it couldn't be opened. It might still have given nothing.</returns>
+    internal AppProcess? OpenPart(string app, ShellPart part)
+    {
+        var isDesktop = part == ShellPart.Desktop;
+        try
+        {
+            if (Opener.FindOpen(app, "/") is null && !Start(app, "/", Output, isDesktop ? DesktopPart : null))
+                return null;
+            if (Opener.FindOpen(app, "/") is not { } open)
+                return null;
+
+            // The simplest app opens its desktop as it starts, and never listens.
+            givesDesktop = isDesktop ? apps.Find(app => app.Owner == open.Owner) : null;
+            if (givesDesktop is not null && Windows.Desktop is null)
+                Show(open.Owner, DesktopPart);
+            return open.Process;
+        }
+        finally
+        {
+            givesDesktop = null;
         }
     }
 
-    /// <summary>Opens an app, or brings its windows forward when it's open already.</summary>
-    /// <param name="output">Where the app writes as it starts, and why it can't.</param>
-    /// <returns>Whether it's open.</returns>
-    public bool OpenOrRaise(string app, string directory, IShellOutput output)
+    private bool Start(string app, string directory, IShellOutput output, string? part)
     {
-        if (Opener.FindOpen(app, directory) is not { } open)
-            return Opener.OpenApp(app, directory, output);
-        Raise(open.Owner);
-        return true;
+        opensAt = part;
+        try
+        {
+            return Opener.OpenApp(app, directory, output, explainNeeds: part != DesktopPart);
+        }
+        finally
+        {
+            opensAt = null;
+        }
     }
 
     /// <summary>
@@ -170,14 +227,35 @@ public sealed class AppWindows(
     public bool Raise(LuaOwner owner)
     {
         var app = apps.Find(app => app.Owner == owner);
-        if (app is null || app.Windows.Count == 0)
+        if (app is null)
             return false;
 
         var shown = Windows.Windows.Where(app.Windows.Contains).ToArray();
-        foreach (var window in shown.Length > 0 ? shown : [.. Windows.Minimized.Where(app.Windows.Contains)])
+        if (shown.Length == 0)
+            shown = [.. Windows.Minimized.Where(app.Windows.Contains)];
+        foreach (var window in shown)
             Windows.Raise(window);
-        return true;
+        return shown.Length > 0;
     }
+
+    /// <summary>Whether a window is one of a process's.</summary>
+    internal bool Owns(AppProcess process, DesktopWindow window) => Of(process)?.Windows.Contains(window) == true;
+
+    /// <summary>Whether a process has a window someone could be using, minimized or not. The desktop and the panel aren't.</summary>
+    internal bool HasWindows(AppProcess process) =>
+        Of(process)?.Windows.Exists(window => window is { IsDesktop: false, Kind: DocumentKind.Window or DocumentKind.Shell }) == true;
+
+    /// <summary>The identifier of an app that a window belongs to, or <see langword="null"/> when it has ended.</summary>
+    internal string? IdentifierOf(DesktopApp shown) => apps.Find(app => app.Shown == shown)?.Identifier;
+
+    /// <summary>What an app is called, going by its bundle's path, for when the bundle can't be asked.</summary>
+    internal static string NameOf(string path)
+    {
+        var name = path[(path.LastIndexOf('/') + 1)..];
+        return name.EndsWith(Bundle.Extension, StringComparison.OrdinalIgnoreCase) ? name[..^Bundle.Extension.Length] : name;
+    }
+
+    private App? Of(AppProcess process) => apps.Find(app => app.Owner == process.Owned);
 
     /// <summary>
     /// Ends the apps that crashed, saying so, those that were asked to quit, and those whose last window has closed, then opens the
@@ -187,28 +265,27 @@ public sealed class AppWindows(
     public void Tick()
     {
         EndFinished(Opener.Supervisor);
+        Shell?.Tick();
 
         // Only those asked for by now: one that asks for another as it opens gets it in the next frame.
         for (var left = asked.Count; left > 0; left--)
         {
             var (app, directory, part) = asked.Dequeue();
-            if (OpenOrRaise(app, directory, Output))
-            {
-                if (part is not null && Opener.FindOpen(app, directory) is { } open)
-                    Show(open.Owner, part);
+            if (OpenOrRaise(app, directory, Output, part))
                 continue;
-            }
 
             // The reason was written, but nobody can read that from here.
             var text = Dialogs.Text;
-            var name = app[(app.LastIndexOf('/') + 1)..];
-            if (name.EndsWith(Bundle.Extension, StringComparison.OrdinalIgnoreCase))
-                name = name[..^Bundle.Extension.Length];
-            Dialogs.ShowAlert(null, text.With("appNotOpened", name), text["appNotOpenedWhy"], [text["ok"]], cancel: 0);
+            Dialogs.ShowAlert(null, text.With("appNotOpened", NameOf(app)), text["appNotOpenedWhy"], [text["ok"]], cancel: 0);
         }
 
         TellOfChanges();
     }
+
+    /// <summary>
+    /// Has apps look again at what's there, for when someone comes back from the prompt, where anything could have been done.
+    /// </summary>
+    internal void LookAgain() => appChanges++;
 
     /// <summary>Keeps the function an app wants called when what's open, minimized, or installed changes.</summary>
     /// <returns>The one it had before, which is no longer needed.</returns>
@@ -232,14 +309,17 @@ public sealed class AppWindows(
         return before;
     }
 
-    // An app that doesn't listen has only come forward.
-    private void Show(LuaOwner owner, string part)
+    // An app that doesn't listen has only come forward. With no part, it was opened again when it had no window to bring forward.
+    private void Show(LuaOwner owner, string? part)
     {
         if (apps.Find(app => app.Owner == owner)?.PartListener is not { } function || owner.IsDisposed)
             return;
         owner.Call(function, lua =>
         {
-            lua.PushString(LuaText.Encode(part));
+            if (part is null)
+                lua.PushNil();
+            else
+                lua.PushString(LuaText.Encode(part));
             return 1;
         }, Output, owner.Interpreter.WorkingDirectory ?? "/", ScriptStop.After(HandlerLimit));
     }
@@ -281,6 +361,12 @@ public sealed class AppWindows(
                 toldVdb = state;
                 Tell("vdb");
             }
+        }
+
+        if (Shell?.ChosenDesktop != toldDesktop)
+        {
+            toldDesktop = Shell?.ChosenDesktop;
+            Tell("shell");
         }
 
         // The minute the menu bar shows, which moves with the offset from UTC as well.
@@ -328,8 +414,10 @@ public sealed class AppWindows(
                 continue;
             if (process.IsBusy)
                 mayHaveFinished = true;
-            else
+            else if (Of(process)!.IsQuitting)
                 supervisor.End(process, EndingKind.Quit, $"{process.Name} quit.");
+            else
+                supervisor.End(process, EndingKind.Finished, $"{process.Name} had nothing left to show.");
         }
     }
 
@@ -340,8 +428,8 @@ public sealed class AppWindows(
             return;
 
         Output.WriteLine(ending.Reason);
-        if (process.Policy == RestartPolicy.Always)
-            return; // It's back by the next frame, so there's nothing for anyone to do.
+        if (Shell?.IsPart(process) == true)
+            return; // It's started again, which is said once it has.
         var text = Dialogs.Text;
         Dialogs.ShowAlert(null, text.With("appCrashed", process.Name), text["appCrashedWhy"], [text["ok"]], cancel: 0);
     }
@@ -394,9 +482,16 @@ public sealed class AppWindows(
             app.HadWindow |= HoldsOpen(window) && !(window.IsAlert && app.HasStatusItem);
         }
 
-        if (!Windows.IsOpen(window))
+        if (GivesDesktop(owner, window))
+            Windows.OpenDesktop(window);
+        else if (!Windows.IsOpen(window))
             Windows.Open(window);
     }
+
+    /// <summary>Whether a shell screen an app opens is the desktop it was asked for.</summary>
+    internal bool IsAskedForDesktop(LuaOwner owner) => givesDesktop is not null && givesDesktop.Owner == owner;
+
+    private bool GivesDesktop(LuaOwner owner, DesktopWindow window) => window.IsScreen && IsAskedForDesktop(owner);
 
     internal void Remove(LuaOwner owner, DesktopWindow window)
     {
@@ -408,9 +503,11 @@ public sealed class AppWindows(
     // An app is over once it has none of these left. A drawer and a status item only go with something else.
     private static bool HoldsOpen(DesktopWindow window) => window.Kind is DocumentKind.Window or DocumentKind.Shell or DocumentKind.Panel;
 
-    private sealed class App(LuaOwner owner)
+    private sealed class App(LuaOwner owner, string identifier)
     {
         public LuaOwner Owner { get; } = owner;
+
+        public string Identifier { get; } = identifier;
 
         public DesktopApp Shown { get; set; } = null!;
 

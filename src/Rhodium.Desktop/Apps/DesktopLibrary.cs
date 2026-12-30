@@ -28,11 +28,13 @@ namespace Rhodium.Desktop.Apps;
 /// theme, or the <c>picture</c> a wallpaper is.</description></item>
 /// <item><description><c>setLook(setting, value)</c>: changes one, giving <c>true</c>, or <c>nil</c> and why.</description></item>
 /// <item><description><c>restoreLook()</c>: puts all but the wallpaper back as they were at first.</description></item>
+/// <item><description><c>desktops()</c>: the apps that can have the desktop, each <c>{name, path, icon, chosen}</c>.</description></item>
+/// <item><description><c>setDesktop(path)</c>: gives it to one, giving <c>true</c>, or <c>nil</c> and why.</description></item>
 /// <item><description><c>vdb()</c>: <c>{on, address, port, problem, computers}</c>, where each computer is <c>{name, builtIn,
 /// connected}</c>, or <c>nil</c> where none can connect.</description></item>
 /// <item><description><c>setVdb(on)</c>, and <c>forget(name)</c>, which gives whether that computer was trusted.</description></item>
-/// <item><description><c>onChange(function)</c>: calls it with what changed: <c>apps</c> for either list, <c>look</c>, <c>vdb</c>, or
-/// <c>clock</c>, as each minute starts.</description></item>
+/// <item><description><c>onChange(function)</c>: calls it with what changed: <c>apps</c> for either list, <c>look</c>, <c>shell</c>, <c>vdb</c>,
+/// or <c>clock</c>, as each minute starts.</description></item>
 /// </list>
 /// </remarks>
 internal static class DesktopLibrary
@@ -47,7 +49,10 @@ internal static class DesktopLibrary
             var target = LuaText.Decode(lua.L_CheckString(1));
             if (string.IsNullOrWhiteSpace(target))
                 return LuaArguments.Fail(lua, "foundation.desktop.open needs an app's name, or the path of one");
-            host.Ask(target, Directory(), lua.IsNoneOrNil(2) ? null : LuaText.Decode(lua.L_CheckString(2)));
+            var part = lua.IsNoneOrNil(2) ? null : LuaText.Decode(lua.L_CheckString(2));
+            if (part == AppWindows.DesktopPart)
+                return LuaArguments.Fail(lua, "foundation.desktop.open can't ask for an app's desktop. Use foundation.desktop.setDesktop");
+            host.Ask(target, Directory(), part);
             return 0;
         });
         Add("describe", lua =>
@@ -153,6 +158,53 @@ internal static class DesktopLibrary
         {
             host.Look.Restore();
             return 0;
+        });
+        Add("desktops", lua =>
+        {
+            lua.NewTable();
+            if (host.Shell is not { } shell)
+                return 1;
+            var count = 0;
+            var isListed = false;
+            foreach (var listing in host.Opener.Available())
+            {
+                if (listing.Bundle is not { HasDesktop: true } bundle)
+                    continue;
+                var path = FileRoot.Script(host.Root, listing.Path);
+                isListed |= path == shell.ChosenDesktop;
+                Push(lua, bundle, host.Root);
+                Set(lua, "path", path);
+                SetFlag(lua, "chosen", path == shell.ChosenDesktop);
+                lua.RawSetI(-2, ++count);
+            }
+
+            // One that was deleted keeps the desktop for as long as it's open.
+            if (!isListed)
+            {
+                lua.NewTable();
+                Set(lua, "name", AppWindows.NameOf(shell.ChosenDesktop));
+                Set(lua, "path", shell.ChosenDesktop);
+                SetFlag(lua, "chosen", true);
+                lua.RawSetI(-2, ++count);
+            }
+
+            return 1;
+        });
+        Add("setDesktop", lua =>
+        {
+            var path = LuaText.Decode(lua.L_CheckString(1));
+            if (host.Shell is null)
+                return LuaArguments.Fail(lua, "foundation.desktop.setDesktop: there's no desktop to give");
+            if (host.Opener.Available().Any(listing => listing.Bundle is { HasDesktop: true } && FileRoot.Script(host.Root, listing.Path) == path))
+            {
+                host.Shell.ChooseDesktop(path);
+                lua.PushBoolean(true);
+                return 1;
+            }
+
+            lua.PushNil();
+            lua.PushString(LuaText.Encode($"there's no app with a desktop at {path}"));
+            return 2;
         });
         Add("vdb", lua =>
         {

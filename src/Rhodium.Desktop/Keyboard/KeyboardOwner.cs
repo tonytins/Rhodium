@@ -8,6 +8,9 @@ internal enum KeyOwner
     /// <summary>The way back to the prompt, which nothing can take.</summary>
     Exit,
 
+    /// <summary>What's open, to end some of it.</summary>
+    RunningApps,
+
     /// <summary>What a popup has open to choose from.</summary>
     Choices,
 
@@ -42,8 +45,10 @@ internal enum KeyOwner
 /// <param name="IsOnPanel">Whether the keyboard is on the panel.</param>
 /// <param name="IsOnDrawer">Whether it's on what's open beside the windows, rather than the one in front.</param>
 /// <param name="IsChoosing">Whether a popup is open.</param>
+/// <param name="IsCovered">Whether a window of the system's is over everything.</param>
 internal readonly record struct KeyChoices(
-    bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false, bool IsOnDrawer = false, bool IsChoosing = false);
+    bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false, bool IsOnDrawer = false, bool IsChoosing = false,
+    bool IsCovered = false);
 
 /// <summary>
 /// Decides who gets a key. It's the only place that does, and it gives each press to one of them, so a press never does two
@@ -54,6 +59,10 @@ internal static class KeyboardOwner
     public static KeyOwner Of(KeyPress key, KeyChoices choices) => key switch
     {
         { Key: DesktopKey.Character, Character: 'q', Control: true, Shift: true, Alt: false } => KeyOwner.Exit,
+
+        // Cosmos' keyboard for ARM64 has no Delete, and a Mac's delete key is Backspace.
+        { Key: DesktopKey.Delete or DesktopKey.Backspace, Control: true, Alt: true } => KeyOwner.RunningApps,
+        _ when choices.IsCovered => KeyOwner.Window,
         _ when choices.IsChoosing => KeyOwner.Choices,
         _ when choices.IsMenuOpen => KeyOwner.Menu,
         { Key: DesktopKey.F10 } => KeyOwner.MenuBar,

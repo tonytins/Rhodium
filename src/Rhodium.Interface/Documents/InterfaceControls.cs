@@ -86,6 +86,9 @@ public sealed record GridElement : ItemsElement
 {
     /// <summary>Whether its icons are big enough to show pictures.</summary>
     public bool IsLarge { get; init; }
+
+    /// <summary>Whether it fills a column before the next. It never scrolls then, so what holds more than fits is up to code.</summary>
+    public bool FlowsDown { get; init; }
 }
 
 /// <summary><c>&lt;Checkbox&gt;</c>, something that's on or off, with what it is beside it.</summary>

@@ -233,21 +233,6 @@ public sealed class AppManagerTests : IDisposable
     }
 
     [Fact]
-    public void AKeptAppReappearsAfterItsRestart()
-    {
-        App("Notes", "", "");
-        manager.OpenApp("Notes", root, output, policy: RestartPolicy.Always);
-        var first = manager.Running[0].Process;
-
-        manager.CloseApp("Notes", output);
-        manager.Supervisor.Tick();
-
-        var again = Assert.Single(manager.Running);
-        Assert.NotSame(first, again.Process);
-        Assert.True(manager.IsOpen("dev.example.notes"));
-    }
-
-    [Fact]
     public void UsesTheSupervisorItIsGiven()
     {
         App("Notes", "", "");

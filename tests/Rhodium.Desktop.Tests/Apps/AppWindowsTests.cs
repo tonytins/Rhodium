@@ -577,40 +577,6 @@ public sealed class AppWindowsTests : IDisposable
     }
 
     [Fact]
-    public void TheSystemsKeptAppsComeBackHoweverTheyEnd()
-    {
-        Write("Dock", Dock, Shelf, "system", "kept=\"true\"");
-
-        appWindows.OpenKept();
-        appWindows.OpenKept();
-        var first = windows.Panel;
-        Assert.NotNull(first);
-
-        apps.CloseApp("Dock", output, EndingKind.Killed);
-        Assert.Null(windows.Panel);
-        appWindows.Tick();
-
-        Assert.NotNull(windows.Panel);
-        Assert.NotSame(first, windows.Panel);
-        Assert.Empty(windows.Windows);
-    }
-
-    [Fact]
-    public void AnAppOfSomeonesOwnCantKeepItselfRunning()
-    {
-        var users = Path.Combine(root, "user");
-        Write("Clingy", """foundation.ui.open("main.uix")""", more: "kept=\"true\"", folder: users);
-        AppWindows other = new(windows, dialogs, held, log.Add);
-        AppManager manager = new(root, new RuntimeCommands(_ => false), new Supervisor(() => TimeSpan.Zero), userAppsDirectory: users, addToApp: other.AddTo);
-        other.Opener = manager;
-
-        other.OpenKept();
-
-        Assert.Single(manager.Available());
-        Assert.Empty(manager.Running);
-    }
-
-    [Fact]
     public void OpeningAnAppAgainBringsBackEverythingItMinimized()
     {
         Open("""foundation.ui.open("main.uix", { title = "One" }) foundation.ui.open("main.uix", { title = "Two" })""");

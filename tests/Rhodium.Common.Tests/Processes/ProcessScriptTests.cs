@@ -33,9 +33,9 @@ public sealed class ProcessScriptTests : IDisposable
     [Fact]
     public void ListsTheRunningApps()
     {
-        supervisor.Start(App("Files"), RestartPolicy.Always, _ => null);
+        supervisor.Start(App("Files"), _ => null).IsKept = true;
         now += TimeSpan.FromSeconds(185);
-        supervisor.Start(App("Notes"), RestartPolicy.Never, _ => null);
+        supervisor.Start(App("Notes"), _ => null);
         now += TimeSpan.FromSeconds(7);
 
         Lua("""
@@ -61,7 +61,7 @@ public sealed class ProcessScriptTests : IDisposable
     [InlineData("DEV.EXAMPLE.NOTES")]
     public void KillsAnAppByIdNameOrIdentifier(string target)
     {
-        var notes = supervisor.Start(App("Notes"), RestartPolicy.Never, _ => null);
+        var notes = supervisor.Start(App("Notes"), _ => null);
         var argument = target == "1" ? "1" : $"\"{target}\"";
 
         Lua($"print(foundation.kill({argument}))");
@@ -73,13 +73,11 @@ public sealed class ProcessScriptTests : IDisposable
     [Fact]
     public void SaysAKeptAppStartsAgain()
     {
-        supervisor.Start(App("Files"), RestartPolicy.Always, _ => null);
+        supervisor.Start(App("Files"), _ => null).IsKept = true;
 
         Lua("print(foundation.kill('Files'))");
 
         Assert.Equal(["true\ttrue"], output.Lines);
-        Assert.True(supervisor.Tick());
-        Assert.Equal(2, Assert.Single(supervisor.Processes).Id);
     }
 
     [Fact]
@@ -93,7 +91,7 @@ public sealed class ProcessScriptTests : IDisposable
     [Fact]
     public void RefusesToEndTheAppAsking()
     {
-        var terminal = supervisor.Start(App("Terminal"), RestartPolicy.Never, _ => null);
+        var terminal = supervisor.Start(App("Terminal"), _ => null);
 
         terminal.Run(() => Lua("print(foundation.kill('Terminal'))"));
 
@@ -104,7 +102,7 @@ public sealed class ProcessScriptTests : IDisposable
     [Fact]
     public void KillNeedsTheSystemScope()
     {
-        supervisor.Start(App("Notes"), RestartPolicy.Never, _ => null);
+        supervisor.Start(App("Notes"), _ => null);
 
         Assert.False(LuaRunner.Run(output, Path.GetTempPath(), lua => lua.DoString("foundation.kill('Notes')"), system, scopes: ScriptScopes.Files));
 
@@ -115,9 +113,9 @@ public sealed class ProcessScriptTests : IDisposable
     [Fact]
     public void PsListsThemInColumns()
     {
-        supervisor.Start(App("Files"), RestartPolicy.Always, _ => null);
+        supervisor.Start(App("Files"), _ => null).IsKept = true;
         now += TimeSpan.FromSeconds(3725);
-        supervisor.Start(App("System Monitor"), RestartPolicy.Never, _ => null);
+        supervisor.Start(App("System Monitor"), _ => null);
         now += TimeSpan.FromSeconds(42);
 
         Command("ps");
@@ -140,8 +138,8 @@ public sealed class ProcessScriptTests : IDisposable
     [Fact]
     public void KillEndsOneAndSaysWhenItComesBack()
     {
-        var notes = supervisor.Start(App("Notes"), RestartPolicy.Never, _ => null);
-        supervisor.Start(App("Files"), RestartPolicy.Always, _ => null);
+        var notes = supervisor.Start(App("Notes"), _ => null);
+        supervisor.Start(App("Files"), _ => null).IsKept = true;
 
         Command("kill", "Notes");
         Command("kill", "files");

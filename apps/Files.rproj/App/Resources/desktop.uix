@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The home folder, over the wallpaper. Everything in its menus can be done in a window too. -->
+<Interface version="1">
+  <Shell/>
+
+  <String name="home" table="1" key="home"/>
+  <String name="apps" table="1" key="apps"/>
+  <String name="system" table="1" key="system"/>
+  <String name="newWindow" table="1" key="newWindow"/>
+  <String name="newFolder" table="1" key="newFolder"/>
+  <String name="open" table="1" key="open"/>
+  <String name="rename" table="1" key="rename"/>
+  <String name="delete" table="1" key="delete"/>
+  <String name="sortBy" table="1" key="sortBy"/>
+  <String name="name" table="1" key="name"/>
+  <String name="size" table="1" key="size"/>
+  <String name="refresh" table="1" key="refresh"/>
+  <String name="go" table="1" key="go"/>
+
+  <Menu role="file">
+    <MenuItem name="newWindow" string="newWindow" shortcut="Ctrl+N"/>
+    <MenuItem name="newFolder" string="newFolder" shortcut="Ctrl+Shift+N"/>
+    <MenuSeparator/>
+    <MenuItem name="open" string="open" shortcut="Ctrl+O"/>
+    <MenuItem name="rename" string="rename" shortcut="Ctrl+E"/>
+    <MenuItem name="delete" string="delete" shortcut="Ctrl+D"/>
+  </Menu>
+  <Menu role="view">
+    <Menu string="sortBy">
+      <MenuItem name="sortName" string="name"/>
+      <MenuItem name="sortSize" string="size"/>
+    </Menu>
+    <MenuItem name="refresh" string="refresh" shortcut="Ctrl+R"/>
+  </Menu>
+  <Menu string="go">
+    <MenuItem name="goHome" string="home" shortcut="Ctrl+Shift+H"/>
+    <MenuItem name="goApps" string="apps" shortcut="Ctrl+Shift+A"/>
+    <MenuItem name="goSystem" string="system" shortcut="Ctrl+Shift+S"/>
+  </Menu>
+
+  <Grid name="icons" x="12" right="12" y="4" bottom="4" frame="false" flow="down"/>
+</Interface>

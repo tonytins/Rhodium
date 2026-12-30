@@ -24,6 +24,15 @@ public sealed class DesktopLook
     /// <summary>How far across an icon is in a grid.</summary>
     public const int IconSize = 48;
 
+    /// <summary>What's behind a white name with no window behind it. It's dark enough for the name to be read over any picture.</summary>
+    public static readonly Color BarePlate = new(12, 14, 19, 184);
+
+    /// <summary>What's behind the icon that's chosen there.</summary>
+    public static readonly Color BareSelection = new(255, 255, 255, 71);
+
+    /// <summary>What's over the whole desktop, under a window of the system's that comes before everything.</summary>
+    public static readonly Color Shade = new(6, 8, 13, 97);
+
     /// <summary>How big a picture is in a grid with large ones.</summary>
     public const int LargeIconWidth = 128;
 

@@ -24,7 +24,7 @@ namespace Rhodium.Desktop.Apps;
 ///   function(button) if button == 1 then ... end end)
 /// </code>
 /// <para><c>foundation.ui.onShow(function(part) ... end)</c> hears when something opens the app at one of its parts, such as a page of
-/// Settings.</para>
+/// Settings. <c>foundation.ui.part</c> says which it was as the app starts, so that it needn't open anything else first.</para>
 /// <para>With <c>field = "notes.txt"</c>, it also has a field that says that, and the function's second argument is what it
 /// says in the end.</para>
 /// <para>The document is a file in the app's <c>Contents/Resources</c>. The title is the app's name unless it's
@@ -34,7 +34,8 @@ namespace Rhodium.Desktop.Apps;
 /// </remarks>
 internal static class UiLibrary
 {
-    public static void Open(LuaOwner owner, Bundle app, AppWindows host)
+    /// <param name="part">What the app was opened to show, or <see langword="null"/>.</param>
+    public static void Open(LuaOwner owner, Bundle app, AppWindows host, string? part)
     {
         StringTables tables = new($"{app.Path}/Contents/Resources", host.StringsDirectory);
         var state = owner.Interpreter.State;
@@ -54,6 +55,12 @@ internal static class UiLibrary
             return 0;
         });
         state.SetField(-2, "onShow");
+        if (part is not null)
+        {
+            state.PushString(LuaText.Encode(part));
+            state.SetField(-2, "part");
+        }
+
         state.SetField(-2, "ui");
         state.PushCSharpFunction(lua =>
         {
@@ -112,6 +119,9 @@ internal static class UiLibrary
             host.RefuseWindow(owner);
             return LuaArguments.Fail(lua, $"foundation.ui.open: {AppWindows.MostWindows} windows are open, which is the most an app can have");
         }
+
+        if (document.Window.Kind == DocumentKind.Shell && host.IsAskedForDesktop(owner) && host.Windows.Desktop is not null)
+            return LuaArguments.Fail(lua, $"{path}: {app.Name} has the desktop already, and there's only one");
 
         // One that lands on someone's work, and takes the keyboard, isn't an app's to spring on them.
         if (document.Window.Kind == DocumentKind.Drawer && !host.IsAnswering)

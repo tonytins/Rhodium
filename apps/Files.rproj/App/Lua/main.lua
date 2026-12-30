@@ -1,4 +1,5 @@
--- Files: browses folders, opens what's in them, and makes, renames, and deletes it.
+-- Files: browses folders, opens what's in them, and makes, renames, and deletes it. It has the desktop too, which shows the home
+-- folder.
 
 local files = foundation.files
 
@@ -10,7 +11,7 @@ local MOST = 10000
 -- What the next window starts with, which is whatever was last chosen in any of them.
 local view, sort = "Icons", "Name"
 
--- Every window, so that a change made in one shows in the others.
+-- Every window, and the desktop, so that a change made in one shows in the others.
 local windows = {}
 
 local function word(key, ...)
@@ -115,6 +116,68 @@ local function askName(title, button, typed, use, problem)
     name = name:match("^%s*(.-)%s*$")
     local reason = use(name)
     if reason then askName(title, button, name, use, reason) end
+  end)
+end
+
+-- Shows a change in the place it was made, where what's called that is chosen, then in all the others.
+local function showChange(place, name)
+  place.refresh(name)
+  for index = #windows, 1, -1 do
+    local other = windows[index]
+    if not other.isOpen() then
+      table.remove(windows, index)
+    elseif other ~= place then
+      other.refresh()
+    end
+  end
+end
+
+local function tell(title, problem)
+  foundation.ui.alert({ title = title, text = problem and problem:sub(1, 1):upper() .. problem:sub(2) .. "." })
+end
+
+-- Each of these does its work in a folder, then calls `changed`, with the name to choose if there's a new one.
+
+local function newFolder(where, changed)
+  local name, number = word("newFolderName"), 1
+  while files.info(join(where, name)) do
+    number = number + 1
+    name = word("newFolderNumbered", number)
+  end
+  askName(word("newFolderTitle"), word("create"), name, function(typed)
+    local reason = refusal(where, typed)
+    if reason then return reason end
+    local made, problem = files.mkdir(join(where, typed))
+    if not made then return tell(word("notCreated", typed), problem) end
+    changed(typed)
+  end)
+end
+
+local function rename(item, where, changed)
+  if not item then return end
+  local ending = item.kind == "app" and item.name:sub(-4) or ""
+  askName(word("renameTitle", item.text), word("renameButton"), item.text, function(typed)
+    local name = typed == "" and "" or typed .. ending
+    local reason = refusal(where, name, item.name)
+    if reason then return reason end
+    local moved, problem = files.move(item.path, join(where, name))
+    if not moved then return tell(word("notRenamed", item.text), problem) end
+    changed(name)
+  end)
+end
+
+local function delete(item, changed)
+  if not item then return end
+  foundation.ui.alert({
+    title = word("deleteTitle", item.text),
+    text = word(item.kind == "folder" and "deleteFolder" or "deleteFile"),
+    buttons = { word("deleteButton"), word("cancel") },
+    cancel = 2,
+  }, function(pressed)
+    if pressed ~= 1 then return end
+    local removed, problem = files.remove(item.path, true)
+    if not removed then tell(word("notDeleted", item.text), problem) end
+    changed()
   end)
 end
 
@@ -244,66 +307,7 @@ local function open(start)
     return (pcall(window.text, window, "says"))
   end
 
-  local function changed(name)
-    self.refresh(name)
-    for index = #windows, 1, -1 do
-      local other = windows[index]
-      if not other.isOpen() then
-        table.remove(windows, index)
-      elseif other ~= self then
-        other.refresh()
-      end
-    end
-  end
-
-  local function tell(title, problem)
-    foundation.ui.alert({ title = title, text = problem:sub(1, 1):upper() .. problem:sub(2) .. "." })
-  end
-
-  local function newFolder()
-    local where, name, number = folder, word("newFolderName"), 1
-    while files.info(join(where, name)) do
-      number = number + 1
-      name = word("newFolderNumbered", number)
-    end
-    askName(word("newFolderTitle"), word("create"), name, function(typed)
-      local reason = refusal(where, typed)
-      if reason then return reason end
-      local made, problem = files.mkdir(join(where, typed))
-      if not made then return tell(word("notCreated", typed), problem) end
-      changed(typed)
-    end)
-  end
-
-  local function rename()
-    local item = chosen()
-    if not item then return end
-    local where, ending = folder, item.kind == "app" and item.name:sub(-4) or ""
-    askName(word("renameTitle", item.text), word("renameButton"), item.text, function(typed)
-      local name = typed == "" and "" or typed .. ending
-      local reason = refusal(where, name, item.name)
-      if reason then return reason end
-      local moved, problem = files.move(item.path, join(where, name))
-      if not moved then return tell(word("notRenamed", item.text), problem) end
-      changed(name)
-    end)
-  end
-
-  local function delete()
-    local item = chosen()
-    if not item then return end
-    foundation.ui.alert({
-      title = word("deleteTitle", item.text),
-      text = word(item.kind == "folder" and "deleteFolder" or "deleteFile"),
-      buttons = { word("deleteButton"), word("cancel") },
-      cancel = 2,
-    }, function(pressed)
-      if pressed ~= 1 then return end
-      local removed, problem = files.remove(item.path, true)
-      if not removed then tell(word("notDeleted", item.text), problem) end
-      changed()
-    end)
-  end
+  local function changed(name) showChange(self, name) end
 
   for _, name in ipairs({ "icons", "list" }) do
     window:on(name, function(event)
@@ -348,10 +352,10 @@ local function open(start)
   window:on("goSystem", function() go(PLACES.system) end)
 
   window:on("newWindow", function() open(folder) end)
-  window:on("newFolder", newFolder)
+  window:on("newFolder", function() newFolder(folder, changed) end)
   window:on("open", function() openItem(chosen()) end)
-  window:on("rename", rename)
-  window:on("delete", delete)
+  window:on("rename", function() rename(chosen(), folder, changed) end)
+  window:on("delete", function() delete(chosen(), changed) end)
 
   -- Home can have been deleted from the prompt, and there's always a top.
   folder = "/"
@@ -361,4 +365,115 @@ local function open(start)
   setView(view)
 end
 
-open(PLACES.home)
+-- What's in the home folder, over the wallpaper. It can't scroll, so its last place is for whatever doesn't fit.
+local function openDesktop()
+  local window = foundation.ui.open("desktop.uix")
+  local items, shown = {}, nil
+  local self = {}
+
+  local function chosen()
+    local item = items[window:chosen("icons") or 0]
+    return item and item.kind ~= "more" and item or nil
+  end
+
+  local function update()
+    window:setDisabled("open", not window:chosen("icons"))
+    window:setDisabled("rename", not chosen())
+    window:setDisabled("delete", not chosen())
+    for _, name in ipairs({ "Name", "Size" }) do window:setChecked("sort" .. name, name == sort) end
+  end
+
+  function self.refresh(name)
+    local item = chosen()
+    name = name or item and item.name
+    local found = read(PLACES.home) or {}
+    local fits = window:fits("icons")
+    if #found > fits then
+      local left = #found - fits + 1
+      for index = #found, math.max(1, fits), -1 do found[index] = nil end
+
+      -- A name can't have a slash in it, so nothing else is called this.
+      if fits > 0 then found[fits] = { name = "/more", kind = "more", text = word("more", left), icon = "folder.png" } end
+    end
+
+    -- It looks often, and putting the same things back would be for nothing.
+    local now = {}
+    for index, each in ipairs(found) do now[index] = each.name .. "\n" .. each.text .. "\n" .. (each.icon or "") end
+    now = table.concat(now, "\n\n")
+    if now ~= shown then
+      shown, items = now, found
+      window:setItems("icons", items)
+    end
+
+    local place
+    for index, each in ipairs(items) do
+      if each.name == name then place = index end
+    end
+    window:setChosen("icons", place)
+    update()
+  end
+
+  function self.isOpen()
+    return (pcall(window.fits, window, "icons"))
+  end
+
+  local function changed(name) showChange(self, name) end
+
+  local function openChosen()
+    local item = items[window:chosen("icons") or 0]
+    if not item then return end
+    if item.kind == "more" then
+      open(PLACES.home)
+    elseif item.kind == "folder" then
+      open(item.path)
+    elseif item.kind == "app" then
+      foundation.desktop.open(item.path)
+    else
+      tell(word("noApp", item.name))
+    end
+  end
+
+  window:on("icons", function(event)
+    if event.kind == "resized" then
+      -- It has no size until it's on the screen, and can't have the keyboard before that.
+      window:focus("icons")
+      return self.refresh()
+    end
+    update()
+    if event.kind == "opened" then openChosen() end
+  end)
+  window:on("newWindow", function() open(PLACES.home) end)
+  window:on("newFolder", function() newFolder(PLACES.home, changed) end)
+  window:on("open", openChosen)
+  window:on("rename", function() rename(chosen(), PLACES.home, changed) end)
+  window:on("delete", function() delete(chosen(), changed) end)
+  for _, name in ipairs({ "Name", "Size" }) do
+    window:on("sort" .. name, function()
+      sort = name
+      changed()
+    end)
+  end
+  window:on("refresh", function() self.refresh() end)
+  window:on("goHome", function() open(PLACES.home) end)
+  window:on("goApps", function() open(PLACES.apps) end)
+  window:on("goSystem", function() open(PLACES.system) end)
+
+  -- Nothing says when another app saves a file here. An app that's closing has often just done so, and the clock is the rest of the time.
+  foundation.desktop.onChange(function(what)
+    if (what == "apps" or what == "clock") and self.isOpen() then self.refresh() end
+  end)
+
+  windows[#windows + 1] = self
+  self.refresh()
+end
+
+-- With no part, it was opened again when it had no window to bring forward.
+foundation.ui.onShow(function(part)
+  if part == "desktop" then
+    openDesktop()
+  elseif not part then
+    open(PLACES.home)
+  end
+end)
+
+if foundation.ui.part ~= "desktop" then open(PLACES.home) end

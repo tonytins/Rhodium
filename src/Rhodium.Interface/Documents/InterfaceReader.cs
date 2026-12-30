@@ -564,7 +564,7 @@ public static class InterfaceReader
             element = Place(element is TabElement ? element : element with { Name = UniqueName(attributes) }, attributes, holder);
             if (element is TextEntryElement or ChoiceElement or CheckboxElement or SliderElement or RegionElement or ShelfElement && element.Name is null)
                 throw attributes.Problem($"A <{source.Name}> needs a name, which is how code uses it.");
-            if (element is (RegionElement or ScrollElement or TabsElement) and { Height: null } and not { Y: not null, Bottom: not null })
+            if (element is (RegionElement or ScrollElement or TabsElement or GridElement { FlowsDown: true }) and { Height: null } and not { Y: not null, Bottom: not null })
                 throw attributes.Problem($"A <{source.Name}> needs a height, since {WhyNoHeight(element)}.");
             if (element is ButtonElement button)
             {
@@ -582,6 +582,7 @@ public static class InterfaceReader
         {
             ScrollElement => "what it holds can be longer than it is",
             TabsElement => "it stays the same size whichever tab shows",
+            GridElement => "it fills one before it starts another column",
             _ => "what's drawn in it doesn't give it one",
         };
 
@@ -746,6 +747,7 @@ public static class InterfaceReader
                     Items = items,
                     HasFrame = hasFrame,
                     IsLarge = attributes.Choice("icons", false, ("small", false), ("large", true)),
+                    FlowsDown = attributes.Choice("flow", false, ("across", false), ("down", true)),
                 };
 
             ChoosePanes([.. items.Select(item => item.Pane)], "<Item>", attributes);

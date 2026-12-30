@@ -36,11 +36,14 @@ public sealed class DesktopWindow
     /// <summary>Whether it's a shell screen, which has the whole screen and no frame. It takes its turn in front as a window does.</summary>
     public bool IsScreen => Kind == DocumentKind.Shell;
 
+    /// <summary>Whether it's the desktop: a shell screen behind every window, which stays there.</summary>
+    public bool IsDesktop { get; internal set; }
+
     /// <summary>What it opens as. Only a window has a frame, and only a window or a shell screen has a place among the others.</summary>
     public DocumentKind Kind => View.Document.Window.Kind;
 
-    /// <summary>Whether it can be minimized. An alert is there to be answered.</summary>
-    public bool CanMinimize => !IsAlert && Kind is DocumentKind.Window or DocumentKind.Shell;
+    /// <summary>Whether it can be minimized. An alert is there to be answered, and the desktop stays where it is.</summary>
+    public bool CanMinimize => !IsAlert && !IsDesktop && Kind is DocumentKind.Window or DocumentKind.Shell;
 
     /// <summary>The app it belongs to, or <see langword="null"/> when it's the system's.</summary>
     public DesktopApp? App { get; init; }

@@ -5,6 +5,7 @@ using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Vdb;
 using Rhodium.Desktop.Windows;
 using Rhodium.Kernel.Vdb;
@@ -22,6 +23,7 @@ namespace Rhodium.Kernel.Desktop;
 internal sealed class DesktopCommand(
     WindowManager windows,
     AppWindows appWindows,
+    DesktopShell shell,
     ShellSessions sessions,
     Dialogs dialogs,
     Clipboard clipboard,
@@ -65,11 +67,7 @@ internal sealed class DesktopCommand(
         }
 
         // One that can't open says why once the desktop closes. There's still the menu bar.
-        appWindows.OpenKept();
-
-        // In the desktop rather than here, so that if it can't open, the desktop still does.
-        if (windows.Windows.Count == 0)
-            AskForDesktopApp();
+        shell.Start();
 
         string? failure = null;
         KernelLog.InPlaceOfConsole = held;
@@ -103,16 +101,14 @@ internal sealed class DesktopCommand(
         return appWindows.OpenOrRaise(app, context.CurrentDirectory, context.Output);
     }
 
-    private void AskForDesktopApp() => appWindows.Ask(paths.DesktopApp, "/");
-
     private void Show(Canvas canvas)
     {
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("The screen has no pixels to draw on.");
         FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(chosen.Current), dialogs, clipboard,
-            (Path.GetFileNameWithoutExtension(paths.DesktopApp), AskForDesktopApp), appWindows.Notifications, vdb,
-            page => appWindows.Ask(paths.SettingsApp, "/", page));
+            (Path.GetFileNameWithoutExtension(paths.DesktopApp), () => appWindows.Ask(paths.DesktopApp, "/")), appWindows.Notifications, vdb,
+            page => appWindows.Ask(paths.SettingsApp, "/", page), shell.ShowRunningApps);
         VdbQuestion question = new(vdb, windows, dialogs);
         backdrop.Prepare(session.Look, canvas.Width, canvas.Height);
         session.Show(session.Look, backdrop.Picture);

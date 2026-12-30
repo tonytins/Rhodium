@@ -40,7 +40,7 @@ the docs.
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours, the accent rule, and the wallpaper, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
-  undo, and the clipboard, `Windows/` the windows, shell screens, and alerts, `Shells/` the room the system's bar leaves, `Menus/` the menu bar, `Drawers/` what
+  undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the room the system's bar leaves, and which apps have the desktop and the panel, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
   Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and

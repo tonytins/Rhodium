@@ -99,6 +99,7 @@ internal static class TestLibrary
         Does("open", state => user.Choose(Text(state, 1), Text(state, 2), opens: true));
         Does("slide", state => user.Slide(Text(state, 1), state.L_CheckNumber(2)));
         Does("click", state => user.ClickAt(Text(state, 1), Whole(state, 2), Whole(state, 3)));
+        Does("desktop", _ => user.GoToDesktop());
         Does("wait", _ => user.Wait());
         Tells("has", state => user.Has(Text(state, 1)));
         Tells("checked", state => user.IsChecked(Text(state, 1)));

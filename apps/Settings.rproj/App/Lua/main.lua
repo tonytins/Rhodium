@@ -108,6 +108,25 @@ window:on("wallpaper", function(event)
   end
 end)
 
+-- Desktop
+
+local function showDesktop()
+  local items, chosen = {}, nil
+  for _, app in ipairs(desktop.desktops()) do
+    items[#items + 1] = { name = app.path, text = app.name }
+    if app.chosen then chosen = app.path end
+  end
+  window:setItems("desktopApp", items)
+  window:setChosen("desktopApp", chosen)
+end
+
+window:on("desktopApp", function(event)
+  local path = event.item
+  local isSet = desktop.setDesktop(path)
+  window:setText("desktopProblem", isSet and "" or words("desktopGone", path:match("([^/]+)%.app$") or path))
+  if not isSet then showDesktop() end
+end)
+
 -- Clock
 
 local function showClock()
@@ -183,7 +202,7 @@ end
 
 -- The pages
 
-local PAGES = { appearance = showLook, wallpaper = showWallpapers, clock = showClock, developer = showDeveloper, about = showAbout }
+local PAGES = { appearance = showLook, wallpaper = showWallpapers, desktop = showDesktop, clock = showClock, developer = showDeveloper, about = showAbout }
 
 local function showPage(name)
   window:setTitle(words(name))
@@ -201,7 +220,10 @@ foundation.ui.onShow(function(part)
 end)
 
 -- What changed, and the page that shows it.
-local AFFECTED = { look = { appearance = true, wallpaper = true }, vdb = { developer = true }, clock = { clock = true, about = true } }
+local AFFECTED = {
+  look = { appearance = true, wallpaper = true }, vdb = { developer = true }, clock = { clock = true, about = true },
+  shell = { desktop = true }, apps = { desktop = true },
+}
 
 desktop.onChange(function(what)
   local _, page = window:chosen("pages")

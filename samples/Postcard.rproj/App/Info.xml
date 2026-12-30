@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <App version="1">
-  <Info identifier="dev.tonytins.rhodium.postcard" name="Postcard" version="1.0"
+  <Info identifier="dev.tonytins.rhodium.postcard" name="Postcard" version="1.0" desktop="true"
         description="Fills the screen with a drawing, to try out a shell screen."/>
 </App>

@@ -1,0 +1,93 @@
+-- Files with the desktop: the home folder, as icons. The system keeps a folder for apps there.
+
+local function start(app)
+  app:write("/mnt/user/notes.txt", "milk")
+  app:write("/mnt/user/photos/beach.txt", "sand")
+  app:desktop()
+end
+
+test.case("Shows the home folder, and opens a folder in a window", function(app)
+  start(app)
+  test.equal(table.concat(app:items("icons"), " "), "apps photos notes.txt")
+  test.expect(app:disabled("rename") and app:disabled("open"))
+
+  app:open("icons", "photos")
+  test.equal(app:text("path"), "/mnt/user/photos")
+  test.equal(app:windows(), 2)
+end)
+
+test.case("Says so when nothing opens a file", function(app)
+  start(app)
+  app:open("icons", "notes.txt")
+  test.equal(app:text("heading"), "No app opens notes.txt")
+end)
+
+test.case("Makes, renames, and deletes, and a window shows it too", function(app)
+  start(app)
+  app:key("Ctrl+Shift+N")
+  app:type("plans")
+  app:key("Enter")
+  test.equal(app:chosen("icons"), "plans")
+
+  app:key("Ctrl+E")
+  app:type("ideas")
+  app:key("Enter")
+  test.equal(app:chosen("icons"), "ideas")
+
+  app:choose("icons", "notes.txt")
+  app:press("delete")
+  app:press("Delete")
+  test.equal(app:read("/mnt/user/notes.txt"), nil)
+  test.equal(table.concat(app:items("icons"), " "), "apps ideas photos")
+
+  app:key("Alt+Tab")
+  test.equal(app:text("says"), "3 items")
+end)
+
+test.case("What a window changes shows on the desktop", function(app)
+  start(app)
+  app:key("Ctrl+N")
+  app:choose("icons", "notes.txt")
+  app:press("delete")
+  app:press("Delete")
+  app:desktop()
+  test.equal(table.concat(app:items("icons"), " "), "apps photos")
+end)
+
+test.case("The last place is for whatever doesn't fit", function(app)
+  for number = 1, 200 do app:write(string.format("/mnt/user/%03d.txt", number), "") end
+  app:desktop()
+  local items = app:items("icons")
+  test.expect(#items > 50 and #items < 200)
+  test.equal(items[2], "001.txt")
+  test.equal(items[#items], (201 - #items + 1) .. " more")
+
+  app:choose("icons", items[#items])
+  test.expect(app:disabled("rename") and app:disabled("delete"))
+  app:press("open")
+  test.equal(app:text("says"), "201 items")
+end)
+
+test.case("Refresh shows what something else did", function(app)
+  start(app)
+  app:command("rm /mnt/user/notes.txt")
+  app:key("Ctrl+R")
+  test.equal(table.concat(app:items("icons"), " "), "apps photos")
+end)
+
+test.case("Sorting sorts the desktop too", function(app)
+  app:write("/mnt/user/a.txt", "a")
+  app:write("/mnt/user/b.txt", "bbb")
+  app:desktop()
+  app:press("sortSize")
+  test.equal(table.concat(app:items("icons"), " "), "apps b.txt a.txt")
+end)
+
+test.case("The arrows work at once, and Enter opens", function(app)
+  start(app)
+  app:key("Down")
+  test.equal(app:chosen("icons"), "apps")
+  app:key("Down")
+  app:key("Enter")
+  test.equal(app:text("path"), "/mnt/user/photos")
+end)

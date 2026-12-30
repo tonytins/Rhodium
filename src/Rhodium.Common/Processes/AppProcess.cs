@@ -18,21 +18,14 @@ public enum ProcessState
     Crashed,
 }
 
-/// <summary>What the supervisor does when a process ends.</summary>
-public enum RestartPolicy
-{
-    /// <summary>Nothing: an ordinary app stays ended.</summary>
-    Never,
-
-    /// <summary>Starts it again, for an app the system can't do without.</summary>
-    Always,
-}
-
 /// <summary>How a process ended.</summary>
 public enum EndingKind
 {
-    /// <summary>The app quit, such as from its menu or by closing its last window.</summary>
+    /// <summary>Someone quit it, such as from its menu.</summary>
     Quit,
+
+    /// <summary>It had nothing left to show, such as when its last window closed.</summary>
+    Finished,
 
     /// <summary>Something closed it on purpose, such as <c>close</c>.</summary>
     Closed,
@@ -64,11 +57,10 @@ public sealed class AppProcess
     private IDisposable? resources;
     private int depth;
 
-    internal AppProcess(int id, Bundle bundle, RestartPolicy policy, TimeSpan started)
+    internal AppProcess(int id, Bundle bundle, TimeSpan started)
     {
         Id = id;
         Bundle = bundle;
-        Policy = policy;
         Started = started;
     }
 
@@ -81,8 +73,10 @@ public sealed class AppProcess
     /// <summary>The app's name, from its <c>Info.xml</c>.</summary>
     public string Name => Bundle.Name;
 
-    /// <summary>What happens when it ends.</summary>
-    public RestartPolicy Policy { get; }
+    /// <summary>
+    /// Whether it's started again when it ends, for whoever asks about it. Whoever does that says so here.
+    /// </summary>
+    public bool IsKept { get; set; }
 
     /// <summary>When it started, on the supervisor's clock.</summary>
     public TimeSpan Started { get; }

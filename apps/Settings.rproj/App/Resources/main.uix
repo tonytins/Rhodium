@@ -5,6 +5,9 @@
 
   <String name="appearance" table="1" key="appearance"/>
   <String name="wallpaper" table="1" key="wallpaper"/>
+  <String name="desktop" table="1" key="desktop"/>
+  <String name="iconsFrom" table="1" key="iconsFrom"/>
+  <String name="desktopNote" table="1" key="desktopNote"/>
   <String name="clock" table="1" key="clock"/>
   <String name="developer" table="1" key="developer"/>
   <String name="about" table="1" key="about"/>
@@ -39,6 +42,7 @@
     <List name="pages">
       <Item name="appearance" string="appearance" pane="appearancePage"/>
       <Item name="wallpaper" string="wallpaper" pane="wallpaperPage"/>
+      <Item name="desktop" string="desktop" pane="desktopPage"/>
       <Item name="clock" string="clock" pane="clockPage"/>
       <Item name="developer" string="developer" pane="developerPage"/>
       <Item name="about" string="about" pane="aboutPage"/>
@@ -73,6 +77,18 @@
 
   <Pane name="wallpaperPage">
     <Grid name="wallpaper" x="16" right="16" y="16" bottom="40" icons="large"/>
+  </Pane>
+
+  <Pane name="desktopPage">
+    <Scroll x="0" right="0" y="0" bottom="36" padding="16">
+      <Form>
+        <Row string="iconsFrom">
+          <Popup name="desktopApp" width="180"/>
+          <Text name="desktopProblem" style="problem" overflow="wrap"/>
+          <Text string="desktopNote" style="note" overflow="wrap"/>
+        </Row>
+      </Form>
+    </Scroll>
   </Pane>
 
   <Pane name="clockPage">

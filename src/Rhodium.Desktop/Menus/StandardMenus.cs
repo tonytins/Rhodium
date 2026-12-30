@@ -22,9 +22,11 @@ internal static class StandardMenus
     /// the place of theirs.
     /// </param>
     /// <param name="openSettings">Opens Settings, at one of its pages if it's given one, or <see langword="null"/> when there isn't any.</param>
+    /// <param name="showRunningApps">Shows what's open, to end some of it, or <see langword="null"/> when there's nothing to show it.</param>
     public static IReadOnlyList<BarMenu> For(
         DesktopWindow? front, WindowManager windows, Dialogs dialogs, Clipboard clipboard, Action leave,
-        (string Name, Action Open)? desktopApp = null, DesktopApp? beside = null, Action<string?>? openSettings = null)
+        (string Name, Action Open)? desktopApp = null, DesktopApp? beside = null, Action<string?>? openSettings = null,
+        Action? showRunningApps = null)
     {
         var text = dialogs.Text;
         List<MenuLine> system = [new(text["aboutSystem"]) { Chosen = dialogs.ShowAboutSystem }, MenuLine.Separator];
@@ -32,6 +34,8 @@ internal static class StandardMenus
             system.Add(new(text.With("openApp", name)) { Chosen = open });
         if (openSettings is not null)
             system.Add(new(text["settings"]) { Chosen = () => openSettings(null) });
+        if (showRunningApps is not null)
+            system.Add(new(text["runningAppsMenu"]) { Chosen = showRunningApps });
         if (!system[^1].IsSeparator)
             system.Add(MenuLine.Separator);
         system.Add(new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = leave });
@@ -53,10 +57,15 @@ internal static class StandardMenus
             menus.Add(ForApp(app, dialogs));
 
         List<MenuLine> file = [.. From(front, MenuRole.File)];
+        if (!front.IsDesktop)
+        {
+            if (file.Count > 0)
+                file.Add(MenuLine.Separator);
+            file.Add(new(text["closeWindow"]) { Shortcut = Control('w'), Chosen = () => windows.AskToClose(front) });
+        }
+
         if (file.Count > 0)
-            file.Add(MenuLine.Separator);
-        file.Add(new(text["closeWindow"]) { Shortcut = Control('w'), Chosen = () => windows.AskToClose(front) });
-        menus.Add(new(text["file"], BarTitle.Plain, file));
+            menus.Add(new(text["file"], BarTitle.Plain, file));
 
         AddMenu("edit", [.. Editing(front.View, text, clipboard), .. From(front, MenuRole.Edit)]);
         AddStandard(MenuRole.View, "view");

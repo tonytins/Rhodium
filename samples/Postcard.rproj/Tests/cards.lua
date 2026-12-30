@@ -21,3 +21,13 @@ test.case("A window opens over it, and closing that comes back to it", function(
   app:press("next")
   test.equal(app:text("caption"), "Harbour, at noon")
 end)
+
+test.case("It can have the desktop, with a card of its own", function(app)
+  app:press("next")
+  app:key("Ctrl+M")
+  app:desktop()
+  test.equal(app:text("caption"), "Prairie, at sunset")
+  test.equal(app:windows(), 1)
+  app:press("previous")
+  test.equal(app:text("caption"), "City, at night")
+end)

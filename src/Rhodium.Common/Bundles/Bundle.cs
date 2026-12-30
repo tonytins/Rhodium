@@ -27,7 +27,7 @@ public sealed class BundleException(string message) : Exception(message);
 /// <para><c>&lt;Info&gt;</c> takes <c>identifier</c> (required, reverse-DNS such as <c>dev.tonytins.notes</c>),
 /// <c>name</c> (required), <c>version</c>, <c>needs</c> (scopes, as in <c>-- Needs:</c>), <c>main</c> (the
 /// first script, by default <c>Contents/Lua/main.lua</c>), <c>icon</c>, <c>description</c>, and
-    /// <c>kept="true"</c> for one of the system's that's always running. Paths are relative to
+/// <c>desktop="true"</c> for one that can have the desktop. Paths are relative to
 /// the bundle and must stay inside it.</para>
 /// </remarks>
 public sealed class Bundle
@@ -43,7 +43,7 @@ public sealed class Bundle
 
     private const string InfoPath = "Contents/Info.xml";
 
-    private static readonly string[] InfoAttributes = ["identifier", "name", "version", "needs", "main", "icon", "description", "kept"];
+    private static readonly string[] InfoAttributes = ["identifier", "name", "version", "needs", "main", "icon", "description", "desktop"];
 
     private Bundle(
         string path,
@@ -80,8 +80,8 @@ public sealed class Bundle
     /// <summary>What it's for, in a sentence, or <see langword="null"/>.</summary>
     public string? Description { get; init; }
 
-    /// <summary>Whether it asks to be kept running. Only the system's own apps are.</summary>
-    public bool IsKept { get; init; }
+    /// <summary>Whether it has a desktop to show behind the windows, so it can be chosen for one.</summary>
+    public bool HasDesktop { get; init; }
 
     /// <summary>The scopes it declares, for all its code.</summary>
     public ScriptScopes Needs { get; }
@@ -169,13 +169,13 @@ public sealed class Bundle
         if (!File.Exists(main))
             throw new BundleException($"{label} has no {main[(root.Length + 1)..]} to run.");
 
-        if (info["kept"] is not (null or "true" or "false"))
-            throw Problem(label, info.Line, $"kept=\"{info["kept"]}\" has to be true or false.");
+        if (info["desktop"] is not (null or "true" or "false"))
+            throw Problem(label, info.Line, $"desktop=\"{info["desktop"]}\" has to be true or false.");
 
         return new Bundle(root, identifier, name, info["version"], needs, main, icon, ignored)
         {
             Description = string.IsNullOrWhiteSpace(info["description"]) ? null : info["description"]!.Trim(),
-            IsKept = info["kept"] == "true",
+            HasDesktop = info["desktop"] == "true",
         };
     }
 

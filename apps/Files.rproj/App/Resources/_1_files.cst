@@ -32,6 +32,9 @@ nothingThere ^There's no %s^
 notFolder ^%s isn't a folder^
 noApp ^No app opens %s^
 
+// The last place on the desktop, when there isn't room for everything.
+more ^%d more^
+
 // How big a file is.
 oneByte ^1 byte^
 bytes ^%d bytes^

@@ -50,6 +50,18 @@ public sealed class BundleTests : IDisposable
         Assert.Null(bundle.Icon);
     }
 
+    [Theory]
+    [InlineData("desktop='true'", true)]
+    [InlineData("desktop='false'", false)]
+    [InlineData("", false)]
+    public void SaysWhetherItHasADesktop(string attribute, bool expected)
+    {
+        var bundle = Bundle.Read(App("Home.app", $"<App><Info identifier='dev.example.home' name='Home' {attribute}/></App>"));
+
+        Assert.Equal(expected, bundle.HasDesktop);
+        Assert.Empty(bundle.IgnoredAttributes);
+    }
+
     [Fact]
     public void ListsAttributesItSkipped()
     {

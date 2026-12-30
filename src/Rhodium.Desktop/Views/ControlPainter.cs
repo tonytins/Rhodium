@@ -99,13 +99,22 @@ internal readonly struct ControlPainter(
     }
 
     // For what has no edge, and may reach the window's own.
-    private void DrawInnerRing(Rect area)
+    private void DrawInnerRing(Rect area) => DrawInnerRing(area, look.Accent.Middle, Ring);
+
+    // White beside dark, so one of them shows over any picture.
+    private void DrawBareRing(Rect area)
     {
-        Paint accent = new(look.Accent.Middle);
-        painter.Fill(area with { Height = Ring }, Corners.Square, accent);
-        painter.Fill(area with { Y = area.Bottom - Ring, Height = Ring }, Corners.Square, accent);
-        painter.Fill(area with { Width = Ring }, Corners.Square, accent);
-        painter.Fill(area with { X = area.Right - Ring, Width = Ring }, Corners.Square, accent);
+        DrawInnerRing(area.Inset(-3), DesktopLook.BarePlate, 1);
+        DrawInnerRing(area.Inset(-2), Color.White, Ring);
+    }
+
+    private void DrawInnerRing(Rect area, Color color, int thick)
+    {
+        Paint paint = new(color);
+        painter.Fill(area with { Height = thick }, Corners.Square, paint);
+        painter.Fill(area with { Y = area.Bottom - thick, Height = thick }, Corners.Square, paint);
+        painter.Fill(area with { Y = area.Y + thick, Width = thick, Height = area.Height - (thick * 2) }, Corners.Square, paint);
+        painter.Fill(area with { X = area.Right - thick, Y = area.Y + thick, Width = thick, Height = area.Height - (thick * 2) }, Corners.Square, paint);
     }
 
     private Paint Sunk(TextControl control)
@@ -257,9 +266,10 @@ internal readonly struct ControlPainter(
     {
         var area = OnScreen(items.Area);
         var isInSidebar = items.Element is ListElement { IsInSidebar: true };
+        var isBare = IsBare(items);
         if (items.Kind.HasFrame)
             DrawEdge(items, area, look.ControlCorners, look.Line, new Paint(look.Pane));
-        else if (!isInSidebar)
+        else if (!isInSidebar && !isBare)
             painter.Fill(area, Corners.Square, new Paint(look.Pane));
 
         var clip = Narrow(OnScreen(items.Inside));
@@ -268,16 +278,19 @@ internal readonly struct ControlPainter(
         {
             var place = OnScreen(items.PlaceOf(index));
             if (items.IsGrid)
-                DrawCell(items, index, place);
+                DrawCell(items, index, place, isBare);
             else
                 DrawRow(items, index, place, isInSidebar);
         }
 
         painter.Clip = clip;
         DrawScrollBar(items.Bar);
-        if (!items.Kind.HasFrame && HasKeyboard(items))
+        if (!items.Kind.HasFrame && !isBare && HasKeyboard(items))
             DrawInnerRing(area);
     }
+
+    // A grid with no frame, on a screen with no window, has nothing of its own behind it, so its names have to be readable over anything.
+    private bool IsBare(ItemsControl items) => items is { IsGrid: true, Kind.HasFrame: false } && view.Document.Window.Kind == DocumentKind.Shell;
 
     private Face SelectedFace => isFront ? look.Selection : look.SelectionBehind;
 
@@ -296,12 +309,11 @@ internal readonly struct ControlPainter(
         var padding = isInSidebar ? SidebarRowPadding : RowPadding;
         var (left, right) = (row.X + padding, row.Right - padding);
         var y = row.Y + ((row.Height - painter.Typeface.LineHeight(Size)) / 2);
+        const int Icon = DesktopLook.SmallIconSize;
         if (view.PictureOf(item) is { } picture)
-        {
-            const int Icon = DesktopLook.SmallIconSize;
             painter.DrawPicture(picture, new Rect(left, row.Y + ((row.Height - Icon) / 2), Icon, Icon));
+        if (items.HasIcons)
             left += Icon + IconGap;
-        }
 
         if (item.Detail.Length > 0)
         {
@@ -425,7 +437,7 @@ internal readonly struct ControlPainter(
 
     // What's chosen is marked twice: its name takes the accent, and its icon sits on a neutral plate, so no icon has to work
     // on every accent.
-    private void DrawCell(ItemsControl items, int index, Rect cell)
+    private void DrawCell(ItemsControl items, int index, Rect cell, bool isBare)
     {
         const int Size = 13;
         const int NameHeight = 18;
@@ -437,7 +449,11 @@ internal readonly struct ControlPainter(
         var plateWidth = iconWidth + (Sides * 2);
         Rect plate = new(cell.X + ((cell.Width - plateWidth) / 2), cell.Y + 2, plateWidth, iconHeight + (Ends * 2));
         if (isChosen)
-            painter.Fill(plate, look.ControlCorners, new Paint(Role(ColorRole.Selection)));
+            painter.Fill(plate, look.ControlCorners, new Paint(isBare ? DesktopLook.BareSelection : Role(ColorRole.Selection)));
+
+        // There's no edge to put a ring around, so it's on what an arrow starts from.
+        if (isBare && HasKeyboard(items) && index == (items.Chosen ?? 0))
+            DrawBareRing(plate);
 
         Rect icon = new(plate.X + Sides, plate.Y + Ends, iconWidth, iconHeight);
         if (view.PictureOf(item) is { } picture)
@@ -452,7 +468,9 @@ internal readonly struct ControlPainter(
         Rect label = new(cell.X + ((cell.Width - width - 10) / 2), plate.Bottom + 3, width + 10, NameHeight);
         if (isChosen)
             painter.Fill(label, look.ReadoutCorners, new Paint(isFront ? look.Selection.Paint.Middle : look.SelectionBehind.Paint.Bottom));
-        var ink = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
+        else if (isBare)
+            painter.Fill(label, look.ReadoutCorners, new Paint(DesktopLook.BarePlate));
+        var ink = isChosen ? SelectedFace.Text : isBare ? Color.White : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
         painter.DrawText(name, label.X + 5, label.Y + ((NameHeight - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, ink);
     }
 
