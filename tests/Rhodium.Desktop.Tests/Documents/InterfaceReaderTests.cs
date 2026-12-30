@@ -273,7 +273,7 @@ public sealed class InterfaceReaderTests
 
     [Theory]
     [InlineData("<UIScript/>", "The document has to start with <Interface>, not <UIScript>.")]
-    [InlineData("<Interface/>", "There's no <Window>, <Panel>, <Drawer>, or <StatusItem>.")]
+    [InlineData("<Interface/>", "There's no <Window>, <Panel>, <Drawer>, <Shell>, or <StatusItem>.")]
     [InlineData("<Interface><Window width=\"9\" height=\"9\" minWidth=\"10\"/></Interface>", "Its smallest size is bigger than its size.")]
     [InlineData("<Interface version=\"2\"/>", "It's version 2 of the format, and this reads up to 1.")]
     [InlineData("<Interface version=\"0\"/>", "version=\"0\" isn't a version, such as 1.")]

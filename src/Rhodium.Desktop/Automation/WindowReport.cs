@@ -79,7 +79,7 @@ internal static class WindowReport
 
     private static string Heading(DesktopWindow window, WindowManager windows, bool isFront)
     {
-        var kind = window.IsAlert ? "alert" : window.Kind == DocumentKind.Drawer ? "drawer" : "window";
+        var kind = window.IsAlert ? "alert" : window.Kind == DocumentKind.Drawer ? "drawer" : window.IsScreen ? "shell screen" : "window";
         var heading = $"{kind} {window.Id} {Quote(window.Title)}";
         if (window.App is { } app && app.Name != window.Title)
             heading += $", from {Quote(app.Name)}";

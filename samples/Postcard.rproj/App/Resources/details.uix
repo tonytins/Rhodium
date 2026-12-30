@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A small window, to be over the shell screen. -->
+<Interface version="1">
+  <Window width="220" height="70"/>
+  <VStack x="16" y="14" right="16">
+    <Text name="name" style="heading"/>
+    <Text name="place" style="dim"/>
+  </VStack>
+</Interface>

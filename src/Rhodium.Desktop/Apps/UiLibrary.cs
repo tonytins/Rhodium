@@ -107,7 +107,7 @@ internal static class UiLibrary
         foreach (var problem in tables.Problems.Skip(knownProblems))
             host.Log($"{app.Name}: {problem}");
 
-        if (document.Window.Kind == DocumentKind.Window && host.IsFull(owner, alerts: false))
+        if (document.Window.Kind is DocumentKind.Window or DocumentKind.Shell && host.IsFull(owner, alerts: false))
         {
             host.RefuseWindow(owner);
             return LuaArguments.Fail(lua, $"foundation.ui.open: {AppWindows.MostWindows} windows are open, which is the most an app can have");

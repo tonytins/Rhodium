@@ -367,7 +367,7 @@ public sealed class AppWindows(
     /// can still ask about one of them.
     /// </summary>
     internal bool IsFull(LuaOwner owner, bool alerts) => apps.Find(app => app.Owner == owner) is { } app
-        && app.Windows.Count(window => window.Kind == DocumentKind.Window && window.IsAlert == alerts) >= MostWindows;
+        && app.Windows.Count(window => window.Kind is DocumentKind.Window or DocumentKind.Shell && window.IsAlert == alerts) >= MostWindows;
 
     /// <summary>
     /// Turns down one window too many. When someone asked for it, they're told, and it isn't held against the app: crashing it
@@ -391,7 +391,7 @@ public sealed class AppWindows(
             app.Windows.Add(window);
 
             // An app that lives in the menu bar isn't over when its alert is answered.
-            app.HadWindow |= window.Kind is DocumentKind.Window or DocumentKind.Panel && !(window.IsAlert && app.HasStatusItem);
+            app.HadWindow |= HoldsOpen(window) && !(window.IsAlert && app.HasStatusItem);
         }
 
         if (!Windows.IsOpen(window))
@@ -404,6 +404,9 @@ public sealed class AppWindows(
             app.WasToldOfLimit = false;
         mayHaveFinished = true;
     }
+
+    // An app is over once it has none of these left. A drawer and a status item only go with something else.
+    private static bool HoldsOpen(DesktopWindow window) => window.Kind is DocumentKind.Window or DocumentKind.Shell or DocumentKind.Panel;
 
     private sealed class App(LuaOwner owner)
     {
@@ -432,6 +435,6 @@ public sealed class AppWindows(
 
         public bool IsQuitting { get; set; }
 
-        public bool IsFinished => IsQuitting || (HadWindow && !Windows.Exists(window => window.Kind is DocumentKind.Window or DocumentKind.Panel));
+        public bool IsFinished => IsQuitting || (HadWindow && !Windows.Exists(HoldsOpen));
     }
 }

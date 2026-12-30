@@ -1,4 +1,6 @@
+using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Shells;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Windows;
@@ -208,6 +210,9 @@ public sealed class WindowManager
         window.Closed?.Invoke();
     }
 
+    /// <summary>Where in <see cref="Windows"/> to start drawing from. Nothing under a shell screen can be seen, the wallpaper included.</summary>
+    internal int FirstSeen => Math.Max(0, windows.FindLastIndex(window => window.IsScreen));
+
     /// <summary>How many of the windows are behind the alerts at the front, which a drawer goes under.</summary>
     internal int BehindAlerts => windows.FindLastIndex(window => !window.IsAlert) + 1;
 
@@ -226,15 +231,18 @@ public sealed class WindowManager
     }
 
     /// <summary>
-    /// Moves a window's corner to a point, as near as keeps it below the menu bar and leaves enough of its title bar on the
-    /// screen to move it again.
+    /// Moves a window's corner to a point, as near as keeps it clear of the system's bar and leaves enough of its title bar on the
+    /// screen to move it again. A shell screen stays where it is.
     /// </summary>
-    public void Move(DesktopWindow window, int x, int y, int screenWidth, int screenHeight)
+    public void Move(DesktopWindow window, int x, int y, DesktopRoom room)
     {
         ArgumentNullException.ThrowIfNull(window);
+        if (window.IsScreen)
+            return;
+        var inside = room.Inside;
         var shown = Math.Min(LeastShown, window.Area.Width);
-        x = Math.Clamp(x, shown - window.Area.Width, Math.Max(0, screenWidth - shown));
-        y = Math.Clamp(y, DesktopLook.MenuBarHeight, Math.Max(DesktopLook.MenuBarHeight, screenHeight - DesktopLook.TitleBarHeight));
+        x = Math.Clamp(x, shown - window.Area.Width, Math.Max(0, room.Width - shown));
+        y = Math.Clamp(y, inside.Y, Math.Max(inside.Y, inside.Bottom - DesktopLook.TitleBarHeight));
         NeedsDrawing |= (x, y) != (window.Area.X, window.Area.Y);
         window.Place(x, y);
     }
@@ -253,36 +261,44 @@ public sealed class WindowManager
 
     /// <summary>
     /// Gives a place to each window that hasn't one: the middle of the room above the panel, a step from the last. The panel stays
-    /// in the middle of the bottom, whatever size it is.
+    /// in the middle of the bottom, whatever size it is, and a shell screen keeps to the room there is.
     /// </summary>
-    public void PlaceNew(int screenWidth, int screenHeight)
+    public void PlaceNew(DesktopRoom room)
     {
+        var (left, top, screenWidth, _) = room.Inside;
+        var bottom = room.Inside.Bottom;
         if (Panel is { } panel && (!panel.IsPlaced || panel.View.NeedsDrawing))
         {
             panel.View.Fit(screenWidth - (PanelLift * 2));
-            panel.Place((screenWidth - panel.View.Width) / 2, screenHeight - PanelLift - panel.View.Height);
+            panel.Place((screenWidth - panel.View.Width) / 2, bottom - PanelLift - panel.View.Height);
         }
 
         // A window can still be moved under the panel. It only starts clear of it.
         if (Panel is { Area.IsEmpty: false } inTheWay)
-            screenHeight = inTheWay.Area.Y - PanelRoom;
-        if (!windows.Exists(window => window.IsPlaced))
+            bottom = inTheWay.Area.Y - PanelRoom;
+        if (!windows.Exists(window => window is { IsPlaced: true, IsScreen: false }))
             placed = 0;
 
+        Rect forScreens = new(left, top, screenWidth, Math.Max(0, bottom - top));
         foreach (var window in windows)
         {
+            if (window.IsScreen)
+            {
+                NeedsDrawing |= window.Fill(room.Screen, forScreens);
+                continue;
+            }
+
             if (window.IsPlaced)
                 continue;
 
             // An alert is in the middle, where it's looked for, and doesn't use up a step.
             var offset = window.IsAlert ? 0 : placed++ % StepsBeforeRepeating * Step;
             var (width, height) = window.FrameSize;
-            var top = DesktopLook.MenuBarHeight;
 
             // A window bigger than the screen keeps its title bar on it, so it can still be closed.
             window.Place(
                 Math.Max(0, Math.Min(((screenWidth - width) / 2) + offset, screenWidth - width)),
-                Math.Max(top, Math.Min(top + ((screenHeight - top - height) / 2) + offset, screenHeight - height)));
+                Math.Max(top, Math.Min(top + ((bottom - top - height) / 2) + offset, bottom - height)));
         }
     }
 

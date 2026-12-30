@@ -1,0 +1,23 @@
+-- A shell screen, used as a person would.
+
+test.case("The buttons, Enter, and the menu go through the cards, and around", function(app)
+  test.equal(app:text("caption"), "Prairie, at sunset")
+  app:press("next")
+  test.equal(app:text("caption"), "Harbour, at noon")
+  app:key("Enter")
+  test.equal(app:text("caption"), "City, at night")
+  app:key("Ctrl+N")
+  test.equal(app:text("caption"), "Prairie, at sunset")
+  app:press("previous")
+  test.equal(app:text("caption"), "City, at night")
+end)
+
+test.case("A window opens over it, and closing that comes back to it", function(app)
+  app:key("Ctrl+D")
+  test.equal(app:windows(), 2)
+  test.equal(app:text("place"), "Card 1 of 3")
+  app:key("Ctrl+W")
+  test.equal(app:windows(), 1)
+  app:press("next")
+  test.equal(app:text("caption"), "Harbour, at noon")
+end)

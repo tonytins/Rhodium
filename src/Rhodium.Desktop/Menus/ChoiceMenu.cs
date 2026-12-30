@@ -32,8 +32,9 @@ internal sealed class ChoiceMenu
     // Where the button that opened it went down, until it comes up.
     private (int X, int Y)? openedFrom;
 
+    /// <param name="inside">What the system's bar leaves of the screen.</param>
     /// <param name="heldAt">Where the mouse is, when its button is still down from opening this.</param>
-    public ChoiceMenu(DesktopWindow window, PopupControl popup, ITypeface typeface, (int Width, int Height) screen, (int X, int Y)? heldAt)
+    public ChoiceMenu(DesktopWindow window, PopupControl popup, ITypeface typeface, Rect inside, (int X, int Y)? heldAt)
     {
         Window = window;
         this.popup = popup;
@@ -46,19 +47,19 @@ internal sealed class ChoiceMenu
         var longest = 0;
         foreach (var item in items)
             longest = Math.Max(longest, typeface.Measure(item.Text, OpenMenu.TextSize));
-        var room = screen.Height - DesktopLook.MenuBarHeight - 1 - (OpenMenu.Ends * 2);
+        var room = inside.Height - 1 - (OpenMenu.Ends * 2);
         var rows = Math.Clamp(room / RowHeight, 1, Math.Min(MostRows, items.Count));
         var bar = rows < items.Count ? ScrollBar.Width : 0;
         var width = Math.Max(button.Width + Outside, Math.Min(MostWidth, OpenMenu.TextLeft + longest + OpenMenu.TextRight + bar));
-        width = Math.Min(width, screen.Width);
+        width = Math.Min(width, inside.Width);
         var height = (rows * RowHeight) + (OpenMenu.Ends * 2);
 
         // The chosen line is in the middle, unless it's near an end.
         var offset = Math.Clamp((Lit * RowHeight) - ((rows - 1) * RowHeight / 2), 0, (items.Count - rows) * RowHeight);
         var y = button.Y + ((button.Height - RowHeight) / 2) - (Lit * RowHeight) + offset - OpenMenu.Ends;
         Area = new Rect(
-            Math.Clamp(button.X - Outside, 0, screen.Width - width),
-            Math.Clamp(y, DesktopLook.MenuBarHeight, Math.Max(DesktopLook.MenuBarHeight, screen.Height - height - 1)),
+            Math.Clamp(button.X - Outside, inside.X, inside.Right - width),
+            Math.Clamp(y, inside.Y, Math.Max(inside.Y, inside.Bottom - height - 1)),
             width,
             height);
         Bar.Arrange(Inside, items.Count * RowHeight, Inside.Height, corner: default);

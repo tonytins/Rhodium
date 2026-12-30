@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A drawing that has the whole screen, over a strip that says what it is. The code draws it to fit. -->
+<Interface version="1">
+  <Shell style="strip"/>
+  <Style name="strip" theme="dark" backgroundColor="#14171E"/>
+
+  <String name="previous" table="1" key="previous"/>
+  <String name="next" table="1" key="next"/>
+  <String name="cards" table="1" key="cards"/>
+  <String name="about" table="1" key="about"/>
+
+  <Menu string="cards">
+    <MenuItem name="goPrevious" string="previous" shortcut="Ctrl+P"/>
+    <MenuItem name="goNext" string="next" shortcut="Ctrl+N"/>
+    <MenuSeparator/>
+    <MenuItem name="details" string="about" shortcut="Ctrl+D"/>
+  </Menu>
+
+  <Region name="card" x="0" y="0" right="0" bottom="48" frame="false"/>
+  <Text name="caption" x="18" right="230" bottom="15" style="heading" overflow="shorten"/>
+  <HStack right="18" bottom="11" width="190">
+    <Button name="previous" string="previous"/>
+    <Button name="next" string="next" default="true"/>
+  </HStack>
+</Interface>

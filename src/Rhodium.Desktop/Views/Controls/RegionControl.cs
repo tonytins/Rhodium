@@ -67,9 +67,17 @@ internal sealed class RegionControl(RegionElement element, IControlHost host) : 
         if (Area.IsEmpty)
             return;
         var now = (Inside.Width, Inside.Height);
-        if (size is { } known && known != now)
-            Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Resized) { Size = now });
+        var isNew = size is { } known && known != now;
         size = now;
+        if (isNew)
+            ReportSize();
+    }
+
+    /// <summary>Tells the app how big it is, unless it's hidden.</summary>
+    public void ReportSize()
+    {
+        if (size is { } now)
+            Host.Report(new ViewEvent(Element.Name!, ViewEventKind.Resized) { Size = now });
     }
 
     private void ReportPoint(ViewEventKind kind) =>

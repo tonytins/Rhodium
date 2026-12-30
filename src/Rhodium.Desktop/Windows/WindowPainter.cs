@@ -13,6 +13,12 @@ internal static class WindowPainter
 
     public static void Draw(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront, WindowButton? down)
     {
+        if (window.IsScreen)
+        {
+            DrawScreen(painter, look, window, isFront);
+            return;
+        }
+
         var area = window.Area;
         var corners = look.WindowCorners;
         painter.DrawShadow(area, isFront ? look.FrontShadow : look.BehindShadow);
@@ -29,6 +35,15 @@ internal static class WindowPainter
         painter.RoundCorners();
         if (!window.Grip.IsEmpty)
             DrawGrip(painter, look, window.Grip);
+    }
+
+    // It has no frame, so there's only what's behind its controls, which reaches under the system's bar and the panel.
+    private static void DrawScreen(IPainter painter, DesktopLook look, DesktopWindow window, bool isFront)
+    {
+        var style = window.View.Document.Window.Style;
+        var own = look.For(style);
+        painter.Fill(window.Area, Corners.Square, own.Background(style) is { } color ? new Paint(color) : own.WindowBody);
+        ViewPainter.Draw(painter, own, window.View, window.Content, isFront);
     }
 
     // Three lines across the corner, to take hold of.

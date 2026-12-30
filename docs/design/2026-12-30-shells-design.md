@@ -1,6 +1,6 @@
 # The 0.4 shell screens
 
-**Status:** agreed. **For:** 0.4. **Date:** 2026-12-30.
+**Status:** agreed, and phase 1 is built. **For:** 0.4, Vela. **Date:** 2026-12-30.
 
 0.4 lets the desktop be arranged in more than one way, gives an app the whole screen, and adds a lock screen. It also adds a way out
 when part of the desktop stops working. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says what 0.4
@@ -93,10 +93,10 @@ The main design has [the element](2026-12-27-rhodium-design.md#shell), and the t
 - **A shell screen goes in the app place** unless the system asked for a desktop. An app opens one as it does a window, with `foundation.ui.open`.
 - **Its menus** are in the bar in Dock. In Taskbar they're a row along the top of its own room.
 - **It counts as a window** for quitting: an app whose shell screen closes, with nothing else open, ends.
-- **Ctrl+W closes it,** and Alt+Tab goes between it and the windows, so it's never in the way.
+- **It takes its turn among the windows.** In front, it covers them. Alt+Tab goes between it and them, Ctrl+M minimizes it, and Ctrl+W closes it, so it's
+  never in the way.
 
-**Postcard** is a sample that uses it: one picture filling the screen, with a caption, and a menu to go to the next. It isn't built in, like
-Sampler.
+**Postcard** is a sample that uses it: a drawing filling the screen, with a caption, and a menu to go to the next. Like Sampler, it isn't built in.
 
 ### The desktop
 
@@ -184,6 +184,14 @@ Each leaves the project working on x64 and ARM64, with its tests passing, and is
 
 **Done when** Postcard fills the screen in QEMU, windows open over it, and it can be left and closed from the keyboard.
 
+**Built differently:**
+
+- **A shell screen is one of the windows,** in place of always being behind them. Behind them, it couldn't cover the screen while anything was
+  open. That also leaves nothing for `modal="true"` to do, or for a limit of one at a time, so there's neither.
+- **It has no sidebar,** as well as no toolbar.
+- **Its size is 0 until it's on a screen,** since only the screen knows. A region hears of it with `resized`, as it does in a window.
+- **What's under it isn't drawn,** the wallpaper included.
+
 ### Phase 2: The desktop, and the way out
 
 - The desktop place, `desktop="true"`, and Files' icons.
@@ -226,7 +234,3 @@ the same windows open.
   it does. It's worth it only if Files turns out to crash.
 - **More is drawn.** Icons over the wallpaper, and two bars' worth of controls, haven't been measured.
 - **Ctrl+Alt+Del may never arrive.** It hasn't been tried in QEMU yet, and the host computer can keep it. The system's menu is the other way in.
-
-## Still open
-
-- **What 0.4 is called.** The others are Orion, Carina, and Lyra.

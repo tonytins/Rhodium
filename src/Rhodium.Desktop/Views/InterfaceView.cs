@@ -384,11 +384,18 @@ public sealed class InterfaceView : IControlHost, ILayoutContents
         if ((width, height) == (Width, Height))
             return;
 
+        var hadNoSize = (Width, Height) == (0, 0);
         (Width, Height) = (width, height);
         Rearrange();
 
-        // A region has to hear of its new size even if nothing asks where it is.
+        // A region has to hear of its new size even if nothing asks where it is. A shell screen has none until it's on a screen, so
+        // its first is news as well.
         Areas();
+        if (hadNoSize)
+        {
+            foreach (var region in controls.OfType<RegionControl>())
+                region.ReportSize();
+        }
     }
 
     /// <summary>Whether a menu item has a check mark, by its name.</summary>

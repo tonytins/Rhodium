@@ -27,6 +27,9 @@ public enum DocumentKind
     /// <summary><c>&lt;Drawer&gt;</c>, which slides in from a side of the screen and is as tall as there's room for.</summary>
     Drawer,
 
+    /// <summary><c>&lt;Shell&gt;</c>, which has the whole screen and no frame.</summary>
+    Shell,
+
     /// <summary><c>&lt;StatusItem&gt;</c>, at the right of the menu bar. What's in the document opens under it.</summary>
     StatusItem,
 }
@@ -53,6 +56,9 @@ public sealed record DocumentWindow(int Width, int Height, bool IsResizable, int
 
     /// <summary>Where a drawer comes from.</summary>
     public DrawerEdge Edge { get; init; }
+
+    /// <summary>What a shell screen looks like behind its controls, or <see langword="null"/> for the system's own look.</summary>
+    public InterfaceStyle? Style { get; init; }
 
     /// <summary>What a status item shows in the menu bar, or <see langword="null"/> for anything else.</summary>
     public StatusFace? Status { get; init; }

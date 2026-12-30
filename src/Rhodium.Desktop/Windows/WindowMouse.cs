@@ -1,4 +1,4 @@
-using Rhodium.Desktop.Look;
+using Rhodium.Desktop.Shells;
 
 namespace Rhodium.Desktop.Windows;
 
@@ -6,7 +6,7 @@ namespace Rhodium.Desktop.Windows;
 /// What the mouse does to windows: raising, closing, minimizing, moving, and resizing them, and pressing what's in them. What it went
 /// down on has it until its button comes up, wherever it goes in between.
 /// </summary>
-internal sealed class WindowMouse(WindowManager windows, int screenWidth, int screenHeight)
+internal sealed class WindowMouse(WindowManager windows, DesktopRoom room)
 {
     private enum Grab
     {
@@ -104,7 +104,7 @@ internal sealed class WindowMouse(WindowManager windows, int screenWidth, int sc
                 isOnButton = isOn;
                 break;
             case Grab.Move:
-                windows.Move(window, x - held.X, y - held.Y, screenWidth, screenHeight);
+                windows.Move(window, x - held.X, y - held.Y, room);
                 break;
             case Grab.Resize:
                 windows.Resize(window, x + held.X - window.Content.X, y + held.Y - window.Content.Y);

@@ -143,7 +143,7 @@ public static class InterfaceReader
                         if (menus.Count > MostMenus)
                             throw new InterfaceException($"A document can have {MostMenus} menus.", menus[^1].Line);
                         break;
-                    case "Window" or "Panel" or "Drawer" or "StatusItem" when window is not null:
+                    case "Window" or "Panel" or "Drawer" or "Shell" or "StatusItem" when window is not null:
                         throw new InterfaceException($"A document is for one thing, so it can't have a <{element.Name}> too.", element.Line);
                     case "Window":
                         window = ReadWindow(child);
@@ -153,6 +153,9 @@ public static class InterfaceReader
                         break;
                     case "Drawer":
                         window = ReadDrawer(child);
+                        break;
+                    case "Shell":
+                        window = ReadShell(child);
                         break;
                     case "StatusItem":
                         window = ReadStatusItem(child);
@@ -176,10 +179,12 @@ public static class InterfaceReader
             CheckEditingShortcuts();
 
             if (window is null)
-                throw new InterfaceException("There's no <Window>, <Panel>, <Drawer>, or <StatusItem>.", xml.Root.Line);
+                throw new InterfaceException("There's no <Window>, <Panel>, <Drawer>, <Shell>, or <StatusItem>.", xml.Root.Line);
             CheckShelf(window.Kind, roots, menus);
             if (window.Kind is DocumentKind.Drawer or DocumentKind.StatusItem)
                 CheckOpening(window, roots, menus);
+            if (window.Kind == DocumentKind.Shell && roots.Find(root => root is StackElement { Kind: StackKind.Toolbar or StackKind.Sidebar }) is { } framed)
+                throw new InterfaceException("A <Shell> has no frame, so it can't have a <Toolbar> or a <Sidebar>.", framed.Line);
             return new InterfaceDocument(
                 window, roots, [.. elements.Select(element => element!)], menus, skipped, missingStrings);
         }
@@ -240,6 +245,17 @@ public static class InterfaceReader
             var edge = attributes.Choice("edge", DrawerEdge.Right, ("right", DrawerEdge.Right), ("left", DrawerEdge.Left));
             attributes.Finish();
             return new DocumentWindow(width, height, IsResizable: false, width, 1) { Kind = DocumentKind.Drawer, Edge = edge };
+        }
+
+        // It's as big as the screen it's on, whatever that is.
+        private DocumentWindow ReadShell(int index)
+        {
+            AttributeReader attributes = new(xml.Children[index], skipped);
+            RefuseContents(index);
+            RefusePlace(attributes, "It's as big as the screen", "width", "height");
+            var style = Style(attributes);
+            attributes.Finish();
+            return new DocumentWindow(0, 0, IsResizable: false, 0, 0) { Kind = DocumentKind.Shell, Style = style };
         }
 
         private DocumentWindow ReadStatusItem(int index)

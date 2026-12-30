@@ -5,6 +5,7 @@ using Rhodium.Desktop.Keyboard;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Notifications;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
@@ -37,6 +38,7 @@ public sealed class DesktopSession
 
     private readonly int width;
     private readonly int height;
+    private readonly DesktopRoom room;
     private readonly WindowManager windows;
     private DesktopLook look;
     private Picture? wallpaper;
@@ -88,6 +90,7 @@ public sealed class DesktopSession
         ArgumentNullException.ThrowIfNull(clipboard);
         this.width = width;
         this.height = height;
+        room = DesktopRoom.UnderMenuBar(width, height);
         this.windows = windows;
         this.look = look;
         this.dialogs = dialogs;
@@ -96,8 +99,8 @@ public sealed class DesktopSession
         this.vdb = vdb;
         this.openSettings = openSettings;
         menus = new MenuBar(dialogs.Typeface, new Rect(0, 0, width, height));
-        mouse = new WindowMouse(windows, width, height);
-        drawer = new OpenDrawer(width, height);
+        mouse = new WindowMouse(windows, room);
+        drawer = new OpenDrawer(room.Inside);
         this.notifications = notifications ?? new NotificationCenter();
         this.notifications.StartOver();
         bell = new BarMenu(dialogs.Text["notifications"], BarTitle.Bell, [])
@@ -247,12 +250,14 @@ public sealed class DesktopSession
     public void Draw(IPainter painter)
     {
         ArgumentNullException.ThrowIfNull(painter);
-        DrawBackdrop(painter);
+        var first = windows.FirstSeen;
+        if (first == windows.Windows.Count || !windows.Windows[first].IsScreen)
+            DrawBackdrop(painter);
 
         // A drawer is over the windows and under the alerts at the front. What's under a status item is part of the menu bar.
         var isUnderBar = drawer.Content is { Edge: null };
         var behind = windows.BehindAlerts;
-        for (var index = 0; index <= windows.Windows.Count; index++)
+        for (var index = first; index <= windows.Windows.Count; index++)
         {
             if (index == behind && !isUnderBar)
                 DrawerPainter.Draw(painter, look, drawer);
@@ -298,8 +303,7 @@ public sealed class DesktopSession
     private void DrawToast(IPainter painter, Notification toast)
     {
         const int Side = 10;
-        const int Top = DesktopLook.MenuBarHeight + 11;
-        Rect area = new(width - Side - CardPainter.Width, Top, CardPainter.Width, CardPainter.HeightOf(toast, hasMore: false, painter.Typeface));
+        Rect area = new(width - Side - CardPainter.Width, room.Inside.Y + 11, CardPainter.Width, CardPainter.HeightOf(toast, hasMore: false, painter.Typeface));
         painter.DrawShadow(area, look.FrontShadow);
         CardPainter.Draw(painter, look, area, toast, notifications.Describe(toast), more: null, isDown: false);
     }
@@ -412,7 +416,7 @@ public sealed class DesktopSession
     // New windows get a place, and the bar shows the front one's menus.
     private void KeepUp()
     {
-        windows.PlaceNew(width, height);
+        windows.PlaceNew(room);
         FollowDrawer();
         KeepUpItems();
         KeepUpChoices();
@@ -432,7 +436,7 @@ public sealed class DesktopSession
             if (window.View.TakeOpening() is not { } popup || !HasPopups(window) || !window.View.CanChooseIn(popup))
                 continue;
             var isHeld = wasButtonDown && popup.Area.Offset(window.Content.X, window.Content.Y).Contains(pointer.X, pointer.Y);
-            (choices, windows.NeedsDrawing) = (new ChoiceMenu(window, popup, dialogs.Typeface, (width, height), isHeld ? pointer : null), true);
+            (choices, windows.NeedsDrawing) = (new ChoiceMenu(window, popup, dialogs.Typeface, room.Inside, isHeld ? pointer : null), true);
         }
 
         if (choices is not null && (IsFinished || !HasPopups(choices.Window) || !choices.IsStillFor))
@@ -496,7 +500,7 @@ public sealed class DesktopSession
         if (wentDown)
         {
             LeavePanel();
-            menusHaveMouse = menus.IsOpen || y < DesktopLook.MenuBarHeight;
+            menusHaveMouse = menus.IsOpen || y < room.Top;
             drawerHasMouse = !menusHaveMouse && IsDrawerAt(x, y);
 
             // It closes once the click is over, so that the button that opened it finds it open, and closes it.
@@ -659,7 +663,7 @@ public sealed class DesktopSession
     // With Shift, the arrows change its size instead.
     private void MoveFront(KeyPress key)
     {
-        if (windows.Front is not { } window)
+        if (windows.Front is not { IsScreen: false } window)
             return;
 
         var (x, y) = key.Key switch
@@ -672,7 +676,7 @@ public sealed class DesktopSession
         if (key.Shift)
             windows.Resize(window, window.View.Width + x, window.View.Height + y);
         else
-            windows.Move(window, window.Area.X + x, window.Area.Y + y, width, height);
+            windows.Move(window, window.Area.X + x, window.Area.Y + y, room);
         window.Report();
     }
 }

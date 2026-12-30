@@ -152,7 +152,7 @@ ones in the window's document, and can have spaces, so they come last. An alert'
   line of a report is always Rhodium's own.
 - **Reading changes nothing.** The rest bring the window to the front, and close any menu or drawer that's open over it.
 - **A person comes first.** Nothing is used while someone there holds the mouse button down.
-- **Only apps' windows, alerts, and drawers can be reached.** Rhodium's own alerts and the dock aren't listed.
+- **Only apps' windows, shell screens, alerts, and drawers can be reached.** Rhodium's own alerts and the dock aren't listed.
 
 The words in a report are for reading, and can change. A program that needs one part of it should ask for a command of its own.
 

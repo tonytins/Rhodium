@@ -87,7 +87,7 @@ something over names where it came from.
 - The project is **Rhodium**. Namespaces start with `Rhodium`, and its apps' identifiers with `dev.tonytins.rhodium`.
 - Lua code reaches the system through a table called `foundation`, after Swift's Foundation. It isn't named for Rhodium, so a
   rename never breaks an app. Shared modules follow it, such as `foundation.args`.
-- Roundhouse and airo keep their names. Releases are named after nebulae: Orion for 0.1, Carina for 0.2, and Lyra for 0.3.
+- Roundhouse and airo keep their names. Releases are named after nebulae: Orion for 0.1, Carina for 0.2, Lyra for 0.3, and Vela for 0.4.
 
 ## The desktop's structure
 
@@ -180,7 +180,7 @@ system puts it in a place, and the place has the rules.
 | Place | Sits | Rules |
 | --- | --- | --- |
 | Desktop | Behind every window, over the wallpaper | One, belonging to the desktop app. What it doesn't paint shows the wallpaper |
-| App | Over the desktop. Behind windows, or with `modal="true"`, in front of its own app's | One at a time. A second is refused, naming the app that has it. It goes when its app does |
+| App | Among the windows, covering the ones behind it | It takes its turn in front as a window does, and goes when its app does |
 | Lock | Over everything, the system's bar and the panel included | The system's alone |
 
 - **Layout.** Its background covers the screen. Its controls are laid out in the room the shell leaves, such as between the menu
@@ -381,4 +381,3 @@ drawing code needs both. That leaves Rhodium with no desktop until 0.2.
 ## Still open
 
 - **What vdb is called.** It was named for VentureOS, and keeps the name for now.
-- **What 0.4 is called.**

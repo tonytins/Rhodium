@@ -171,7 +171,8 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `NotificationCenter` | Which notification shows, for how long, and which are kept |
 | `OpenDrawer` | Which drawer is open, or which status item's controls, how far it has slid, and when it has arrived |
 | `HistoryDrawer` | What the notification history shows, and how far it's scrolled |
-| `WindowManager` | Which windows are open or minimized, their order, where they are, which wait on an alert, the panel, the drawer, and status items |
+| `WindowManager` | Which windows and shell screens are open or minimized, their order, where they are, which wait on an alert, the panel, the drawer, and status items |
+| `DesktopRoom` | What the system's bar leaves of the screen, for whatever has to keep clear of it |
 | `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
 | `DesktopSession` | Whether the mouse is for the menus or the windows. It puts the others together |

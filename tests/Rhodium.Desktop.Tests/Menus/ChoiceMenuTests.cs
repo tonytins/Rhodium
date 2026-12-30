@@ -3,6 +3,7 @@ using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Windows;
 using Rhodium.Interface.Documents;
@@ -181,7 +182,7 @@ public sealed class ChoiceMenuTests
             [
                 () => window.View.SetItems(Popup, [new InterfaceItem(null, "New"), new InterfaceItem(null, "Newer")]),
                 () => { window.View.SetDisabled(Popup, true); },
-                () => { window.View.SetDisabled(Popup, false); windows.Move(window, 50, 50, 1000, 800); },
+                () => { window.View.SetDisabled(Popup, false); windows.Move(window, 50, 50, DesktopRoom.UnderMenuBar(1000, 800)); },
                 () => windows.Minimize(window),
                 () => { windows.Raise(window); Open("<Button name=\"b\" x=\"0\" y=\"0\" width=\"9\"/>"); },
                 () => { windows.Close(windows.Front!); windows.Close(window); },

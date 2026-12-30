@@ -156,6 +156,18 @@ public sealed class AppWindowsTests : IDisposable
     }
 
     [Fact]
+    public void AShellScreenKeepsItsAppOpenUntilItCloses()
+    {
+        Assert.True(Open("foundation.ui.open(\"main.uix\")", "<Interface><Shell/></Interface>"));
+        appWindows.Tick();
+        Assert.Single(apps.Running);
+
+        windows.Close(windows.Front!);
+        appWindows.Tick();
+        Assert.Empty(apps.Running);
+    }
+
+    [Fact]
     public void ClosingTheLastWindowEndsTheApp()
     {
         Open("""

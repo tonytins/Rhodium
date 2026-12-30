@@ -33,11 +33,14 @@ public sealed class DesktopWindow
     /// <summary>Whether it's a panel, which stays at the bottom of the screen with no frame, and is never in front.</summary>
     public bool IsPanel => Kind == DocumentKind.Panel;
 
-    /// <summary>What it opens as. Only a window has a frame, and a place among the others.</summary>
+    /// <summary>Whether it's a shell screen, which has the whole screen and no frame. It takes its turn in front as a window does.</summary>
+    public bool IsScreen => Kind == DocumentKind.Shell;
+
+    /// <summary>What it opens as. Only a window has a frame, and only a window or a shell screen has a place among the others.</summary>
     public DocumentKind Kind => View.Document.Window.Kind;
 
     /// <summary>Whether it can be minimized. An alert is there to be answered.</summary>
-    public bool CanMinimize => !IsAlert && Kind == DocumentKind.Window;
+    public bool CanMinimize => !IsAlert && Kind is DocumentKind.Window or DocumentKind.Shell;
 
     /// <summary>The app it belongs to, or <see langword="null"/> when it's the system's.</summary>
     public DesktopApp? App { get; init; }
@@ -71,7 +74,7 @@ public sealed class DesktopWindow
     public Rect Sidebar => Area with { Width = SidebarWidth };
 
     /// <summary>Where its interface goes. What the interface puts in the title bar and the sidebar is outside this.</summary>
-    public Rect Content => new(Area.X + SidebarWidth, Area.Y + BarHeight, View.Width, View.Height);
+    public Rect Content => IsScreen ? room : new(Area.X + SidebarWidth, Area.Y + BarHeight, View.Width, View.Height);
 
     /// <summary>The button that closes it, at the left of its title bar.</summary>
     public Rect CloseButton => ButtonAfter(0);
@@ -92,6 +95,9 @@ public sealed class DesktopWindow
         : default;
 
     private const int ButtonGap = 6;
+
+    // What a shell screen has for its controls, which is less than all of the screen.
+    private Rect room;
 
     private int BarHeight => InterfaceLayout.TitleBarHeight(View.Document);
 
@@ -132,6 +138,17 @@ public sealed class DesktopWindow
         var (width, height) = FrameSize;
         Area = new Rect(x, y, width, height);
         IsPlaced = true;
+    }
+
+    /// <summary>Gives a shell screen all of the screen, with its controls in the room there is.</summary>
+    /// <returns>Whether that's any different.</returns>
+    internal bool Fill(Rect screen, Rect inside)
+    {
+        if (IsPlaced && (Area, room) == (screen, inside))
+            return false;
+        (Area, room, IsPlaced) = (screen, inside, true);
+        View.Resize(inside.Width, inside.Height);
+        return true;
     }
 
     /// <summary>Makes its content a size, as near as the document allows.</summary>

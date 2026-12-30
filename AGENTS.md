@@ -40,7 +40,7 @@ the docs.
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours, the accent rule, and the wallpaper, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
-  undo, and the clipboard, `Windows/` the windows and alerts, `Menus/` the menu bar, `Drawers/` what
+  undo, and the clipboard, `Windows/` the windows, shell screens, and alerts, `Shells/` the room the system's bar leaves, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
   Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
@@ -58,7 +58,7 @@ the docs.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   `airo test` runs.
 - `samples/<Name>.rproj/` is laid out the same, for an app that isn't built in. Sampler shows every control, so a change to one
-  is looked at there. It's built in only when `RHODIUM_SAMPLES=1` is set.
+  is looked at there, and Postcard has the whole screen. They're built in only when `RHODIUM_SAMPLES=1` is set.
 - `tests/Rhodium.Common.Tests` covers `Rhodium.Common`, the XML and string tables, and `rootfs/system/`, and
   `tests/Rhodium.Desktop.Tests` the desktop and the documents. `tests/Rhodium.Airo.Tests` covers airo, with a sample project it
   writes itself, and runs the example in the guide to testing.
@@ -86,14 +86,14 @@ dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
 dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and apps/Dock.rproj, apps/Files.rproj, apps/Notes.rproj, apps/Settings.rproj, apps/Terminal.rproj
-dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj
+dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj   # and samples/Postcard.rproj
 (cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
 ./run.sh                                           # builds and boots x64; --headless for serial only, --vdb to send it apps
 ```
 
-- `RHODIUM_SAMPLES=1 ./run.sh` builds the samples in too: `desktop sampler`.
+- `RHODIUM_SAMPLES=1 ./run.sh` builds the samples in too: `desktop sampler`, or `desktop postcard`.
 - `developer.local`, in the root, makes a build that trusts the computers in it. Never release one, and never commit the file.
 - Lines the kernel writes to the serial port start with `[Rhodium]`, which tells them from Cosmos' own.
 - GitInfo warns that it can't find a remote called `origin` until the repository has one.

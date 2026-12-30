@@ -3,6 +3,7 @@ using Rhodium.Desktop;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
+using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Views;
 using Rhodium.Desktop.Views.Controls;
 using Rhodium.Desktop.Windows;
@@ -266,7 +267,7 @@ public sealed class DesktopSessionTests
         Assert.Equal(791, panel.Area.Bottom);
         Assert.True(window.Area.Bottom < panel.Area.Y);
 
-        windows.Move(window, panel.Area.X - 20, panel.Area.Y - 20, 1000, 800);
+        windows.Move(window, panel.Area.X - 20, panel.Area.Y - 20, DesktopRoom.UnderMenuBar(1000, 800));
         Click(panel.Area.X + 12, panel.Area.Y + 10);
 
         Assert.Equal(["Panel: One"], events);
@@ -530,7 +531,7 @@ public sealed class DesktopSessionTests
 
         // Clicking what's waiting, even its close button, only brings the alert back.
         windows.Raise(other);
-        windows.Move(window, 0, 100, 1000, 800);
+        windows.Move(window, 0, 100, DesktopRoom.UnderMenuBar(1000, 800));
         Click(window.Content.X + 2, window.Content.Y + 2);
         Assert.Equal([other, window, alert], windows.Windows);
         Click(window.CloseButton.X + 3, window.CloseButton.Y + 3);
@@ -707,7 +708,7 @@ public sealed class DesktopSessionTests
         var behind = OpenFor(App("A"), $"""<List name="list" x="0" y="0" right="0" bottom="0">{items}</List>""");
         var front = OpenFor(App("B"), "");
         Update();
-        windows.Move(front, 600, 400, 1000, 800);
+        windows.Move(front, 600, 400, DesktopRoom.UnderMenuBar(1000, 800));
         var list = (ItemsElement)behind.View.Document.Find("list")!;
         var before = behind.View.AreaOf(list, 0).Y;
 

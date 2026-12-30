@@ -1,5 +1,4 @@
 using Rhodium.Desktop.Drawing;
-using Rhodium.Desktop.Look;
 using Rhodium.Interface.Documents;
 
 namespace Rhodium.Desktop.Drawers;
@@ -7,12 +6,11 @@ namespace Rhodium.Desktop.Drawers;
 /// <summary>
 /// Decides what's open beside the windows, and where it has slid to. There's one at a time: opening another closes the first.
 /// </summary>
-internal sealed class OpenDrawer(int screenWidth, int screenHeight)
+/// <param name="room">What the system's bar leaves of the screen.</param>
+internal sealed class OpenDrawer(Rect room)
 {
     /// <summary>How long one takes to slide in, or away.</summary>
     public static readonly TimeSpan SlideTime = TimeSpan.FromSeconds(0.2);
-
-    private readonly Rect room = new(0, DesktopLook.MenuBarHeight, screenWidth, Math.Max(0, screenHeight - DesktopLook.MenuBarHeight));
 
     // How much of it is out, from 0 to 1.
     private double shown;

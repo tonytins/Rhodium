@@ -1,6 +1,6 @@
 # Rhodium's interface format
 
-An interface is an XML file ending in `.uix`: one window's size, menus, styles, and controls, or a drawer's. The system lays it out and draws it,
+An interface is an XML file ending in `.uix`: one window's size, menus, styles, and controls, or those of a drawer or the whole screen. The system lays it out and draws it,
 and the app's code says what it does. The document never says what's behind a button, and the code never says where one is.
 
 This is the spec, and it covers what Rhodium reads today. It's a draft until 1.0, so it can change with no way to open older
@@ -27,8 +27,8 @@ write a reader for it.
 
 - It's UTF-8, and well-formed XML with no `DOCTYPE`. The five standard entities, such as `&lt;`, work.
 - The root is `<Interface>`. Its `version` is `1`, and stays there while the format is a draft. A newer version is refused.
-- It's for one thing: a `<Window>`, or a [`<Panel>`](#panel-and-shelf), a [`<Drawer>`](#drawer), or a
-  [`<StatusItem>`](#statusitem) in its place. With a window goes up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
+- It's for one thing: a `<Window>`, or a [`<Panel>`](#panel-and-shelf), a [`<Drawer>`](#drawer), a
+  [`<Shell>`](#shell), or a [`<StatusItem>`](#statusitem) in its place. With a window goes up to one `<Toolbar>` and one `<Sidebar>`, any number of `<Style>`s, `<String>`s, and `<Pane>`s, up to 8 `<Menu>`s, and what goes in it, in any order.
 - Only stacks, forms, scrolls, tabs, toolbars, sidebars, panes, lists, grids, popups, swatches, and menus hold other elements. Text goes in attributes, never between
   tags.
 - Elements are drawn in the order they're written, with later ones on top.
@@ -97,6 +97,34 @@ A tall panel that slides in from the side of the screen, over the windows. It's 
 - **It closes** with Escape, Ctrl+W, or a click outside, which still does what it would have. Its app is told, and can't refuse.
 - **It has the keyboard while it's open,** and Tab stays inside it. If it has a field, the usual editing keys work there, and only
   its app's menu is in the menu bar when another app's window is in front.
+
+## `<Shell>`
+
+One interface that has the whole screen, with no frame, title bar, or shadow. It's for something that wants all of someone's attention, such
+as a game or a slide show.
+
+```xml
+<Interface version="1">
+  <Shell style="night"/>
+  <Style name="night" theme="dark" backgroundColor="#14171E"/>
+  <Region name="board" x="0" y="0" right="0" bottom="0" frame="false"/>
+</Interface>
+```
+
+| Attribute | Value |
+| --- | --- |
+| `style` | Its `backgroundColor` is what's behind the controls. Left out, that's what a window has. With `theme="dark"`, its controls are dark too |
+
+- **It covers the screen,** the part under the menu bar and the dock included. Its controls go in the room between those two, which is what `x`, `y`,
+  `right`, and `bottom` are measured from.
+- **It has no `width` or `height`,** so lay it out from its edges. A region [hears `resized`](#events) once it's on a screen, and again whenever
+  the room changes, such as when the dock comes or goes. Until the first of those, its size is 0.
+- **It takes its turn in front, as a window does.** Alt+Tab goes between it and the windows, and one that opens after it is over it. Ctrl+M minimizes it, and
+  Ctrl+W closes it. It can't be moved.
+- **The menu bar and the dock stay above it,** with its menus in the bar while it's in front. So there's always a way out.
+- **It can't have** a toolbar or a sidebar, which are parts of a window's frame.
+
+An app's shell screen counts as one of its windows: the app ends when the last of them closes.
 
 ## `<StatusItem>`
 
@@ -625,7 +653,7 @@ An event is a table with `name`, the control's, and `kind`:
 | `chosen` | Lists, grids, popups, swatches, tabs | Another item is chosen, or none | `index` and `item`, its name. Neither, when it's none |
 | `opened` | Lists, grids, shelves | An item was double-clicked, or had Enter pressed on it. On a shelf, one click does it | `index`, `item` |
 | `pressed`, `moved`, `released` | Regions | The mouse went down in it, moved while it was down, and came up | `x`, `y`, which can be outside it |
-| `resized` | Regions | The window gave it another size | `width`, `height` |
+| `resized` | Regions | The window, or the screen, gave it another size | `width`, `height` |
 
 **Only what a person does is an event.** What code changes isn't, so two controls can keep each other in step.
 
