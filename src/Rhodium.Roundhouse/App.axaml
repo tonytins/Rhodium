@@ -6,6 +6,7 @@
   <Application.Styles>
     <FluentTheme DensityStyle="Compact"/>
     <StyleInclude Source="avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"/>
+    <StyleInclude Source="avares://Roundhouse/Look/Parts.axaml"/>
     <StyleInclude Source="avares://Roundhouse/Look/Controls.axaml"/>
   </Application.Styles>
 </Application>

@@ -115,7 +115,7 @@ public sealed class TestingTests : IDisposable
         File.Delete(PathOf("Tests/opening.lua"));
         window.LookOutside();
         await Finish(window.TestAsync());
-        Assert.Equal("Dice has no tests.", window.Status);
+        Assert.Equal("Dice has no tests", window.Status);
     });
 
     [Fact]

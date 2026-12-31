@@ -523,6 +523,10 @@ public sealed partial class MainWindow : Window
     private void RefreshStatus()
     {
         var (words, isWarning) = StatusNow();
+
+        // What's read there comes from many places, some of which end their sentences. A line by itself has no full stop.
+        if (words.EndsWith('.') && !words.EndsWith("..", StringComparison.Ordinal) && !words.Contains(". ", StringComparison.Ordinal))
+            words = words[..^1];
         status.Text = words;
         status.Classes.Set("warning", isWarning);
         ToolTip.SetTip(status, words.Length > 0 ? words : null);
@@ -564,6 +568,11 @@ public sealed partial class MainWindow : Window
         if (e.Key == Key.F6)
         {
             MovePane(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1);
+            e.Handled = true;
+        }
+        else if (!parts.HasMenuBar && e is { Key: Key.F10, KeyModifiers: KeyModifiers.None })
+        {
+            menu.OpenFirst();
             e.Handled = true;
         }
         else if (!parts.HasMenuBar && menu.Run(e))

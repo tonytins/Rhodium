@@ -235,7 +235,7 @@ control with the keyboard comes first, then the buttons.
   covers of its own shadow is skipped. Text is kept once it's drawn.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.
-- **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Shell in the system's menu, goes back to the prompt with apps still
+- **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Command Shell in the system's menu, goes back to the prompt with apps still
   open.
 - **Closing a window** asks its app first, when someone does it. Quitting doesn't ask.
 - **What a popup opens** belongs to the session, not the window, since it can reach past the window's edge. It closes with its window, when

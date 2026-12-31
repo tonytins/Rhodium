@@ -49,6 +49,11 @@ internal sealed class WelcomeWindow : Window
         List.Classes.Add("rows");
         ScrollViewer.SetHorizontalScrollBarVisibility(List, ScrollBarVisibility.Disabled);
         AutomationProperties.SetName(List, Words.Of("recent"));
+        List.ContainerPrepared += (_, e) =>
+        {
+            var place = shown[e.Index].Place;
+            AutomationProperties.SetName(e.Container, $"{place.Name}, {WhereIs(place)}");
+        };
         List.SelectionChanged += (_, _) => Refresh();
         List.DoubleTapped += (_, e) =>
         {
@@ -198,6 +203,8 @@ internal sealed class WelcomeWindow : Window
         return new DockPanel { Children = { bar, inside } };
     }
 
+    private static string WhereIs(RecentPlace place) => place.IsThere ? place.Folder : Words.With("missingFrom", place.Folder);
+
     private static DockPanel RowFor(RecentPlace place)
     {
         AppIcon icon = new(18);
@@ -207,7 +214,7 @@ internal sealed class WelcomeWindow : Window
         DockPanel.SetDock(name, Dock.Left);
         TextBlock where = new()
         {
-            Text = place.IsThere ? place.Folder : Words.With("missingFrom", place.Folder),
+            Text = WhereIs(place),
             TextAlignment = TextAlignment.Right,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center,

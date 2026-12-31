@@ -82,6 +82,9 @@ public sealed partial class MainWindow
             new MenuCommand(Words.Of("fit"), () => canvas.Zoom(isFit: true), FileCommands.With(Key.D9), IsDrawn, () => Canvas.IsFit),
             new MenuCommand(Words.Of("fullSize"), () => canvas.Zoom(isFit: false), FileCommands.With(Key.D0), IsDrawn, () => !Canvas.IsFit),
             new MenuSeparator(),
+            new MenuCommand(Words.Of("nextPane"), () => MovePane(1), new KeyGesture(Key.F6)),
+            new MenuCommand(Words.Of("previousPane"), () => MovePane(-1), new KeyGesture(Key.F6, KeyModifiers.Shift)),
+            new MenuSeparator(),
             .. CanvasOptions.Screens.Select(screen => new MenuCommand(CanvasPane.NameOf(screen), () => canvas.Look(canvas.Options with { Screen = screen }), null,
                 () => Open?.Reading is { } reading && reading.Document.Window.Kind != DocumentKind.Window, () => canvas.Options.Screen == screen)),
         ];

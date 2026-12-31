@@ -50,10 +50,16 @@ internal static class Skin
             ["Pane"] = Solid(look.Pane),
             ["Sidebar"] = Solid(look.Sidebar),
             ["Line"] = Solid(look.Line),
+            ["WindowEdge"] = Solid(look.WindowEdge),
+            ["ShapeEdge"] = Solid(look.ShapeEdge),
+            ["Track"] = Solid(look.Track),
+            ["TrackEdge"] = Solid(look.TrackEdge),
+            ["ThumbFace"] = Across(Tint(look.Thumb.Left), Tint(look.Thumb.Right), new RelativePoint(1, 0, RelativeUnit.Relative)),
+            ["ThumbFaceAcross"] = Across(Tint(look.Thumb.Left), Tint(look.Thumb.Right), new RelativePoint(0, 1, RelativeUnit.Relative)),
+            ["ThumbEdge"] = Solid(look.Thumb.Edge),
             ["CanvasBack"] = Solid(look.Backdrop),
             ["ChosenLine"] = Solid(look.Role(ColorRole.Selection)),
             ["MistakeLine"] = isDark ? Solid(look.Role(ColorRole.Selection)) : Solid(look.Box),
-            ["TextSelection"] = new SolidColorBrush(Tint(look.Accent.Middle), 0.3),
 
             ["Element"] = isDark ? Hex(0xE3A3D6) : Hex(0x7A2E6E),
             ["Value"] = Solid(look.Role(ColorRole.Good)),
@@ -91,6 +97,13 @@ internal static class Skin
     private static SolidColorBrush Solid(Interface.Color color) => new(Tint(color));
 
     private static SolidColorBrush Hex(int color) => new(Avalonia.Media.Color.FromUInt32(0xFF000000 | (uint)color));
+
+    private static LinearGradientBrush Across(Avalonia.Media.Color from, Avalonia.Media.Color to, RelativePoint end) => new()
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = end,
+        GradientStops = { new GradientStop(from, 0), new GradientStop(to, 1) },
+    };
 
     private static LinearGradientBrush Gradient(int top, int middle, int bottom) =>
         Gradient(Hex(top).Color, Hex(middle).Color, Hex(bottom).Color);

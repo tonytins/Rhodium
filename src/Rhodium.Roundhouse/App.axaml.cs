@@ -18,6 +18,7 @@ public sealed class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        Menus.MenuLetters.Listen();
         Resources.MergedDictionaries.Add(Skin.Make());
 
         // What's Avalonia's own, such as a menu, has the same accent.

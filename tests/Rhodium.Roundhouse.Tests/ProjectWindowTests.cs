@@ -115,7 +115,7 @@ public sealed class ProjectWindowTests : IDisposable
         window.LookOutside();
         Assert.Contains("rolls.lua", window.Files.Shown);
         Assert.Equal("main.uix in Rolls", window.ShownTitle);
-        Assert.Equal("Info.xml was changed outside Roundhouse.", window.Status);
+        Assert.Equal("Info.xml was changed outside Roundhouse", window.Status);
     });
 
     [Fact]

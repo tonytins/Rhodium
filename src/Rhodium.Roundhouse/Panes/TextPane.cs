@@ -67,7 +67,6 @@ public sealed class TextPane : Border
             [!BorderBrushProperty] = new DynamicResourceExtension("AccentLine"),
         });
         Editor.TextArea.SelectionCornerRadius = 0;
-        Editor.TextArea.SelectionForeground = null;
         Editor.TextArea.SelectionBorder = null;
 
         marked = new MarkedLines(this);
@@ -197,7 +196,6 @@ public sealed class TextPane : Border
         Editor.Background = Brushes.Transparent;
         Editor.Foreground = Skin.Brush(this, "Ink");
         Editor.LineNumbersForeground = Skin.Brush(this, "QuietInk");
-        Editor.TextArea.SelectionBrush = Skin.Brush(this, "TextSelection");
         Editor.TextArea.CaretBrush = Skin.Brush(this, "Ink");
         Editor.TextArea.TextView.Redraw();
     }

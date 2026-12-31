@@ -2,6 +2,7 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:bars="using:Rhodium.Roundhouse.TitleBars"
+        xmlns:editing="using:AvaloniaEdit.Editing"
         xmlns:look="using:Rhodium.Roundhouse.Look">
   <Styles.Resources>
     <!--
@@ -160,6 +161,16 @@
     <Setter Property="Background" Value="{DynamicResource ChosenEdge}"/>
   </Style>
 
+  <!-- What's selected in the text wears the accent while it has the keyboard, as in a list. -->
+  <Style Selector="editing|TextArea">
+    <Setter Property="SelectionBrush" Value="{DynamicResource ChosenBehindEdge}"/>
+    <Setter Property="SelectionForeground" Value="{DynamicResource ChosenBehindInk}"/>
+  </Style>
+  <Style Selector="Window:not(.behind) editing|TextArea:focus">
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentLine}"/>
+    <Setter Property="SelectionForeground" Value="{DynamicResource ChosenInk}"/>
+  </Style>
+
   <!-- A field in a form. -->
   <Style Selector="TextBox.field">
     <Setter Property="MinHeight" Value="27"/>
@@ -169,9 +180,9 @@
     <Setter Property="FontSize" Value="13"/>
     <Setter Property="CornerRadius" Value="4"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-    <Setter Property="PlaceholderForeground" Value="{DynamicResource SecondaryInk}"/>
-    <Setter Property="SelectionBrush" Value="{DynamicResource TextSelection}"/>
-    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Ink}"/>
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource QuietInk}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource AccentLine}"/>
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource ChosenInk}"/>
   </Style>
   <Style Selector="TextBox.field /template/ Border#PART_BorderElement">
     <Setter Property="MinHeight" Value="0"/>
@@ -208,11 +219,9 @@
     <Setter Property="Background" Value="{DynamicResource KeyDisabledFace}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource KeyDisabledEdge}"/>
   </Style>
+  <!-- As far from the one under it as in any form. -->
   <Style Selector="CheckBox.field">
     <Setter Property="MinHeight" Value="22"/>
-    <Setter Property="Padding" Value="6,0,0,0"/>
-    <Setter Property="FontSize" Value="13"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style Selector="TextBlock.name:disabled">
     <Setter Property="Foreground" Value="{DynamicResource QuietInk}"/>

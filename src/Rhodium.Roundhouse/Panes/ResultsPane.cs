@@ -48,6 +48,7 @@ public sealed class ResultsPane : Border
         ScrollViewer.SetHorizontalScrollBarVisibility(List, ScrollBarVisibility.Disabled);
         List.Classes.Add("rows");
         List.Classes.Add("results");
+        List.ContainerPrepared += (_, e) => AutomationProperties.SetName(e.Container, NameOf(lines[e.Index]));
         List.SelectionChanged += (_, _) => Choose();
 
         // The one that's chosen can be gone back to.
@@ -136,6 +137,12 @@ public sealed class ResultsPane : Border
     {
         if (List.SelectedItem is ResultLine line)
             Chose?.Invoke(line);
+    }
+
+    private static string NameOf(ResultLine line)
+    {
+        var said = line.Kind == ResultKind.FailedTest ? $"{line.Heading}, {line.Words}" : line.Words;
+        return line.Place is { } at ? $"{said}, {Words.With("fileLine", at.Name, $"{at.Line}")}" : said;
     }
 
     private static DockPanel RowFor(ResultLine line)

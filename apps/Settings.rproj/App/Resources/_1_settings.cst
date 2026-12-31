@@ -7,7 +7,7 @@ desktop ^Desktop^
 clock ^Clock^
 developer ^Developer^
 about ^About^
-lasts ^Settings last until Rhodium restarts.^
+lasts ^Settings last until Rhodium restarts^
 
 // Appearance.
 theme ^Theme^
@@ -60,7 +60,7 @@ clockNotSet ^The hardware clock isn't set^
 letConnect ^Let computers connect^
 listening ^Listening at %s, port %s^
 noAddress ^Listening, with no network address yet^
-notListening ^No computer can connect.^
+notListening ^No computer can connect^
 trusted ^Trusted computers^
 noneTrusted ^No computer is trusted^
 whatTrustMeans ^A trusted computer can install any app and use it, with everything the app can reach.^

@@ -14,19 +14,19 @@ test.case("Deletes without asking, and brings it back where it was", function(ap
   app:choose("notes", "Two")
   app:press("delete")
   test.equal(app:windows(), 1)
-  test.equal(app:text("says"), "Deleted Two.")
+  test.equal(app:text("says"), "Deleted Two")
   test.equal(app:chosen("notes"), "One")
   test.equal(app:read(FOLDER .. "Two.txt"), nil)
 
   -- Looking at another isn't changing anything.
   app:choose("notes", "Three")
-  test.equal(app:text("says"), "Deleted Two.")
+  test.equal(app:text("says"), "Deleted Two")
   app:press("undo")
   test.equal(table.concat(app:items("notes"), ","), "Three,Two,One")
   test.equal(app:chosen("notes"), "Two")
   test.equal(app:read(FOLDER .. "Two.txt"), "Two")
   test.expect(app:disabled("undo"))
-  test.equal(app:text("says"), "Notes last until Rhodium restarts.")
+  test.equal(app:text("says"), "Notes last until Rhodium restarts")
 end)
 
 test.case("Once something else is typed, it's gone", function(app)

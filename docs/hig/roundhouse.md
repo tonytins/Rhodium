@@ -40,6 +40,8 @@ menus, but on macOS About and Quit are in the app's own.
 - **Give code the room to itself.** With Lua open, there's no canvas, inspector, or palette, and the outline lists its functions or tests.
 - **Take room for tests only when one fails.** Passing is a line on the status line. A failure opens a list under the open file, and choosing one goes to its
   line. What an app prints on Rhodium goes in the same place.
+- **Go between panes with F6,** and back with Shift+F6, since Tab is typed in the text.
+- **Name every control and row for the computer's screen reader,** by what someone would call it: `Button, clear`.
 - **Save as people go.** There's nothing to say about it unless a file couldn't be saved.
 - **Share files with coding agents.** What one changes shows at once, is said on the status line, and is one undo.
 

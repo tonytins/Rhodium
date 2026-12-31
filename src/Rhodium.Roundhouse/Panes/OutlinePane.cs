@@ -34,6 +34,11 @@ public sealed class OutlinePane : DockPanel
         ScrollViewer.SetHorizontalScrollBarVisibility(List, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         List.Classes.Add("rows");
         AutomationProperties.SetName(List, Words.Of("outline"));
+        List.ContainerPrepared += (_, e) =>
+        {
+            var row = rows[e.Index];
+            AutomationProperties.SetName(e.Container, row.Detail.Length > 0 ? $"{row.Kind}, {row.Detail.ReplaceLineEndings(" ")}" : row.Kind);
+        };
         List.SelectionChanged += (_, _) =>
         {
             if (!isFollowing && List.SelectedItem is OutlineRow row)

@@ -107,7 +107,7 @@ test.case("Leaves alone what it can't show", function(app)
   test.equal(app:text("says"), "bytes isn't text")
   app:press("new")
   test.expect(not app:disabled("text"))
-  test.equal(app:text("says"), "Notes last until Rhodium restarts.")
+  test.equal(app:text("says"), "Notes last until Rhodium restarts")
 end)
 
 test.case("Keeps what can't be saved, says so, and asks before losing it", function(app)

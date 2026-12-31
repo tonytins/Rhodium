@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 
@@ -45,6 +46,7 @@ public sealed class AppMenu(IReadOnlyList<MenuGroup> menus)
 {
     // What each item made has to follow.
     private readonly List<Action> refreshers = [];
+    private Menu? row;
 
     public IReadOnlyList<MenuGroup> Menus { get; } = menus;
 
@@ -61,11 +63,21 @@ public sealed class AppMenu(IReadOnlyList<MenuGroup> menus)
     /// <summary>The menus as a row in the window.</summary>
     public Menu MakeRow()
     {
-        Menu menu = new();
+        Menu menu = row = new();
+        AutomationProperties.SetName(menu, Words.Of("menus"));
         foreach (var group in Menus)
             menu.Items.Add(Item(group));
         Refresh();
         return menu;
+    }
+
+    /// <summary>Opens the first menu of the row, ready for the arrow keys.</summary>
+    public void OpenFirst()
+    {
+        if (row?.Items is not [MenuItem first, ..])
+            return;
+        first.Focus(NavigationMethod.Tab);
+        first.Open();
     }
 
     /// <summary>Brings every item up to date with what can be chosen, and what's on.</summary>

@@ -133,7 +133,7 @@ public sealed class InfoPane : ScrollViewer
         TextBlock detail = new() { Text = reaches, VerticalAlignment = VerticalAlignment.Center, [!TextBlock.ForegroundProperty] = new DynamicResourceExtension("SecondaryInk") };
         AutomationProperties.SetHelpText(row.Control, reaches);
         Grid.SetColumn(detail, 1);
-        form.AddRow(heading, new Grid { ColumnDefinitions = new ColumnDefinitions("94,*"), Children = { row.Control, detail } });
+        form.AddRow(heading, new Grid { ColumnDefinitions = new ColumnDefinitions("134,*"), Children = { row.Control, detail } });
     }
 
     private void AddFlag(string? heading, string attribute, string words)

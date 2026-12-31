@@ -15,8 +15,8 @@ numbered ^%s %s^
 hint ^A note is called by its first line.^
 
 // The line at the bottom.
-lasts ^Notes last until Rhodium restarts.^
-deleted ^Deleted %s.^
+lasts ^Notes last until Rhodium restarts^
+deleted ^Deleted %s^
 notSaved ^%s isn't saved: %s^
 notDeleted ^%s couldn't be deleted: %s^
 notRead ^%s can't be read: %s^

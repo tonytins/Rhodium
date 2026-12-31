@@ -38,7 +38,6 @@
   <Style name="note" textColor="secondaryText" fontSize="caption"/>
   <Style name="problem" textColor="warning" fontSize="caption"/>
   <Style name="big" fontSize="largeTitle"/>
-  <Style name="heading" fontSize="title"/>
 
   <Sidebar width="132">
     <List name="pages">

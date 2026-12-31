@@ -153,7 +153,7 @@ public sealed class MainWindowTests : IDisposable
     {
         Assert.False(await bench.Work.OpenAsync(Path.Combine(folder.Path, "none.uix")));
 
-        Assert.Equal("none.uix couldn't be opened: it isn't there.", window.Status);
+        Assert.Equal("none.uix couldn't be opened: it isn't there", window.Status);
         Assert.Equal(path, window.Open!.File.Path);
     });
 
@@ -227,7 +227,7 @@ public sealed class MainWindowTests : IDisposable
     {
         bench.Work.Report(new InvalidOperationException("Test."));
 
-        Assert.Contains("Test.", window.Status, StringComparison.Ordinal);
+        Assert.EndsWith(": Test", window.Status, StringComparison.Ordinal);
         Assert.True(window.IsVisible);
     });
 

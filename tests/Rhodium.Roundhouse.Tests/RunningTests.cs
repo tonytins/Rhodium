@@ -56,7 +56,7 @@ public sealed class RunningTests : IDisposable
         await Until(() => window.Pairing is not null);
         Press(window.Pairing!, key);
         await Until(() => running.IsCompleted);
-        Assert.Equal(("Dice wasn't sent.", "Run"), (window.Status, Says(window.Run)));
+        Assert.Equal(("Dice wasn't sent", "Run"), (window.Status, Says(window.Run)));
         Assert.Empty(rhodium.Launched);
         Assert.Empty(rhodium.Access.Computers);
     });
@@ -70,7 +70,7 @@ public sealed class RunningTests : IDisposable
         Click(window.Pairing!.Pair);
         Press(window.Pairing, Key.Escape);
         await Until(() => running.IsCompleted);
-        Assert.Equal("Dice wasn't sent.", window.Status);
+        Assert.Equal("Dice wasn't sent", window.Status);
         Assert.Empty(rhodium.Access.Computers);
     });
 
