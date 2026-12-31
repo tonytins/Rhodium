@@ -17,6 +17,7 @@ the docs.
 | What Rhodium is, and why | [The design](docs/design/2026-12-27-rhodium-design.md) |
 | How it works now | [docs/architecture.md](docs/architecture.md) |
 | What comes next | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| What's already known to be wrong | [docs/known-issues.md](docs/known-issues.md) |
 | The interface format | [docs/interface/README.md](docs/interface/README.md), the spec |
 | Sending apps to a running system | [docs/vdb/README.md](docs/vdb/README.md), and [its protocol](docs/vdb/protocol.md) |
 | An app, or its tests | [docs/airo/testing.md](docs/airo/testing.md) |
@@ -322,6 +323,7 @@ Describe only what works today. Plans belong in the roadmap and the designs.
 - [docs/ROADMAP.md](docs/ROADMAP.md): tick what landed. Leave scope to Tony Bark.
 - [docs/architecture.md](docs/architecture.md): a boot step, a boundary, where something is kept, or how parts depend on each
   other.
+- [docs/known-issues.md](docs/known-issues.md): a problem that outlasts the work that found it, and one that's settled. It says how to write one.
 - `docs/design/`: a design's status when it's built or changed.
 - [README.md](README.md) when what a visitor would see or do changes.
 - [docs/airo/](docs/airo/README.md): what airo's commands do, and what an app's tests can call.
@@ -334,7 +336,7 @@ Describe only what works today. Plans belong in the roadmap and the designs.
 A changelog and a review checklist join this list with what they describe.
 
 State breaking changes, new dependencies, and anything you couldn't check in the commit message. If you notice a risk
-outside your task, report it rather than fixing it quietly.
+outside your task, report it rather than fixing it quietly, and suggest it for the known issues.
 
 ## Personal configuration
 

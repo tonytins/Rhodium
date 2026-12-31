@@ -9,6 +9,7 @@
 | [vdb](vdb/README.md) | Sending an app to a running Rhodium, and what trusting a computer means |
 | [The vdb/2 protocol](vdb/protocol.md) | What vdb and Rhodium say to each other |
 | [Roadmap](ROADMAP.md) | What each release is for, and where things stand |
+| [Known issues](known-issues.md) | What's wrong, slow, or not to be relied on yet |
 | [Designs](design/README.md) | Decisions, written before a larger change is built |
 
 The design language and the guides to writing apps arrive with the code they describe.
