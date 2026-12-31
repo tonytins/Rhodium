@@ -86,5 +86,6 @@ trustComputerWhy ^It could install any app and use it, with everything the app c
 trust ^Trust^
 dontTrust ^Don't Trust^
 computerConnected ^%s is connected^
+computerConnectedTwice ^%s is connected twice^
 disconnect ^Disconnect^
 developerSettings ^Developer Settings^

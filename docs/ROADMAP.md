@@ -27,7 +27,7 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 - [x] Phase 1: The guidelines and mockups. How Rhodium looks and behaves, drafted, with every window tried.
 - [x] Phase 2: The canvas. Opening an interface, seeing it as Rhodium draws it, and changing its text.
 - [x] Phase 3: The designer. Adding, placing, and changing what's in an interface by hand.
-- [ ] Phase 4: Projects. Making an app, testing it, and running it on Rhodium.
+- [x] Phase 4: Projects. Making an app, testing it, and running it on Rhodium.
 - [ ] Phase 5: The finish. The Human Interface Guidelines, the look checked against them, and packages.
 
 ## Built: 0.4, Shell screens
@@ -83,7 +83,6 @@ what the last two did.
 
 These are the plan's. What's wrong with the system itself is in [the known issues](known-issues.md).
 
-- **No testing or running from Roundhouse until 0.5 is done.** Roundhouse makes an app and works on its files. Testing and running it is still airo's and vdb's.
 - **Nothing outlasts a restart** until 0.7, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
 - **One person's evenings.** Nobody else reviews or tests it.

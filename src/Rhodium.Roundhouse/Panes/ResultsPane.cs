@@ -12,7 +12,7 @@ using Rhodium.Roundhouse.Testing;
 
 namespace Rhodium.Roundhouse.Panes;
 
-/// <summary>What came of testing the app, under whatever is open. It's only there when there's something to look at.</summary>
+/// <summary>What came of testing the app, or what it printed on Rhodium, under whatever is open. It's only there when there's something to look at.</summary>
 public sealed class ResultsPane : Border
 {
     private const double Tallest = 160;
@@ -48,7 +48,6 @@ public sealed class ResultsPane : Border
         ScrollViewer.SetHorizontalScrollBarVisibility(List, ScrollBarVisibility.Disabled);
         List.Classes.Add("rows");
         List.Classes.Add("results");
-        AutomationProperties.SetName(List, Words.Of("failedTests"));
         List.SelectionChanged += (_, _) => Choose();
 
         // The one that's chosen can be gone back to.
@@ -99,8 +98,22 @@ public sealed class ResultsPane : Border
         ArgumentNullException.ThrowIfNull(shown);
         header.Text = heading;
         if (!ReferenceEquals(lines, shown))
+        {
             List.ItemsSource = lines = shown;
+            AutomationProperties.SetName(List, shown is [{ Kind: ResultKind.FailedTest }, ..] ? Words.Of("failedTests") : Words.Of("printed"));
+        }
+
         IsVisible = true;
+    }
+
+    /// <summary>Adds lines, and stays at the last of them for someone who was there.</summary>
+    public void KeepAtEnd(Action add)
+    {
+        ArgumentNullException.ThrowIfNull(add);
+        var isAtEnd = List.SelectedIndex < 0 && (List.Scroll is not { } scroll || scroll.Offset.Y >= scroll.Extent.Height - scroll.Viewport.Height - 4);
+        add();
+        if (isAtEnd && IsVisible && lines.Count > 0)
+            List.ScrollIntoView(lines.Count - 1);
     }
 
     /// <summary>Gives the list the keyboard.</summary>
@@ -130,6 +143,14 @@ public sealed class ResultsPane : Border
         TextBlock place = new() { Text = line.Place is { } at ? Words.With("fileLine", at.Name, $"{at.Line}") : "", Margin = new Thickness(12, 0, 0, 0) };
         place.Classes.Add("detail");
         DockPanel.SetDock(place, Dock.Right);
+        if (line.Kind != ResultKind.FailedTest)
+        {
+            // Its own words, so they're as they were written.
+            TextBlock said = new() { Text = line.Words, TextWrapping = TextWrapping.Wrap, FontFamily = TextPane.Face, FontSize = 12, LineHeight = 18, FontFeatures = [FontFeature.Parse("-liga"), FontFeature.Parse("-calt")] };
+            said.Classes.Set("error", line.Kind == ResultKind.Error);
+            return new DockPanel { Margin = new Thickness(0, 1), Children = { place, said } };
+        }
+
         DockPanel top = new() { Children = { place, new StrongText { Text = line.Heading, TextTrimming = TextTrimming.CharacterEllipsis } } };
         DockPanel.SetDock(top, Dock.Top);
         TextBlock why = new() { Text = line.Words, TextWrapping = TextWrapping.Wrap };

@@ -37,6 +37,7 @@ project ^Project^
 
 // The bar's buttons, which are in the Project menu too.
 test ^Test^
+run ^Run^
 stop ^Stop^
 
 // The window's own buttons, where Roundhouse draws them.
@@ -118,6 +119,37 @@ testsFailed ^%s passed, %s failed^
 beforeChange ^%s, before the last change^
 noTests ^%s has no tests.^
 testsNotRun ^The tests couldn't be run: %s.^
+
+// Running it on Rhodium. "Before the last change" goes after the second and the third as well.
+connecting ^Connecting to Rhodium^
+sending ^Sending %s^
+openedOnRhodium ^%s opened on Rhodium^
+notOpenedOnRhodium ^%s didn't open on Rhodium^
+notSent ^%s wasn't sent.^
+notBuilt ^%s couldn't be built: %s.^
+notSendable ^%s can't be sent: %s.^
+appTooBig ^%s can't be sent. An app has at most %s files, and %s MiB.^
+noAnswer ^Rhodium didn't answer at this computer, port %s. Its desktop has to be showing, with vdb on.^
+notRhodium ^What answered at this computer, port %s, isn't a Rhodium that Roundhouse knows.^
+rhodiumRefused ^Rhodium refused: %s.^
+rhodiumEnded ^Rhodium ended the connection: %s.^
+rhodiumSilent ^Rhodium stopped answering.^
+connectionBroke ^The connection to Rhodium ended.^
+tampered ^What arrived couldn't be opened, so the connection was ended.^
+notPaired ^Rhodium doesn't trust this computer.^
+keyDamaged ^%s doesn't hold a key.^
+keysNotRead ^%s couldn't be read: %s.^
+keysNotKept ^%s couldn't be written: %s.^
+printed ^Printed^
+linesLeftOut ^(%s lines came too fast to send.)^
+
+// Pairing, the first time something is run on a Rhodium.
+pair ^Pair^
+sameCode ^Does Rhodium show %s?^
+otherCode ^If it shows another code, something may be in between.^
+dontPair ^Don't Pair^
+waitingForTrust ^Waiting for Trust on Rhodium^
+thisCode ^This computer's code is %s.^
 
 // The tests that failed. The first three name a test, and the last is where to look.
 inDock ^%s, in Dock^

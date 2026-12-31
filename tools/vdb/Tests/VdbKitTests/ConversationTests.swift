@@ -24,7 +24,7 @@ struct ConversationTests {
     @Test func installing() throws {
         let recording = try Recording(named: "install")
         var printed: [String] = []
-        let client = try recording.client { printed.append($0) }
+        let client = try recording.client { text, app in printed.append((app.map { "\($0): " } ?? "") + text) }
         let info = "<App version=\"1\"><Info identifier=\"dev.example.dice\" name=\"Dice\"/></App>\n"
 
         try client.connect(knownKey: VdbKeyPair(hex: recording.facts["rhodium"] ?? "")?.publicKey)
@@ -49,14 +49,14 @@ struct ConversationTests {
         let recording = try Recording(named: "use")
         recording.isTrickling = aByteAtATime
         var printed: [String] = []
-        let client = try recording.client { printed.append($0) }
+        let client = try recording.client { text, app in printed.append((app.map { "\($0): " } ?? "") + text) }
 
         try client.connect(knownKey: VdbKeyPair(hex: recording.facts["rhodium"] ?? "")?.publicKey)
-        #expect(client.features == ["install", "launch", "log", "windows", "fill"])
-        try client.log()
+        #expect(client.features == ["install", "launch", "log", "listen", "windows", "fill"])
+        try client.listen()
         let windows = String(decoding: try client.ask("windows"), as: UTF8.self)
         #expect(windows == (1...900).map { "window \($0) \"Café \($0)\"\n" }.joined())
-        #expect(printed == ["six"])
+        #expect(printed == ["dev.example.dice: six", "Dice closed"])
 
         // Neither of these is sent.
         #expect(throws: VdbError.tooOld("dance")) { try client.ask("dance") }
@@ -193,7 +193,7 @@ private final class Recording: ByteTransport {
 
     var answers: Int { lines.filter { if case .heard = $0 { true } else { false } }.count }
 
-    func client(output: @escaping (String) -> Void = { _ in }) throws -> VdbClient {
+    func client(output: @escaping (String, String?) -> Void = { _, _ in }) throws -> VdbClient {
         let number = facts["computer-number"] ?? ""
         return VdbClient(
             transport: self,

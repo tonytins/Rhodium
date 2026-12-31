@@ -15,7 +15,7 @@ of early Aqua and apps written in Lua.
   menus in the windows.
 - **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
-- **Its own tools:** Roundhouse, an IDE with an interface designer, of which [the first part](#roundhouse) is here. Two others are whole: [airo](docs/airo/README.md) builds apps and
+- **Its own tools:** Roundhouse, an IDE with an interface designer, of which [most](#roundhouse) is here. Two others are whole: [airo](docs/airo/README.md) builds apps and
   runs their tests without booting anything, and [vdb](docs/vdb/README.md) sends them to a running system, where
   [an agent](docs/vdb/README.md#letting-an-agent-use-it) can use them.
 
@@ -45,12 +45,15 @@ Roundhouse starts an app, or opens one, with its interfaces, its Lua, and what `
 Rhodium draws it, in either shell, light or dark, beside its text. Choose something on the canvas, in the outline, or in the text, and it's chosen in
 all three. It saves as you type, and takes in what another editor or a coding agent changes. Add a control from the palette, then change it, place it
 by its edges, or move it in its stack, without writing the text yourself. Any of it can be undone. Test runs the app's tests in both shells, and goes to the
-line that failed. For now, [vdb](docs/vdb/README.md) sends the app to Rhodium.
+line that failed. Run opens the app on Rhodium, and shows what it prints there.
 
 ```sh
 dotnet run --project src/Rhodium.Roundhouse                              # start an app, or go on with one
 dotnet run --project src/Rhodium.Roundhouse -- apps/Calculator.rproj
 ```
+
+For Run, boot Rhodium with `./run.sh --vdb`, and type `vdb on` and then `desktop` at its prompt. The first time, both sides show a code to compare. Roundhouse
+looks for Rhodium on this computer only.
 
 It only needs the .NET SDK. It's meant for macOS, Linux, and Windows, and [hasn't been tried on Windows yet](docs/known-issues.md#rh-11-roundhouse-is-untried-on-windows).
 

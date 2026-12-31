@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using Rhodium.Storage;
 
 namespace Rhodium.Vdb;
 
@@ -10,7 +11,7 @@ internal sealed class VdbInput
 {
     private const int Capacity = (VdbChannel.LengthSize + VdbChannel.MostSealed) * 2;
 
-    private readonly byte[] buffer = new byte[Capacity];
+    private readonly byte[] buffer = LargeArray.Of<byte>(Capacity);
     private int start;
     private int end;
 

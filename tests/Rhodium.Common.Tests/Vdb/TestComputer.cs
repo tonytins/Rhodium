@@ -86,11 +86,8 @@ internal sealed class TestComputer(VdbKeyPair own, VdbKeyPair once)
             Code = VdbHandshake.Code(keys, number, theirs);
         }
 
-        var secrets = new byte[96];
-        Assert.True(once.TryAgree(keys.RhodiumOnce, secrets.AsSpan(0, 32)));
-        Assert.True(Own.TryAgree(keys.RhodiumOnce, secrets.AsSpan(32, 32)));
-        Assert.True(once.TryAgree(keys.Rhodium, secrets.AsSpan(64, 32)));
-        channel = VdbChannel.ForComputer(secrets, Sha256.Hash(Encoding.UTF8.GetBytes(transcript.ToString())));
+        channel = VdbHandshake.OpenAsComputer(Own, once, keys, transcript.ToString());
+        Assert.NotNull(channel);
     }
 }
 

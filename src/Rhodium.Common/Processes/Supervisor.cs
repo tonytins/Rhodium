@@ -36,6 +36,12 @@ public sealed class Supervisor(Func<TimeSpan> clock)
     /// <summary>The time now, on the supervisor's clock.</summary>
     public TimeSpan Now => clock();
 
+    /// <summary>
+    /// The process whose code is running right now, or <see langword="null"/>. What's written meanwhile is its doing. An app's
+    /// code is never left halfway, so it's never out of date.
+    /// </summary>
+    public AppProcess? Current { get; internal set; }
+
     /// <summary>The processes that are starting or running, oldest first.</summary>
     public IReadOnlyList<AppProcess> Processes => processes;
 
@@ -78,7 +84,7 @@ public sealed class Supervisor(Func<TimeSpan> clock)
         if (FindApp(app.Identifier) is { } running)
             throw new InvalidOperationException($"{app.Name} is already running, as process {running.Id}.");
 
-        AppProcess process = new(++lastId, app, clock());
+        AppProcess process = new(this, ++lastId, app, clock());
         processes.Add(process);
 
         string? problem;

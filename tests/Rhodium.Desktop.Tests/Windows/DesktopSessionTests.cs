@@ -94,7 +94,7 @@ public sealed class DesktopSessionTests
         Press(new(DesktopKey.F10), new(DesktopKey.Character, 's'), new(DesktopKey.Enter));
         Assert.Equal([null], opened);
 
-        vdb.Connected = new TrustedComputer("Computer 1", "", IsBuiltIn: false);
+        vdb.Add(new TrustedComputer("Computer 1", "", IsBuiltIn: false));
         Press();
         var plug = with.Menus.PlaceOf(with.Menus.Items.First(item => item.Kind == BarTitle.Plug));
         with.Update(new DesktopInput(plug.X + 5, 5, true, [], TimeSpan.Zero));

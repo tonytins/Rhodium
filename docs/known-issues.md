@@ -37,6 +37,9 @@ gives back `null`, and writing to that stops the machine.
 **Known so far:** Rhodium's own large arrays come from `LargeArray`, which reports it instead. Those made inside .NET and Cosmos can't be made to.
 RH-1 makes this more likely.
 
+In an hour of vdb with two computers connected, 0.5 on ARM64 refused 7 of 233 pictures of the whole screen for this reason, and carried on. x64 refused
+none. Earlier hours with one connected had no refusals, so the second may make them likelier, but that isn't established.
+
 ### RH-3: The desktop pauses while an app opens
 
 **Kind:** slow · **Seen:** 2026-12-31, 0.4

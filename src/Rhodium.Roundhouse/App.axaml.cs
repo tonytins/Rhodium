@@ -8,6 +8,7 @@ using Avalonia.Threading;
 using Rhodium.Roundhouse.Logging;
 using Rhodium.Roundhouse.Look;
 using Rhodium.Roundhouse.Projects;
+using Rhodium.Roundhouse.Running;
 
 namespace Rhodium.Roundhouse;
 
@@ -36,6 +37,7 @@ public sealed class App : Application
                 new SystemFiles(problem => RoundhouseLog.For("Rhodium").Warn(problem)),
                 WindowParts.ForThisComputer,
                 new Memory(Memory.DefaultFile, problem => log.Warn(problem)),
+                RhodiumPlace.OnThisComputer,
                 () => desktop.TryShutdown());
             workbench.Showed += window => desktop.MainWindow = window;
             if (OperatingSystem.IsMacOS())

@@ -48,7 +48,7 @@ public sealed class VdbCommand(VdbAccess access, Func<string?> address) : IShell
             : access.Problem is { } problem ? $"vdb is off: {problem}" : "vdb is off.");
         foreach (var computer in access.Computers)
         {
-            var isConnected = computer == access.Connected ? ", connected" : "";
+            var isConnected = access.Connected.Contains(computer) ? ", connected" : "";
             output.WriteLine($"  {computer.Name}  {(computer.IsBuiltIn ? "trusted by this build" : "paired")}{isConnected}");
         }
     }

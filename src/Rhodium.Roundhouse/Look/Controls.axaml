@@ -119,6 +119,9 @@
   <Style Selector="ListBox.rows TextBlock.detail">
     <Setter Property="Foreground" Value="{DynamicResource SecondaryInk}"/>
   </Style>
+  <Style Selector="ListBox.rows ListBoxItem:not(:selected) TextBlock.error">
+    <Setter Property="Foreground" Value="{DynamicResource WarningInk}"/>
+  </Style>
   <Style Selector="ListBox.rows ListBoxItem:selected TextBlock.detail">
     <Setter Property="Foreground" Value="{DynamicResource ChosenBehindInk}"/>
   </Style>

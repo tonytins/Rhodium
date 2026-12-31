@@ -12,8 +12,8 @@ public protocol RhodiumConnection: AnyObject {
 
 extension VdbClient: RhodiumConnection {}
 
-/// The tools that use a running Rhodium. It's connected to when one needs it, and let go of soon after, since Rhodium has one
-/// connection at a time and someone may want it.
+/// The tools that use a running Rhodium. It's connected to when one needs it, and let go of soon after, since Rhodium has room
+/// for two connections and someone may want it.
 public final class RhodiumTools: McpTools {
     private static let mostSteps = 100
 

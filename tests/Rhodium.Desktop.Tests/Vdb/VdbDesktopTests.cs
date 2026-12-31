@@ -133,7 +133,8 @@ public sealed class VdbDesktopTests : IDisposable
     {
         session.Update(new DesktopInput(0, 0, false, [], TimeSpan.Zero));
         var before = session.Menus.Items.Count;
-        access.Connected = access.Trust(new string('a', 64));
+        var computer = access.Trust(new string('a', 64));
+        access.Add(computer);
         session.Update(new DesktopInput(0, 0, false, [], TimeSpan.Zero));
         Assert.Equal(before + 1, session.Menus.Items.Count);
 
@@ -142,11 +143,40 @@ public sealed class VdbDesktopTests : IDisposable
         Assert.False(item.Lines[0].CanChoose);
         Assert.Equal("Disconnect", item.Lines[^1].Title);
         item.Lines[^1].Chosen!();
-        Assert.True(access.IsDisconnecting);
+        Assert.Equal(1, access.Disconnections);
 
-        access.Connected = null;
+        access.Remove(computer);
         session.Update(new DesktopInput(0, 0, false, [], TimeSpan.Zero));
         Assert.Equal(before, session.Menus.Items.Count);
+    }
+
+    [Fact]
+    public void OneMenuNamesEveryoneWhosConnected()
+    {
+        var computer = access.Trust(new string('a', 64));
+        access.Add(computer);
+        access.Add(computer);
+        access.Add(access.Trust(new string('b', 64)));
+        session.Update(new DesktopInput(0, 0, false, [], TimeSpan.Zero));
+
+        var item = session.Menus.Items[^2];
+        Assert.Equal(["Computer 1 is connected twice", "Computer 2 is connected"], item.Lines.Take(2).Select(line => line.Title));
+        Assert.Single(item.Lines, line => line.Title == "Disconnect");
+    }
+
+    [Fact]
+    public void ALineComesWithTheAppWhoseCodeWasRunning()
+    {
+        Write(paths.UserApps, "Dice", "print('dice')");
+        Write(paths.UserApps, "Cards", "print('cards')");
+        held.RunningApp = () => apps.Supervisor.Current?.Bundle.Identifier;
+        List<string> printed = [];
+        held.Written += (text, app) => printed.Add($"{app}: {text}");
+
+        Assert.Null(host.Launch("Dice.app"));
+        held.WriteLine("the system's");
+        Assert.Null(host.Launch("Cards.app"));
+        Assert.Equal(["dev.example.dice: dice", ": the system's", "dev.example.cards: cards"], printed);
     }
 
     [Fact]
@@ -155,7 +185,7 @@ public sealed class VdbDesktopTests : IDisposable
         Write(paths.Apps, "Dice", "print('system')");
         Write(paths.UserApps, "Dice", "print('user')");
         List<string> printed = [];
-        held.Written += printed.Add;
+        held.Written += (text, _) => printed.Add(text);
 
         Assert.Null(host.Launch("Dice.app"));
         Assert.Equal(["user"], printed);

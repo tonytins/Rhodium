@@ -27,7 +27,7 @@ public final class VdbClient {
     private let own: VdbKeyPair
     private let once: VdbKeyPair
     private let makeNumber: () -> String
-    private let output: (String) -> Void
+    private let output: (String, String?) -> Void
     private let trace: (String) -> Void
 
     private var waiting: [UInt8] = []
@@ -41,14 +41,14 @@ public final class VdbClient {
     ///   - own: This computer's key pair.
     ///   - once: A pair for this conversation alone, which only a test chooses.
     ///   - number: This computer's number for a pairing, which only a test chooses.
-    ///   - output: Given each line an app prints.
+    ///   - output: Given each line an app prints, and after `listen`, the identifier of the app it's from.
     ///   - trace: Given each thing that's said, for looking into a problem.
     public init(
         transport: ByteTransport,
         own: VdbKeyPair,
         once: VdbKeyPair = VdbKeyPair(),
         number: @escaping () -> String = VdbClient.randomNumber,
-        output: @escaping (String) -> Void = { _ in },
+        output: @escaping (String, String?) -> Void = { _, _ in },
         trace: @escaping (String) -> Void = { _ in }
     ) {
         self.transport = transport
@@ -167,6 +167,13 @@ public final class VdbClient {
         _ = try answer(to: "log")
     }
 
+    /// Asks for what apps print from now on, and which app each line is from.
+    public func listen() throws {
+        guard features.contains("listen") else { throw VdbError.tooOld("listen") }
+        try say("listen")
+        _ = try answer(to: "listen")
+    }
+
     /// Asks for one of the things Rhodium said it can do, and gives what it answers, which can be nothing.
     ///
     /// - Parameter text: What to type, for the commands that do.
@@ -248,11 +255,17 @@ public final class VdbClient {
     private func isOutput(_ said: String) throws -> Bool {
         try checkForEnd(said)
         if said.hasPrefix("out ") {
-            output(String(said.dropFirst(4)))
+            output(String(said.dropFirst(4)), nil)
+            return true
+        }
+        if said.hasPrefix("from ") {
+            let parts = said.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: false).map(String.init)
+            guard parts.count == 3 else { return false }
+            output(parts[2], parts[1])
             return true
         }
         if said.hasPrefix("skipped "), let count = Int(said.dropFirst(8)) {
-            output("(\(count) lines came too fast to send.)")
+            output("(\(count) lines came too fast to send.)", nil)
             return true
         }
         return false

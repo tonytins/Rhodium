@@ -19,6 +19,7 @@ using Rhodium.Roundhouse.Look;
 using Rhodium.Roundhouse.Menus;
 using Rhodium.Roundhouse.Panes;
 using Rhodium.Roundhouse.Projects;
+using Rhodium.Roundhouse.Running;
 using Rhodium.Roundhouse.TitleBars;
 
 namespace Rhodium.Roundhouse;
@@ -62,7 +63,7 @@ public sealed partial class MainWindow : Window
     private long lastTry;
     private bool isClosingAnyway;
 
-    internal MainWindow(OpenProject project, FileCommands commands, WindowParts parts)
+    internal MainWindow(OpenProject project, FileCommands commands, RhodiumPlace rhodium, WindowParts parts)
     {
         (this.project, this.parts) = (project, parts);
         (Width, Height, MinWidth, MinHeight) = (1180, 760, 960, 540);
@@ -77,6 +78,12 @@ public sealed partial class MainWindow : Window
         Test = Keys.Make(Words.Of("test"), () => _ = TestAsync());
         Test.MinWidth = 58;
         bar.AddEnd(Test);
+        Run = Keys.Make(Words.Of("run"), () => _ = RunAsync());
+        Run.MinWidth = 58;
+        bar.AddEnd(Run);
+        runner = new AppRunner(rhodium);
+        runner.Changed += OnRunnerChanged;
+        runner.Ended += OnRunnerEnded;
         layout = new EditorLayout(Files, Outline, canvas, Info, Text, designer, Results);
         Content = Assemble(bar);
         bar.Attach(this, parts.IsBarMerged);
@@ -168,6 +175,7 @@ public sealed partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(opened);
         saving.Stop();
         ForgetTests();
+        ForgetRun();
         project = opened;
         carets.Clear();
         ShowCurrent();
@@ -262,7 +270,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        if (project.LookAtFiles() | LookAtTested() || hasNews)
+        if (project.LookAtFiles() | tested.LookAt(project.Project) | ran.LookAt(project.Project) || hasNews)
             Refresh();
         if (Stopwatch.GetElapsedTime(lastTry) >= RetryPause && project.Documents.Any(document => document.File is { SaveProblem: not null, IsSaved: false }))
             Save();
@@ -302,6 +310,7 @@ public sealed partial class MainWindow : Window
         saving.Stop();
         looking.Stop();
         ForgetTests();
+        ForgetRun();
         base.OnClosed(e);
     }
 
@@ -378,7 +387,9 @@ public sealed partial class MainWindow : Window
     // It's saved once there's a pause.
     private void OnEdited()
     {
-        (notice, refusal, isTestedOld) = (null, null, true);
+        (notice, refusal) = (null, null);
+        tested.Change();
+        ran.Change();
         saving.Stop();
         saving.Start();
     }
@@ -386,7 +397,9 @@ public sealed partial class MainWindow : Window
     private void OnChangedOutside(OpenDocument document)
     {
         RoundhouseLog.For("Files").Info("{Path} was changed outside Roundhouse.", document.File.Path);
-        (notice, isTestedOld) = (Words.With("changedOutside", document.File.Name), true);
+        notice = Words.With("changedOutside", document.File.Name);
+        tested.Change();
+        ran.Change();
         if (document == Current)
             canvas.Draw();
         Refresh();
@@ -537,13 +550,13 @@ public sealed partial class MainWindow : Window
         if (canvas.Problem is not null)
             return (canvas.Problem, true);
 
-        // Once it's out of date, how the tests went comes after what's worth knowing about the file.
-        var testWords = Results.IsVisible ? "" : TestWords();
-        if (testWords.Length > 0 && (isTesting || !isTestedOld))
-            return (testWords, false);
+        // Once it's out of date, how testing or running it went comes after what's worth knowing about the file.
+        var resultWords = Results.IsVisible ? "" : ResultWords();
+        if (resultWords.Length > 0 && (isTesting || IsRunning || !(showsRun ? ran : tested).IsOld))
+            return (resultWords, false);
         if (Current.Notes is [var note, ..] notes)
             return (notes.Count == 1 ? note : Words.With("andMore", note, $"{notes.Count - 1}"), false);
-        return (testWords, false);
+        return (resultWords, false);
     }
 
     private void OnKeys(object? sender, KeyEventArgs e)

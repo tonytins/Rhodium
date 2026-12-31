@@ -17,8 +17,11 @@ public sealed class HeldOutput : IShellOutput
     /// <summary>The lines that are kept, oldest first.</summary>
     public IReadOnlyCollection<string> Lines => lines;
 
-    /// <summary>Told of each line as it's written, for whoever wants them now.</summary>
-    public event Action<string>? Written;
+    /// <summary>Told of each line as it's written, and which app wrote it, or <see langword="null"/> for the system.</summary>
+    public event Action<string, string?>? Written;
+
+    /// <summary>Gives the identifier of the app whose code is running, or <see langword="null"/>.</summary>
+    public Func<string?>? RunningApp { get; set; }
 
     public void WriteLine(string text)
     {
@@ -30,7 +33,7 @@ public sealed class HeldOutput : IShellOutput
         }
 
         lines.Enqueue(text);
-        Written?.Invoke(text);
+        Written?.Invoke(text, RunningApp?.Invoke());
     }
 
     public void Clear()

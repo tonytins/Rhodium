@@ -146,6 +146,9 @@ struct Log: ParsableCommand {
     @Option(name: .customLong("for"), help: ArgumentHelp("Stop after this many seconds.", valueName: "seconds"))
     var seconds: Double?
 
+    @Flag(help: "Put the app each line is from in front of it.")
+    var names = false
+
     @OptionGroup var connection: ConnectionOptions
 
     func validate() throws {
@@ -157,7 +160,7 @@ struct Log: ParsableCommand {
     func run() throws {
         try Session.reporting {
             try Session.connected(connection) { client in
-                try client.log()
+                if names { try client.listen() } else { try client.log() }
                 try client.follow(for: seconds)
             }
         }
@@ -169,7 +172,7 @@ struct Mcp: ParsableCommand {
         abstract: "Lets an agent use Rhodium, as a Model Context Protocol server.",
         discussion: """
             An agent runs this itself, and talks to it over standard input and output. It connects to Rhodium when the agent asks \
-            for something, and lets go after a few seconds, so other commands still work. Run vdb pair first.
+            for something, and lets go after a few seconds, since Rhodium has room for two. Run vdb pair first.
             """)
 
     @OptionGroup var connection: ConnectionOptions
@@ -190,7 +193,7 @@ struct Mcp: ParsableCommand {
         }
         let tools = RhodiumTools { [connection] in
             // What apps print isn't asked for, and standard output is the agent's.
-            try Session.trusted(connection) { _ in }
+            try Session.trusted(connection) { _, _ in }
         }
         McpServer(version: "\(GitVersion.version)", tools: tools).run(input) {
             FileHandle.standardOutput.write(Data(($0 + "\n").utf8))
@@ -236,7 +239,7 @@ enum Session {
     }
 
     /// Connects to a Rhodium that trusts this computer.
-    static func trusted(_ options: ConnectionOptions, output: @escaping (String) -> Void) throws -> VdbClient {
+    static func trusted(_ options: ConnectionOptions, output: @escaping (String, String?) -> Void) throws -> VdbClient {
         let client = try open(options, output: output)
         try client.connect(knownKey: VdbFiles.standard().pairedKey(at: options.address))
         return client
@@ -252,11 +255,11 @@ enum Session {
     }
 
     // Written straight away, so each line shows as the app prints it.
-    private static func print(_ line: String) {
-        FileHandle.standardOutput.write(Data((line + "\n").utf8))
+    private static func print(_ line: String, from app: String?) {
+        FileHandle.standardOutput.write(Data(((app.map { "\($0): " } ?? "") + line + "\n").utf8))
     }
 
-    static func open(_ options: ConnectionOptions, output: @escaping (String) -> Void = { _ in }) throws -> VdbClient {
+    static func open(_ options: ConnectionOptions, output: @escaping (String, String?) -> Void = { _, _ in }) throws -> VdbClient {
         let log = Logger(label: "vdb")
         return VdbClient(
             transport: try TCPConnection(host: options.host, port: options.port),

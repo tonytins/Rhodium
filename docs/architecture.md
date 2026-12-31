@@ -332,6 +332,10 @@ everything around it as it was written. Rhodium's reader has to accept the resul
 meanwhile. `TestSummary` makes one account of the two, and `FilePlace` finds the file and line in what airo said. `ProjectStamp` tells when any file has changed since,
 whoever changed it, and the results then say they're from before.
 
+**Running goes through vdb.** `AppRunner` builds the app, reaches Rhodium, pairs if that's needed, sends the app, and opens it. `RhodiumLink` is the connection, on the
+handshake and the cryptography in `Rhodium.Common`, and stays open to hear what the app prints. `RhodiumKeys` has the files `vdb` keeps, so a computer that's paired in one is
+paired in both. `RunOutput` picks out the app's own lines, and finds the file and line an error is about.
+
 **Its words are in tables.** `Words` reads the `.cst` files in the kit's `Strings/`. A key that's missing shows as its number and name, and is logged. The reader's own
 messages, about a mistake in the text, stay in code.
 
@@ -356,17 +360,19 @@ Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rat
 
 | Part | Decides |
 | --- | --- |
-| `VdbListener`, in the kernel | How much of a frame goes to the network, and who has the one connection |
+| `VdbListener`, in the kernel | How much of a frame goes to the network, and who has the two connections |
 | `VdbSession` | What each message means, and when a connection is over |
 | `VdbHandshake`, `VdbChannel` | The keys, the code to compare, and whether a message opens |
-| `VdbAccess` | Whether vdb is on, which computers are trusted, and which pairing is waiting for an answer |
+| `VdbAccess` | Whether vdb is on, which computers are trusted and connected, and which connection is pairing or sending an app |
 | `VdbInstall` | Whether an app arrived whole, and putting it in place |
 | `VdbApps`, in the desktop | Closing, opening, and what apps print, as an `IVdbHost` |
 | `VdbWindows`, in the desktop | Which windows a computer can reach, and what each command does with one |
 | `VdbQuestion`, in the desktop | The alert that asks whether to trust a computer |
 
 - **It listens only while the desktop shows and vdb is on.** `vdb on` and the `vdb` command work at the prompt too.
-- **It's read between frames, for 8 ms at most,** on the desktop's own thread. While an app is arriving, it waits up to 4 ms for the next
+- **Two can be connected,** such as someone's tools and their agent's. One app is sent at a time, and one computer pairs at a time.
+- **A line has the app it's from** when that app's own code is running. `Supervisor.Current` says which that is.
+- **It's read between frames, for 8 ms at most** between them, on the desktop's own thread. While an app is arriving, it waits up to 4 ms for the next
   piece, since Cosmos' network thread needs a turn to bring it.
 - **Nothing it does waits for the other side.** The computer asks for each part of a long answer, and a send that finds no room gives up
   after a second.

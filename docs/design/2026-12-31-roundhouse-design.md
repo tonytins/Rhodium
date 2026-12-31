@@ -1,6 +1,6 @@
 # The 0.5 Roundhouse
 
-**Status:** agreed; phases 1 to 3 are built. **For:** 0.5. **Date:** 2026-12-31.
+**Status:** agreed; phases 1 to 4 are built. **For:** 0.5. **Date:** 2026-12-31.
 
 0.5 brings Roundhouse, where Rhodium's interfaces are designed and its apps are worked on. It also writes down how Rhodium looks and behaves, as its
 Human Interface Guidelines. They were drafted, and every window here was tried as a mockup, before this was agreed. Where a mockup and this page
@@ -182,10 +182,13 @@ Roundhouse's own words moved to `.cst` tables, as Rhodium's are.
 - airo's file names.
 - **Checked by** making an app from nothing, with an agent working on it at the same time, and running it on Rhodium in QEMU.
 
-Welcome, the projects, Lua, the form, tests, and airo's file names are built. Two things came out differently from the mockups:
+Built. An app was started from Welcome and given a button, while an agent wrote its Lua and a test. It was paired with Rhodium in QEMU, tested, and run, and
+the agent used it there while Roundhouse showed what it printed. Four things came out differently from the mockups or this page:
 
 - **Opening is two commands,** Open Project and Open Interface, since a computer's own window for it picks a folder or a file, and not either.
 - **What's typed in the form counts on Enter, or on leaving the field,** as in the inspector, and not with each letter.
+- **Run says `Connecting to Rhodium` first,** and `Sending` once there's something to send to. A port that's forwarded to nothing takes 8 seconds to give up on.
+- **`vdb log` has `--names`,** which is how the Swift side uses `listen`.
 
 ### Phase 5: The finish
 

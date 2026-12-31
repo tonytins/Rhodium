@@ -36,7 +36,7 @@ public sealed class VdbChannel
     public static VdbChannel ForRhodium(ReadOnlySpan<byte> secrets, ReadOnlySpan<byte> salt) =>
         new(secrets, salt, "vdb/2 to computer", "vdb/2 to rhodium");
 
-    /// <summary>The computer's side, for tests that play it.</summary>
+    /// <summary>The computer's side, for Roundhouse, and for the tests that play it.</summary>
     public static VdbChannel ForComputer(ReadOnlySpan<byte> secrets, ReadOnlySpan<byte> salt) =>
         new(secrets, salt, "vdb/2 to rhodium", "vdb/2 to computer");
 

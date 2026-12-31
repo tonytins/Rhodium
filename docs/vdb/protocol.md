@@ -3,13 +3,19 @@
 What a computer and Rhodium say to each other. [The guide](README.md) is for using vdb. This is for changing it, or for writing
 another one.
 
-There are two implementations: `Rhodium.Common/Vdb` in C#, and `VdbKit` in Swift. They share no code, only this page and
+There are two implementations: `Rhodium.Common/Vdb` in C#, and `VdbKit` in Swift. Roundhouse has the computer's side in C# as well, on the first one's handshake and
+cryptography. The two share no code, only this page and
 [the recorded conversations](#recorded-conversations), which both sides' tests play back.
 
 ## A connection
 
-Rhodium listens on TCP port 28455 while its desktop shows and vdb is on. It has one connection at a time. A second
-one waits up to a second for the first to end, and is then told `error closing another vdb is connected`.
+Rhodium listens on TCP port 28455 while its desktop shows and vdb is on. It has two connections at a time, such as someone's
+tools and their agent's. A third waits up to a second for one of them to end, and is then told `error closing two are connected`.
+
+Two things have one place to go on Rhodium, so one connection has each at a time:
+
+- **An app being sent.** Another `install` gets `error another app is being sent` until that one is in place, refused, or cut off.
+- **A pairing.** Another is told `error closing another computer is pairing`, and doesn't have to wait 30 seconds to try again.
 
 A connection starts with lines of text, and carries on in sealed messages. The computer speaks first.
 
@@ -28,7 +34,7 @@ Rhodium   hello vdb/2 <its key> <its key for now>
 ```
 
 A computer Rhodium doesn't trust gets the line `unpaired` instead, and the connection ends. After hello, everything is sealed.
-Rhodium's first message is `ok` and what it can do: `install launch log`, then each command in
+Rhodium's first message is `ok` and what it can do: `install launch log listen`, then each command in
 [Using windows](#using-windows). The computer's first message proves it has the
 private half of its key, and until then Rhodium does nothing for it.
 
@@ -103,6 +109,7 @@ A message is one line of text without a line feed. Some have more: a line feed, 
 | `commit` | `ok`, or `error <reason>` | Puts the app in place, once every file has arrived and its bundle can be read |
 | `launch <Name.app>` | `ok`, or `error <reason>` | Opens the app, or brings it forward |
 | `log` | `ok` | Asks for what apps print from now on |
+| `listen` | `ok` | The same, with the app each line is from. The last of the two that was asked for counts |
 | `next` | `data` and bytes, or `error <reason>` | The next part of [a longer answer](#longer-answers) |
 | `agree` | | Only while pairing |
 | `bye` | | Ends the connection |
@@ -112,13 +119,15 @@ Something Rhodium doesn't know gets `error Rhodium doesn't know <word>`, and the
 
 **While the screen is locked,** everything asked for gets `error the screen is locked`, and the connection goes on. An app that was part way is thrown away,
 and the parts of it that are still arriving are ignored without an answer. A computer that says `hello` to connect still can. One that's pairing is told
-`error closing the screen is locked`, even part way, since nobody can read the code. A `log` that has begun goes on.
+`error closing the screen is locked`, even part way, since nobody can read the code. A `log` or `listen` that has begun goes on.
 
 **`file` and `data` aren't answered,** so sending an app isn't held up by waiting. The first problem is kept, and `commit` gives it.
 
-**After `log`,** Rhodium sends these at any time, between answers too:
+**After `log` or `listen`,** Rhodium sends these at any time, between answers too:
 
 - `out <text>`: a line an app printed. It's cut at 2,000 characters, and a line break in it becomes a space.
+- `from <identifier> <text>`: the same, after `listen`, when an app's own code printed it. What the system says about an app, such as an
+  error that closed it, still comes as `out`.
 - `skipped <count>`: how many lines there was no room for, when apps print faster than the connection takes.
 
 ### Longer answers

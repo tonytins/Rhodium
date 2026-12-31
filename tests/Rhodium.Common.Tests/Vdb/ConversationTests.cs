@@ -66,6 +66,10 @@ public sealed class ConversationTests : IDisposable
                     access.Pairing.Choose(true);
                     session.Tick(default);
                     break;
+                case "! " when line.StartsWith("! from ", StringComparison.Ordinal):
+                    var from = line.Split(' ', 4);
+                    session.Print(from[3], from[2]);
+                    break;
                 case "! ":
                     session.Print(line["! print ".Length..]);
                     break;
@@ -167,11 +171,13 @@ public sealed class ConversationTests : IDisposable
         {
             computer.OpenChannel();
             Answers();
-            Say("log");
+            Say("listen");
             Say("windows");
             Say("next");
-            talk.Append("! print six\n");
-            session.Print("six");
+            talk.Append("! from dev.example.dice six\n");
+            session.Print("six", "dev.example.dice");
+            talk.Append("! print Dice closed\n");
+            session.Print("Dice closed");
             Say("next");
             Say("fill 1 who\nAda\nLovelace");
             Say("fill 1 whom\nAda");
@@ -201,7 +207,7 @@ public sealed class ConversationTests : IDisposable
         {
             "pair" => "# A computer pairs with Rhodium. Someone compares the codes, and agrees on both sides.",
             "install" => "# A computer that's trusted sends Dice, opens it, and hears what it prints.",
-            _ => "# A computer that's trusted reads which windows are open, a part at a time, and types in one.",
+            _ => "# A computer that's trusted reads which windows are open, a part at a time, hears which app prints, and types in one.",
         };
         return $"{heading}\n# protocol.md, beside this folder, says how to read it. The keys are for this recording alone.\n\n"
             + string.Concat(facts.Select(fact => $"= {fact.Key} {fact.Value}\n")) + "\n" + talk;

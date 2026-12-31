@@ -54,11 +54,13 @@ public sealed record ProcessEnding(EndingKind Kind, string Reason);
 /// </remarks>
 public sealed class AppProcess
 {
+    private readonly Supervisor supervisor;
     private IDisposable? resources;
     private int depth;
 
-    internal AppProcess(int id, Bundle bundle, TimeSpan started)
+    internal AppProcess(Supervisor supervisor, int id, Bundle bundle, TimeSpan started)
     {
+        this.supervisor = supervisor;
         Id = id;
         Bundle = bundle;
         Started = started;
@@ -125,6 +127,9 @@ public sealed class AppProcess
         if (!IsAlive)
             return false;
 
+        // One app's code can lead to another's, such as by opening it.
+        var outer = supervisor.Current;
+        supervisor.Current = this;
         depth++;
         try
         {
@@ -133,6 +138,7 @@ public sealed class AppProcess
         finally
         {
             depth--;
+            supervisor.Current = outer;
         }
 
         return true;

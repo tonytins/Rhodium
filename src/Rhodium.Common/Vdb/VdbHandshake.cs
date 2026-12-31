@@ -58,5 +58,21 @@ internal static class VdbHandshake
         return channel;
     }
 
+    /// <summary>Makes the computer's side of it, for Roundhouse, and for the tests that play it.</summary>
+    /// <param name="own">The computer's own pair.</param>
+    /// <param name="once">The pair it made for this conversation.</param>
+    /// <param name="transcript">Every line both sides have sent, each with its line break.</param>
+    /// <returns><see langword="null"/> when one of Rhodium's keys can't be used.</returns>
+    public static VdbChannel? OpenAsComputer(VdbKeyPair own, VdbKeyPair once, Keys keys, string transcript)
+    {
+        Span<byte> secrets = stackalloc byte[X25519.KeySize * 3];
+        var isUsable = once.TryAgree(keys.RhodiumOnce, secrets[..32]);
+        isUsable &= own.TryAgree(keys.RhodiumOnce, secrets[32..64]);
+        isUsable &= once.TryAgree(keys.Rhodium, secrets[64..]);
+        var channel = isUsable ? VdbChannel.ForComputer(secrets, Digest(transcript)) : null;
+        secrets.Clear();
+        return channel;
+    }
+
     private static byte[] Digest(string text) => Sha256.Hash(Encoding.UTF8.GetBytes(text));
 }

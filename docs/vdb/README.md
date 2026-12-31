@@ -44,7 +44,7 @@ An app sent this way goes in `/mnt/user/apps`, which is gone when Rhodium restar
 | `vdb pair` | Pairs this computer with Rhodium. It's the only one that asks anything |
 | `vdb install <Name.app> [--launch] [--log]` | Sends an app. `--launch` opens it, and `--log` prints what apps print until Ctrl+C |
 | `vdb launch <Name.app> [--log]` | Opens an app that's there, or brings it forward |
-| `vdb log` | Prints what apps print, until Ctrl+C |
+| `vdb log [--names]` | Prints what apps print, until Ctrl+C |
 | `vdb mcp` | Lets [an agent](#letting-an-agent-use-it) use Rhodium. The agent runs it, not you |
 | `vdb key [--build]` | Prints this computer's public key. `--build` adds it to `developer.local`, for [a development build](#a-development-build) |
 
@@ -53,11 +53,12 @@ An app sent this way goes in `/mnt/user/apps`, which is gone when Rhodium restar
 - `--verbose` shows what each side says.
 - What apps print goes to standard output, and everything else to standard error. vdb exits with 0 when it did what was asked, and 1
   when it couldn't.
-- Rhodium talks to one vdb at a time, so `vdb log` in one terminal keeps `vdb install` out of another. Use `--log` with `install`.
+- `vdb log --names` puts the app each line is from in front of it, such as `dev.example.dice: six`. What the system says has no name.
+- Rhodium takes two connections at a time, such as `vdb log` in one terminal and `vdb install` in another, or Roundhouse and an agent. A third is refused.
 
-On Rhodium, `vdb` says whether it's on, its address, and which computers it trusts. `vdb off` ends any connection and stops listening,
-and `vdb forget 1` stops trusting Computer 1. While a computer is connected, a plug shows in the menu bar, with Disconnect
-under it. While its screen is locked, Rhodium refuses whatever it's asked for, and says so.
+On Rhodium, `vdb` says whether it's on, its address, and which computers it trusts. `vdb off` ends every connection and stops listening,
+and `vdb forget 1` stops trusting Computer 1. While a computer is connected, a plug shows in the menu bar, with who it is and
+Disconnect under it, which lets everyone go. While its screen is locked, Rhodium refuses whatever it's asked for, and says so.
 
 For ARM64, build with `-a arm64`, then forward the port by hand:
 
@@ -112,7 +113,7 @@ window 3 "Calculator", in front
 - **What an app says is marked as data.** That warns an agent about an app that tries to give it orders. It can't stop an agent from
   following them.
 - **What's in a password field stays there.** A snapshot only says how long it is, and a picture shows dots.
-- **It connects when it's asked for something,** and lets go after 10 seconds with nothing to do, so other vdb commands work in between.
+- **It connects when it's asked for something,** and lets go after 10 seconds with nothing to do, which leaves room for others.
 
 An agent that can use Rhodium can use Terminal. [Trusting its computer](#what-trusting-a-computer-means) means that too.
 
@@ -141,7 +142,7 @@ It can do anything on Rhodium that you can. It can install an app that needs any
 - **The six digits are the protection when pairing.** Pressing Trust without comparing them gives that up.
 - **Someone watching the network** can still see that vdb is in use, roughly how much is sent, and that it's the same computer as
   last time.
-- **The cryptography is written by hand on Rhodium's side,** from published standards. It passes their test vectors and agrees with
+- **The cryptography is written by hand on Rhodium's side,** which Roundhouse shares, from published standards. It passes their test vectors and agrees with
   Apple's swift-crypto on every byte. Nobody outside the project has reviewed it. Use it on a network you trust.
 - **On ARM64 in QEMU,** Rhodium's random numbers rest on timing alone, since the usual processor there has no instruction for them.
   Cosmos says so as it boots.

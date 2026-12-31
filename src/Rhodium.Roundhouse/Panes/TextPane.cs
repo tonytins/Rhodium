@@ -32,6 +32,9 @@ public enum LineMark
 /// </summary>
 public sealed class TextPane : Border
 {
+    /// <summary>The letters code is shown in.</summary>
+    internal static readonly FontFamily Face = new("avares://Roundhouse/Fonts#Fira Code");
+
     private readonly Colours colours;
     private readonly MarkedLines marked;
     private readonly Numbers numbers;
@@ -42,7 +45,7 @@ public sealed class TextPane : Border
     {
         Editor = new TextEditor
         {
-            FontFamily = new FontFamily("avares://Roundhouse/Fonts#Fira Code"),
+            FontFamily = Face,
             FontSize = 12,
             ShowLineNumbers = true,
             Padding = new Thickness(0, 6),

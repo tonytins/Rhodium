@@ -2,12 +2,29 @@ using Rhodium.Roundhouse.Projects;
 
 namespace Rhodium.Roundhouse.Testing;
 
+/// <summary>What a line of the results is, which is how it's shown.</summary>
+public enum ResultKind
+{
+    FailedTest,
+
+    /// <summary>What an app printed on Rhodium, in its own words.</summary>
+    Printed,
+
+    /// <summary>What went wrong in an app on Rhodium.</summary>
+    Error,
+}
+
 /// <summary>One thing to know about a run, and where in the project it came from.</summary>
 /// <param name="Heading">What it's about, such as a test's name.</param>
 /// <param name="Words">What happened.</param>
 /// <param name="Place">The line to look at, or <see langword="null"/> when nothing says.</param>
 public sealed record ResultLine(string Heading, string Words, FilePlace? Place)
 {
+    public ResultKind Kind { get; init; }
+
+    /// <summary>Tells apart lines that say the same, where that can happen.</summary>
+    public long Number { get; init; }
+
     /// <summary>Makes one from why airo says a test failed: the reason alone, with where it was taken out of it.</summary>
     internal static ResultLine Of(string heading, string file, string failure)
     {

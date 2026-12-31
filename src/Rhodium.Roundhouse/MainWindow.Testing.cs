@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Threading;
 using Rhodium.Airo.Projects;
 using Rhodium.Roundhouse.Logging;
@@ -13,10 +14,10 @@ public sealed partial class MainWindow
 {
     private TestRun? tests;
     private bool isTesting;
+    private readonly Tried tested = new();
 
-    // What was tested, and whether it has been changed since.
-    private ProjectStamp? tested;
-    private bool isTestedOld;
+    // Whichever of testing and running came last has the results, and the status line.
+    private bool showsRun;
 
     internal ResultsPane Results { get; } = new();
 
@@ -37,18 +38,18 @@ public sealed partial class MainWindow
             return;
         }
 
-        FinishFields();
-        Save();
-        if (!CanTest || project.Project is not { } app || project.Documents.Any(document => !document.File.IsSaved))
+        if (IsRunning || !IsReady(out var app))
             return;
-        (notice, refusal) = (null, null);
         if (!project.Files.Any(file => file.Folder == "Tests" && file.Name.EndsWith(".lua", StringComparison.OrdinalIgnoreCase)))
         {
             Refuse(Words.With("noTests", project.Name));
             return;
         }
 
-        (isTesting, isTestedOld, tested) = (true, false, ProjectStamp.Of(app));
+        isTesting = true;
+        tested.Begin(app);
+        if (showsRun)
+            Results.IsVisible = showsRun = false;
         var log = RoundhouseLog.For("Tests");
         var run = tests = TestRun.Start(app, Program.Version, line => log.Info("{Line}", line), () => Dispatcher.UIThread.Post(RefreshResults));
         Refresh();
@@ -83,6 +84,18 @@ public sealed partial class MainWindow
         Refresh();
     }
 
+    /// <summary>Saves, and finds out whether there's an app to test or run.</summary>
+    private bool IsReady([NotNullWhen(true)] out AppProject? app)
+    {
+        FinishFields();
+        Save();
+        app = CanTest && project.Documents.All(document => document.File.IsSaved) ? project.Project : null;
+        if (app is null)
+            return false;
+        (notice, refusal) = (null, null);
+        return true;
+    }
+
     private void StopTesting()
     {
         tests?.Stop();
@@ -93,7 +106,8 @@ public sealed partial class MainWindow
     private void ForgetTests()
     {
         StopTesting();
-        (tests, tested) = (null, null);
+        tests = null;
+        tested.Forget();
     }
 
     private void CloseResults()
@@ -103,15 +117,6 @@ public sealed partial class MainWindow
         if (hadKeyboard)
             Text.Editor.TextArea.Focus();
         RefreshResults();
-    }
-
-    // An agent may have changed a file that isn't open here.
-    private bool LookAtTested()
-    {
-        if (tests is null || isTestedOld || project.Project is not { } app || ProjectStamp.Of(app) is not { } now || now.Equals(tested))
-            return false;
-        isTestedOld = true;
-        return true;
     }
 
     /// <summary>Goes to where a line of the results is from. The list keeps the keyboard.</summary>
@@ -131,19 +136,24 @@ public sealed partial class MainWindow
 
     private void RefreshResults()
     {
-        Test.IsEnabled = isTesting || CanTest;
+        Test.IsEnabled = isTesting || (CanTest && !IsRunning);
+        Run.IsEnabled = IsRunning || (CanTest && !isTesting);
         Keys.Say(Test, isTesting ? Words.Of("stop") : Words.Of("test"));
-        if (Results.IsVisible && tests is not null)
+        Keys.Say(Run, IsRunning ? Words.Of("stop") : Words.Of("run"));
+        IReadOnlyList<ResultLine> now = showsRun ? runner.Output?.Lines ?? [] : tests?.Summary.Failures ?? [];
+        if (Results.IsVisible)
         {
             // While they run again, what failed the last time is still there to read.
-            Results.Show(TestWords(), isTesting ? Results.Lines : tests.Summary.Failures);
+            Results.Show(ResultWords(), isTesting ? Results.Lines : now);
         }
 
-        Text.Flag(isTestedOld || isTesting || tests is null ? [] : tests.Summary.Failures.Select(failure => failure.Place).OfType<FilePlace>()
+        Text.Flag(isTesting || IsRunning || (showsRun ? ran : tested).IsOld ? [] : now.Select(result => result.Place).OfType<FilePlace>()
             .Where(place => project.CurrentFile?.Path == place.File).Select(place => place.Line));
         RefreshStatus();
         menu.Refresh();
     }
+
+    private string ResultWords() => showsRun ? RunWords() : TestWords();
 
     // Nothing, while there's nothing to say.
     private string TestWords()
@@ -156,6 +166,6 @@ public sealed partial class MainWindow
         if (tests.IsStopped)
             return Words.Of("testsStopped");
         var words = summary.Failed == 0 ? Words.With("testsPassed", $"{summary.Passed}") : Words.With("testsFailed", $"{summary.Passed}", $"{summary.Failed}");
-        return isTestedOld ? Words.With("beforeChange", words) : words;
+        return tested.IsOld ? Words.With("beforeChange", words) : words;
     }
 }

@@ -31,6 +31,7 @@ public sealed class VdbAccess(RandomFill random)
     private readonly List<TrustedComputer> computers = [];
     private VdbKeyPair? own;
     private int named;
+    private readonly List<TrustedComputer> connected = [];
 
     /// <summary>Whether to listen while the desktop shows.</summary>
     public bool IsOn { get; private set; }
@@ -41,8 +42,11 @@ public sealed class VdbAccess(RandomFill random)
     /// <summary>The computers that can connect.</summary>
     public IReadOnlyList<TrustedComputer> Computers => computers;
 
-    /// <summary>The one that's connected, once it has proven which it is.</summary>
-    public TrustedComputer? Connected { get; internal set; }
+    /// <summary>
+    /// Those that are connected, once they've proven which they are. One with two connections is here twice. It's another list
+    /// whenever it changes, so whoever shows it can tell.
+    /// </summary>
+    public IReadOnlyList<TrustedComputer> Connected { get; private set; } = [];
 
     /// <summary>The pairing that's waiting for an answer.</summary>
     public VdbPairing? Pairing { get; internal set; }
@@ -82,10 +86,29 @@ public sealed class VdbAccess(RandomFill random)
     /// <summary>The trusted computer with a key, or <see langword="null"/>.</summary>
     internal TrustedComputer? Find(string key) => computers.Find(computer => computer.Key == key);
 
-    /// <summary>Asks for whichever computer is connected to be let go.</summary>
-    public void Disconnect() => IsDisconnecting = Connected is not null;
+    /// <summary>Asks for every computer that's connected to be let go.</summary>
+    public void Disconnect() => Disconnections++;
 
-    internal bool IsDisconnecting { get; set; }
+    /// <summary>How many times that has been asked. A connection from before the latest is to end.</summary>
+    internal int Disconnections { get; private set; }
+
+    /// <summary>The connection that's pairing, or <see langword="null"/>. There's one alert to compare the codes in.</summary>
+    internal VdbSession? Pairer { get; set; }
+
+    /// <summary>The connection that's sending an app, or <see langword="null"/>. There's one place for it to arrive.</summary>
+    internal VdbSession? Sender { get; set; }
+
+    internal void Add(TrustedComputer computer)
+    {
+        connected.Add(computer);
+        Connected = [.. connected];
+    }
+
+    internal void Remove(TrustedComputer computer)
+    {
+        connected.Remove(computer);
+        Connected = [.. connected];
+    }
 
     /// <summary>
     /// Trusts the computers in a <c>developer.local</c> file: a public key to a line, with comments after <c>#</c>. All of them,

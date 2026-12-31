@@ -49,9 +49,9 @@ public sealed class VdbSessionTests : IDisposable
         access.Pairing.Choose(true);
         connection.Tick();
 
-        Assert.Equal("ok install launch log windows fill", connection.Last);
+        Assert.Equal("ok install launch log listen windows fill", connection.Last);
         Assert.Equal(connection.Computer.Own.Public, Assert.Single(access.Computers).Key);
-        Assert.Equal("Computer 1", access.Connected!.Name);
+        Assert.Equal("Computer 1", Assert.Single(access.Connected).Name);
         Assert.Null(access.Pairing);
     }
 
@@ -76,7 +76,7 @@ public sealed class VdbSessionTests : IDisposable
 
         Assert.False(Directory.Exists(host.AppsFolder));
         Assert.Empty(host.Launched);
-        Assert.Null(access.Connected);
+        Assert.Empty(access.Connected);
     }
 
     [Fact]
@@ -235,11 +235,11 @@ public sealed class VdbSessionTests : IDisposable
         connection.Computer.OpenChannel();
         connection.Pass();
         Assert.True(connection.Computer.WasCheated);
-        Assert.Null(access.Connected);
+        Assert.Empty(access.Connected);
 
         connection.Say("log");
         Assert.True(connection.Session.IsClosed);
-        Assert.Null(access.Connected);
+        Assert.Empty(access.Connected);
     }
 
     [Theory]
@@ -475,7 +475,7 @@ public sealed class VdbSessionTests : IDisposable
         Assert.Equal(heard, connection.Computer.Heard.Count);
         Assert.False(Directory.Exists(host.AppsFolder));
         Assert.False(Directory.Exists(host.IncomingFolder));
-        Assert.Null(access.Connected);
+        Assert.Empty(access.Connected);
     }
 
     [Fact]
@@ -512,16 +512,16 @@ public sealed class VdbSessionTests : IDisposable
     public void SomeoneHereCanLetItGo(string how)
     {
         var connection = Connected();
-        Assert.NotNull(access.Connected);
+        Assert.Single(access.Connected);
         if (how == "off")
             access.TurnOff();
         else if (how == "disconnect")
             access.Disconnect();
         else
-            access.Forget(access.Connected);
+            access.Forget(access.Connected[0]);
         connection.Tick();
         Assert.Equal("error closing Rhodium disconnected this computer", connection.Last);
-        Assert.Null(access.Connected);
+        Assert.Empty(access.Connected);
 
         // A disconnected computer can come back. It's only the other two that keep it out.
         if (how == "disconnect")
@@ -538,6 +538,103 @@ public sealed class VdbSessionTests : IDisposable
         connection.Pass();
         Assert.Equal(["ok", "out one two"], connection.Computer.Heard.TakeLast(2));
         Assert.DoesNotContain("out before", connection.Computer.Heard);
+    }
+
+    [Fact]
+    public void OneThatListensHearsWhichAppPrinted()
+    {
+        var connection = Connected();
+        connection.Say("listen");
+        connection.Session.Print("one\ntwo", "dev.example.dice");
+        connection.Session.Print("the system's");
+        connection.Pass();
+        Assert.Equal(["ok", "from dev.example.dice one two", "out the system's"], connection.Computer.Heard.TakeLast(3));
+
+        connection.Say("log");
+        connection.Session.Print("three", "dev.example.dice");
+        connection.Pass();
+        Assert.Equal("out three", connection.Last);
+    }
+
+    [Fact]
+    public void TwoCanBeConnectedAndOneLeavingLeavesTheOther()
+    {
+        var first = Connected();
+        var second = Connected();
+        Assert.Equal(["Computer 1", "Computer 1"], access.Connected.Select(computer => computer.Name));
+
+        var before = access.Connected;
+        first.Say("bye");
+        Assert.Single(access.Connected);
+        Assert.NotSame(before, access.Connected);
+        second.Say("launch Dice.app");
+        Assert.Equal("ok", second.Last);
+    }
+
+    [Fact]
+    public void DisconnectingLetsEveryoneGo()
+    {
+        var first = Connected();
+        var second = Connected();
+        access.Disconnect();
+        first.Tick();
+        second.Tick();
+        Assert.True(first.Session.IsClosed);
+        Assert.True(second.Session.IsClosed);
+        Assert.Empty(access.Connected);
+    }
+
+    [Theory]
+    [InlineData("commit")]
+    [InlineData("bye")]
+    [InlineData("locked")]
+    public void OneAppIsSentAtATime(string how)
+    {
+        var first = Connected();
+        var second = Connected();
+        first.Say("install Dice.app");
+        first.Say($"file {Info.Length} Contents/Info.xml");
+        first.Give(first.Computer.SealData(Info));
+
+        second.SendApp("Cards.app", Dice());
+        Assert.Equal(["error another app is being sent", "error no app was sent"], second.Computer.Heard.TakeLast(2));
+
+        // The refused one takes nothing from the one that's on its way.
+        if (how == "locked")
+        {
+            host.Refusal = "the screen is locked";
+            first.Say("windows");
+            host.Refusal = null;
+        }
+        else
+        {
+            first.Say("file 5 Contents/Lua/main.lua");
+            first.Give(first.Computer.SealData("print"u8));
+            first.Say(how);
+        }
+
+        Assert.Equal(how == "commit", Directory.Exists($"{host.AppsFolder}/Dice.app"));
+        second.SendApp("Cards.app", Dice());
+        Assert.Equal("ok", second.Last);
+        Assert.True(Directory.Exists($"{host.AppsFolder}/Cards.app"));
+    }
+
+    [Fact]
+    public void OneComputerPairsAtATimeAndTheOtherDoesNotHaveToWait()
+    {
+        var first = New().Compare();
+        var alert = access.Pairing;
+
+        var second = New(6);
+        second.Give(second.Computer.Hello("pair"));
+        Assert.Equal("error closing another computer is pairing", second.Last);
+        Assert.Same(alert, access.Pairing);
+
+        first.Say("agree");
+        alert!.Choose(true);
+        first.Tick();
+        Assert.Single(access.Computers);
+        Assert.NotNull(New(7).Compare().Computer.Code);
     }
 
     [Fact]

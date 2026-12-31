@@ -1,5 +1,6 @@
 using System.Text;
 using Rhodium.Cryptography;
+using Rhodium.Storage;
 
 namespace Rhodium.Vdb;
 
@@ -17,7 +18,7 @@ public sealed class VdbSession
     private readonly IVdbHost host;
     private readonly VdbInput input = new();
     private readonly Queue<byte[]> outgoing = [];
-    private readonly byte[] opened = new byte[VdbProtocol.MostMessage];
+    private readonly byte[] opened = LargeArray.Of<byte>(VdbProtocol.MostMessage);
     private readonly StringBuilder transcript = new();
     private Stage stage = Stage.Hello;
     private TimeSpan stageStarted;
@@ -34,12 +35,25 @@ public sealed class VdbSession
     private VdbChannel? channel;
     private TrustedComputer? computer;
     private VdbInstall? install;
-    private bool isLogging;
+    private Wanted wanted;
+    private int disconnections;
     private int unsent;
 
     // What the last answer gives, and how much of it has gone.
     private byte[]? body;
     private int bodySent;
+
+    /// <summary>Which of the lines apps print it asked for.</summary>
+    private enum Wanted
+    {
+        Nothing,
+
+        /// <summary>All of them.</summary>
+        Lines,
+
+        /// <summary>All of them, with the app each is from.</summary>
+        LinesByApp,
+    }
 
     private enum Stage
     {
@@ -128,7 +142,7 @@ public sealed class VdbSession
 
         if (stage == Stage.Ready)
         {
-            if (!access.IsOn || access.IsDisconnecting || access.Find(computer!.Key) is null)
+            if (!access.IsOn || access.Disconnections != disconnections || access.Find(computer!.Key) is null)
                 End("Rhodium disconnected this computer", now);
             else if (now - lastHeard >= VdbProtocol.SilenceLimit)
                 End($"nothing was heard for {VdbProtocol.SilenceLimit.TotalSeconds:0} seconds", now);
@@ -142,10 +156,11 @@ public sealed class VdbSession
     }
 
     /// <summary>Passes on a line an app printed, if the computer asked for them.</summary>
-    public void Print(string text)
+    /// <param name="app">The app's identifier, or <see langword="null"/> when the system says it.</param>
+    public void Print(string text, string? app = null)
     {
         ArgumentNullException.ThrowIfNull(text);
-        if (stage != Stage.Ready || !isLogging)
+        if (stage != Stage.Ready || wanted == Wanted.Nothing)
             return;
         if (waitingBytes >= MostWaiting)
         {
@@ -154,7 +169,7 @@ public sealed class VdbSession
         }
 
         SayWhatWasLeftOut();
-        Send($"out {Shorten(text)}");
+        Send(wanted == Wanted.LinesByApp && app is not null ? $"from {app} {Shorten(text)}" : $"out {Shorten(text)}");
     }
 
     /// <summary>Ends it with nothing more said, such as when the other side has gone.</summary>
@@ -164,13 +179,12 @@ public sealed class VdbSession
             return;
         if (stage is Stage.Number or Stage.Comparing)
             access.NextPairing = now + VdbProtocol.PairingWait;
-        if (access.Pairing == pairing)
-            access.Pairing = null;
+        if (access.Pairer == this)
+            (access.Pairer, access.Pairing) = (null, null);
         if (stage == Stage.Ready)
-            (access.Connected, access.IsDisconnecting) = (null, false);
+            access.Remove(computer!);
         stage = Stage.Closed;
-        install?.Abandon();
-        install = null;
+        StopSending();
         body = null;
         once?.Forget();
     }
@@ -280,6 +294,13 @@ public sealed class VdbSession
             return;
         }
 
+        if (access.Pairer is not null)
+        {
+            End("another computer is pairing", now);
+            return;
+        }
+
+        access.Pairer = this;
         MakeKeys(own, forNow);
         var random = new byte[VdbHandshake.NumberSize];
         access.Random(random);
@@ -346,8 +367,7 @@ public sealed class VdbSession
 
         if (stage == Stage.Proving)
         {
-            stage = Stage.Ready;
-            (access.Connected, access.IsDisconnecting) = (computer, false);
+            BeReady(computer!);
         }
 
         if (text == "bye")
@@ -362,10 +382,16 @@ public sealed class VdbSession
     private void FinishPairing(TimeSpan now)
     {
         computer = access.Trust(keys!.Computer);
-        access.Pairing = null;
-        (stage, lastHeard) = (Stage.Ready, now);
-        (access.Connected, access.IsDisconnecting) = (computer, false);
+        (access.Pairer, access.Pairing) = (null, null);
+        lastHeard = now;
+        BeReady(computer);
         Send(Welcome);
+    }
+
+    private void BeReady(TrustedComputer known)
+    {
+        (stage, disconnections) = (Stage.Ready, access.Disconnections);
+        access.Add(known);
     }
 
     private void Do(string text, ReadOnlySpan<byte> rest)
@@ -382,15 +408,20 @@ public sealed class VdbSession
         switch (command)
         {
             case "install":
-                install?.Abandon();
-                install = null;
+                StopSending();
+                if (access.Sender is not null)
+                {
+                    Send("error another app is being sent");
+                    break;
+                }
+
                 if (VdbNames.ProblemWithApp(argument) is { } problem)
                 {
                     Send($"error {problem}");
                     break;
                 }
 
-                install = new VdbInstall(host, argument);
+                (install, access.Sender) = (new VdbInstall(host, argument), this);
                 Send("ok");
                 break;
             case "file":
@@ -403,13 +434,14 @@ public sealed class VdbSession
             case "commit":
                 var failure = install is null ? "no app was sent" : install.Commit();
                 install = null;
+                StopSending();
                 Send(failure is null ? "ok" : $"error {Shorten(failure)}");
                 break;
             case "launch":
                 Send((VdbNames.ProblemWithApp(argument) ?? host.Launch(argument)) is { } reason ? $"error {Shorten(reason)}" : "ok");
                 break;
-            case "log":
-                isLogging = true;
+            case "log" or "listen":
+                wanted = command == "log" ? Wanted.Lines : Wanted.LinesByApp;
                 Send("ok");
                 break;
             case "next":
@@ -427,10 +459,19 @@ public sealed class VdbSession
     // What was part way has to be asked for again. Nothing waits for an answer to the parts of an app.
     private void Refuse(string command, string reason)
     {
-        install?.Abandon();
-        (install, body) = (null, null);
+        StopSending();
+        body = null;
         if (command is not ("file" or "data"))
             Send($"error {reason}");
+    }
+
+    // Throws away an app that was part way, and lets the next be sent.
+    private void StopSending()
+    {
+        install?.Abandon();
+        install = null;
+        if (access.Sender == this)
+            access.Sender = null;
     }
 
     // The latest answer takes the place of one that wasn't asked for to its end.

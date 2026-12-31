@@ -260,7 +260,7 @@ internal static class DesktopLibrary
                 lua.NewTable();
                 Set(lua, "name", computer.Name);
                 SetFlag(lua, "builtIn", computer.IsBuiltIn);
-                SetFlag(lua, "connected", computer == access.Connected);
+                SetFlag(lua, "connected", access.Connected.Contains(computer));
                 lua.RawSetI(-2, index + 1);
             }
 

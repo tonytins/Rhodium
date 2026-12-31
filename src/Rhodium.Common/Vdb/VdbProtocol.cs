@@ -16,7 +16,10 @@ public static class VdbProtocol
     public const int Port = 28455;
 
     /// <summary>What Rhodium says it can do once a computer is connected, before what its desktop can.</summary>
-    public const string Features = "install launch log";
+    public const string Features = "install launch log listen";
+
+    /// <summary>How many can be connected at once, such as someone's tools and an agent.</summary>
+    public const int MostConnections = 2;
 
     /// <summary>The longest line before anything is sealed, without its line break.</summary>
     public const int MostLine = 512;

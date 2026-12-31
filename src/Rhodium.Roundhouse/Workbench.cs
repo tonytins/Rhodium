@@ -5,6 +5,7 @@ using Rhodium.Roundhouse.Files;
 using Rhodium.Roundhouse.Logging;
 using Rhodium.Roundhouse.Menus;
 using Rhodium.Roundhouse.Projects;
+using Rhodium.Roundhouse.Running;
 
 namespace Rhodium.Roundhouse;
 
@@ -16,18 +17,21 @@ public sealed class Workbench
 {
     private readonly SystemFiles system;
     private readonly WindowParts parts;
+    private readonly RhodiumPlace rhodium;
     private readonly Memory memory;
     private readonly Action quit;
     private readonly FileCommands commands;
 
+    /// <param name="rhodium">Where apps are run.</param>
     /// <param name="quit">Closes every window, and stops if they all agree to.</param>
-    public Workbench(SystemFiles system, WindowParts parts, Memory memory, Action quit)
+    public Workbench(SystemFiles system, WindowParts parts, Memory memory, RhodiumPlace rhodium, Action quit)
     {
         ArgumentNullException.ThrowIfNull(system);
         ArgumentNullException.ThrowIfNull(parts);
         ArgumentNullException.ThrowIfNull(memory);
+        ArgumentNullException.ThrowIfNull(rhodium);
         ArgumentNullException.ThrowIfNull(quit);
-        (this.system, this.parts, this.memory, this.quit) = (system, parts, memory, quit);
+        (this.system, this.parts, this.memory, this.rhodium, this.quit) = (system, parts, memory, rhodium, quit);
         commands = new FileCommands(this);
     }
 
@@ -78,7 +82,7 @@ public sealed class Workbench
             return true;
         }
 
-        Main = new MainWindow(opened, commands, parts);
+        Main = new MainWindow(opened, commands, rhodium, parts);
         Main.Closed += OnMainClosed;
         Main.Show();
         Showed?.Invoke(Main);

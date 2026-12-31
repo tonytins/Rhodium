@@ -140,6 +140,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         opened.Register(new VdbCommand(vdb, Address));
         opened.Register(new LockCommand(screenLock));
         opened.Sessions.Output = held;
+        held.RunningApp = () => opened.Apps.Supervisor.Current?.Bundle.Identifier;
         VdbApps reached = new(paths, appWindows, held, screenLock);
         opened.Register(new DesktopCommand(windows, appWindows, appWindows.Shell, opened.Sessions, dialogs, clipboard, typeface, held, paths, look, vdb, reached, screenLock,
             new VdbListener(vdb, reached, held), () => isHalted));

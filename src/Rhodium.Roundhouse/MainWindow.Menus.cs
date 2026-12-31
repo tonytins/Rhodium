@@ -63,8 +63,9 @@ public sealed partial class MainWindow
 
     private List<MenuEntry> MakeProjectMenu() =>
     [
-        new MenuCommand(Words.Of("test"), () => _ = TestAsync(), FileCommands.With(Key.T), () => !isTesting && CanTest),
-        new MenuCommand(Words.Of("stop"), () => _ = TestAsync(), FileCommands.With(Key.OemPeriod), () => isTesting),
+        new MenuCommand(Words.Of("test"), () => _ = TestAsync(), FileCommands.With(Key.T), () => !isTesting && !IsRunning && CanTest),
+        new MenuCommand(Words.Of("run"), () => _ = RunAsync(), FileCommands.With(Key.R), () => !isTesting && !IsRunning && CanTest),
+        new MenuCommand(Words.Of("stop"), () => _ = IsRunning ? RunAsync() : TestAsync(), FileCommands.With(Key.OemPeriod), () => isTesting || IsRunning),
     ];
 
     private List<MenuEntry> MakeViewMenu()

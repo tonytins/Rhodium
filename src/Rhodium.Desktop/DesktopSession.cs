@@ -58,7 +58,7 @@ public sealed class DesktopSession
     private (DesktopWindow? Front, int Minimized, DesktopApp? Beside, Rect Row) menusAreFor;
     private readonly VdbAccess? vdb;
     private readonly Func<IReadOnlyList<ListedApp>>? listApps;
-    private (int Changes, TrustedComputer? Computer) itemsAreFor = (-1, null);
+    private (int Changes, IReadOnlyList<TrustedComputer>? Connected) itemsAreFor = (-1, null);
     private int notificationsDrawn;
     private DateTime? clockShows;
     private DesktopWindow? panelInUse;
@@ -437,28 +437,33 @@ public sealed class DesktopSession
         };
     }
 
-    // It's the system's, so no app can put one there that looks like it.
-    private BarMenu ForComputer(TrustedComputer computer) => new(
-        dialogs.Text.With("computerConnected", computer.Name), BarTitle.Plug,
+    // It's the system's, so no app can put one there that looks like it. One computer can have two connections, such as someone's tools
+    // and their agent's.
+    private BarMenu ForComputers(IReadOnlyList<TrustedComputer> connected)
+    {
+        string[] said = [.. connected.Distinct().Select(computer =>
+            dialogs.Text.With(connected.Count(other => other == computer) > 1 ? "computerConnectedTwice" : "computerConnected", computer.Name))];
+        return new(string.Join(", ", said), BarTitle.Plug,
         [
-            new MenuLine(dialogs.Text.With("computerConnected", computer.Name)) { Disabled = () => true },
+            .. said.Select(line => new MenuLine(line) { Disabled = () => true }),
             MenuLine.Separator,
             new MenuLine(dialogs.Text["disconnect"]) { Chosen = vdb!.Disconnect },
             .. system.OpenSettings is { } openSettings ? (MenuLine[])[new(dialogs.Text["developerSettings"]) { Chosen = () => openSettings("developer") }] : [],
         ]);
+    }
 
     private void KeepUpItems()
     {
-        var computer = vdb?.Connected;
-        if (itemsAreFor != (windows.StatusChanges, computer))
+        var connected = vdb?.Connected ?? [];
+        if (itemsAreFor != (windows.StatusChanges, connected))
         {
-            itemsAreFor = (windows.StatusChanges, computer);
+            itemsAreFor = (windows.StatusChanges, connected);
             statusItems.Clear();
             foreach (var item in windows.StatusItems)
                 statusItems[item] = ForStatusItem(item);
 
             // The newest is nearest the menus, and the first to go when there's no room.
-            menus.ShowItems([.. windows.StatusItems.Reverse().Select(item => statusItems[item]), .. computer is null ? (BarMenu[])[] : [ForComputer(computer)], bell]);
+            menus.ShowItems([.. windows.StatusItems.Reverse().Select(item => statusItems[item]), .. connected.Count == 0 ? (BarMenu[])[] : [ForComputers(connected)], bell]);
         }
 
         // It's only put into words when the minute changes.
