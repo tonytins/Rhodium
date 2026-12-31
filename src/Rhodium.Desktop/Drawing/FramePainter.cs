@@ -11,6 +11,7 @@ public sealed class FramePainter : IPainter
     private readonly int height;
     private readonly TextCache text;
     private readonly Dictionary<int, byte[]> corners = [];
+    private readonly Dictionary<int, ShadowEdge> shadowEdges = [];
     private Rect clip;
     private (Rect Area, Corners Corners) kept;
     private int[] behind = [];
@@ -158,17 +159,22 @@ public sealed class FramePainter : IPainter
         if (seen.IsEmpty)
             return;
 
+        // What the window will cover isn't worth drawing. Its rounded corners still show what's behind them.
+        var covered = window.Inset(10);
+        if (covered.Intersect(seen) == seen)
+            return;
+
+        if (!shadowEdges.TryGetValue(shadow.Blur, out var edge))
+            shadowEdges[shadow.Blur] = edge = new ShadowEdge(shadow.Blur);
         if (shadowRow.Length < seen.Width)
             shadowRow = new byte[width];
         var across = shadowRow.AsSpan(0, seen.Width);
         for (var x = 0; x < across.Length; x++)
-            across[x] = Between(seen.X + x, area.X, area.Right, shadow.Blur);
+            across[x] = edge.Between(seen.X + x, area.X, area.Right);
 
-        // What the window will cover isn't worth drawing. Its rounded corners still show what's behind them.
-        var covered = window.Inset(10);
         for (var y = seen.Y; y < seen.Bottom; y++)
         {
-            var strength = Between(y, area.Y, area.Bottom, shadow.Blur) * shadow.Strength / 255;
+            var strength = edge.Between(y, area.Y, area.Bottom) * shadow.Strength / 255;
             if (strength == 0)
                 continue;
 
@@ -180,7 +186,9 @@ public sealed class FramePainter : IPainter
                     x = Math.Max(x, Math.Min(seen.Right, covered.Right));
                 if (x >= seen.Right)
                     break;
-                Darken(ref line[x], across[x - seen.X] * strength / 255);
+                var share = across[x - seen.X] * strength / 255;
+                if (share != 0)
+                    Darken(ref line[x], share);
             }
         }
     }
@@ -251,18 +259,6 @@ public sealed class FramePainter : IPainter
                 Blend(line, area.Right - 1 - column, color, share);
             }
         }
-    }
-
-    private static byte Between(int position, int start, int end, int blur) =>
-        (byte)Math.Round(255 * (Below((position + 0.5 - start) / blur) - Below((position + 0.5 - end) / blur)));
-
-    // How much of a bell curve is below a point, to within one part in ten thousand, which .NET has no function for.
-    private static double Below(double point)
-    {
-        var step = 1 / (1 + (0.33267 * Math.Abs(point)));
-        var tail = Math.Exp(-point * point / 2) / Math.Sqrt(2 * Math.PI)
-            * step * (0.4361836 + (step * (-0.1201676 + (step * 0.9372980))));
-        return point >= 0 ? 1 - tail : tail;
     }
 
     public void DrawPicture(Picture picture, Rect area)

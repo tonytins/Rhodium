@@ -229,7 +229,8 @@ control with the keyboard comes first, then the buttons.
 - **A change to the look** made in a window shows with the next frame. A new wallpaper takes about half a second to read, so
   `Backdrop` reads it beside the desktop, and the one before stays until it's ready. It keeps the picture at the size of the screen, and lays
   the theme's veil over it, so another theme reads nothing. Only the first one is waited for, as the desktop opens.
-- **Shadows** are worked out from the window's edges rather than kept as pictures, and text is kept once it's drawn.
+- **Shadows** are worked out from the window's edges rather than kept as pictures. `ShadowEdge` keeps how each blur fades, and what a window
+  covers of its own shadow is skipped. Text is kept once it's drawn.
 - **The console is on the same screen,** so nothing may write to it while the desktop shows. What apps say then is held, up to
   200 lines, and printed at the prompt afterwards.
 - **Windows outlast a visit.** Ctrl+Shift+Q, or Return to Shell in the system's menu, goes back to the prompt with apps still

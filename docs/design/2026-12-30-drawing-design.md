@@ -1,6 +1,6 @@
 # The 0.4 drawing
 
-**Status:** agreed. Phase 5, tiles, is built. Phase 6, shadows, isn't. **For:** 0.4, Vela. **Date:** 2026-12-30.
+**Status:** built, both phases. **For:** 0.4, Vela. **Date:** 2026-12-30.
 
 Any change used to mean drawing the whole screen again, even a blinking caret. This draws only the parts that changed.
 
@@ -59,6 +59,30 @@ The same run, with each frame drawn both ways. All 110 frames matched on each pr
 | Dragging a window | 23.0 | 16.5 | 15.0 | 11.2 |
 
 The computer was less busy than for the first table, so the two tables can't be compared with each other.
+
+## Phase 6, once it was built
+
+Most of a shadow's time went into working out a bell curve four times for each row and column of it, even where its window covered it all. That's
+now a small table for each blur. The same run again, before and after:
+
+| In milliseconds | x64, before | x64, after | ARM64, before | ARM64, after |
+| --- | --- | --- | --- | --- |
+| Shadows, after a key in Notes | 3.1 | 0.2 | 1.5 | 0.1 |
+| All of the drawing, after a key in Notes | 5.4 | 2.1 | 3.1 | 1.2 |
+| Shadows, dragging a window | 9.3 | 5.1 | 5.1 | 3.4 |
+| All of the drawing, dragging a window | 16.1 | 11.7 | 11.2 | 9.2 |
+
+Writing the steps down takes another 2 to 4 ms.
+
+**Built differently:**
+
+- **Shadows aren't simpler while something moves.** Dragging fits in about 16 ms with them, copying included, so there was nothing to gain that
+  anyone would see.
+- **A shadow under another window is still drawn.** Leaving it out has to allow for glass and rounded corners, which read what's under them. There
+  was too little left in it to be worth that.
+
+**Found out:** the slowest frames, of 200 ms to a second, aren't slow to draw. That time goes by before drawing starts, mostly while an app opens or
+its code runs.
 
 ## Risks
 

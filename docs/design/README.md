@@ -9,7 +9,7 @@ works, and wins where the two differ.
 | [The 0.2 desktop](2026-12-29-desktop-design.md) | The order 0.2 is built in, which project holds what, and how each phase is checked | Built |
 | [The 0.3 tools and settings](2026-12-29-tools-and-settings-design.md) | vdb and how it's encrypted, the rest of the controls, Settings, and Notes | Built |
 | [The 0.4 shell screens](2026-12-30-shells-design.md) | Two shells, a desktop any app can have, what happens when part of it stops, and the lock screen | Built |
-| [The 0.4 drawing](2026-12-30-drawing-design.md) | Drawing only what changed, and quicker shadows | Tiles are built, shadows agreed |
+| [The 0.4 drawing](2026-12-30-drawing-design.md) | Drawing only what changed, and quicker shadows | Built |
 
 ## Writing one
 
