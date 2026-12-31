@@ -54,7 +54,7 @@ independently, and the recorded conversations check all three.
 
 Each was tried as a mockup first. In short:
 
-- **Welcome:** recent projects, Open, and New Project.
+- **Welcome:** recent projects, Open, and New Project. Closing a project comes back here.
 - **New Project:** a name, what it starts with, an identifier, and a folder.
 - **The main window, with an interface open:** files and the outline at the left, the canvas with the text under it, and the inspector and palette at the
   right.
@@ -69,7 +69,7 @@ text. A window that fills the screen has it only in the bar. White on gold alone
 
 | Project | Holds | Depends on |
 | --- | --- | --- |
-| `src/Rhodium.Roundhouse` | The windows, and what's particular to Avalonia | The kit below, Avalonia, AvaloniaEdit and its TextMate add-on, and NLog |
+| `src/Rhodium.Roundhouse` | The windows, and what's particular to Avalonia | The kit below, Avalonia, AvaloniaEdit, and NLog |
 | `src/Rhodium.Roundhouse.Kit` | Projects, edits, saving, watching, tests, and the vdb client. It has no window, so all of it can be tested without one | `Rhodium.Airo.Kit`, `Rhodium.Desktop`, `Rhodium.Common`, and `Rhodium.Interface` |
 | `tests/Rhodium.Roundhouse.Tests` | Both | xUnit, and Avalonia's own headless package |
 
@@ -182,6 +182,11 @@ Roundhouse's own words moved to `.cst` tables, as Rhodium's are.
 - airo's file names.
 - **Checked by** making an app from nothing, with an agent working on it at the same time, and running it on Rhodium in QEMU.
 
+Welcome, the projects, Lua, and the form are built. Two things came out differently from the mockups:
+
+- **Opening is two commands,** Open Project and Open Interface, since a computer's own window for it picks a folder or a file, and not either.
+- **What's typed in the form counts on Enter, or on leaving the field,** as in the inspector, and not with each letter.
+
 ### Phase 5: The finish
 
 - `docs/hig/`, with its numbers held to the code by a test, and the look checked against it.
@@ -202,8 +207,9 @@ If 0.5 has to be cut, the packages go first. It runs from the repository without
 ## Dependencies
 
 All were approved for Roundhouse in `AGENTS.md`: Avalonia 12, AvaloniaEdit and its TextMate add-on 12.0, and NLog 6.2. The tests also need `Avalonia.Headless`, which is part of
-Avalonia and isn't named there. Avalonia is at 12.2.2, which works with AvaloniaEdit 12.0. The TextMate add-on comes in with Lua, in phase 4: an interface's
-colours come from the reader that read it. The kit also has `Cosmos.Kernel.System`, at the kernel's version, for its fonts and pictures.
+Avalonia and isn't named there. Avalonia is at 12.2.2, which works with AvaloniaEdit 12.0. **The TextMate add-on isn't used.** It was
+planned for Lua, and would have brought four packages and a native library. Lua's own parser finds the mistakes, and a small reader in the kit tells the words apart for the
+colours and the outline, as an interface's colours come from the reader that read it. The kit also has `Cosmos.Kernel.System`, at the kernel's version, for its fonts and pictures.
 
 ## Still open
 

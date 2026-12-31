@@ -7,6 +7,7 @@ using Avalonia.VisualTree;
 using Rhodium.Desktop.Shells;
 using Rhodium.Roundhouse;
 using Rhodium.Roundhouse.Panes;
+using static Rhodium.Tests.Bench;
 
 namespace Rhodium.Tests;
 
@@ -14,6 +15,7 @@ public sealed class MainWindowTests : IDisposable
 {
     private readonly Folder folder = new();
     private string path = "";
+    private Bench bench = null!;
 
     public void Dispose() => folder.Dispose();
 
@@ -149,27 +151,10 @@ public sealed class MainWindowTests : IDisposable
     [Fact]
     public Task A_file_that_cant_be_opened_says_why_and_keeps_whats_open() => WithCalculator(async window =>
     {
-        Assert.False(await window.OpenAsync(Path.Combine(folder.Path, "none.uix")));
+        Assert.False(await bench.Work.OpenAsync(Path.Combine(folder.Path, "none.uix")));
 
         Assert.Equal("none.uix couldn't be opened: it isn't there.", window.Status);
         Assert.Equal(path, window.Open!.File.Path);
-    });
-
-    [Fact]
-    public Task With_nothing_open_only_opening_can_be_chosen() => OnWindows.Run(() =>
-    {
-        MainWindow window = new(Repository.System, new WindowParts(false, false));
-        window.Show();
-        Dispatcher.UIThread.RunJobs();
-
-        Assert.Equal("Roundhouse", window.ShownTitle);
-        Assert.True(window.Commands.Find("Open…").CanRun);
-        Assert.False(window.Commands.Find("Close").CanRun);
-        Assert.False(window.Commands.Find("Dark").CanRun);
-        Assert.False(window.Undo.IsEffectivelyVisible);
-        Press(window, Key.F6);
-        window.Close();
-        return Task.CompletedTask;
     });
 
     [Fact]
@@ -191,7 +176,7 @@ public sealed class MainWindowTests : IDisposable
     public Task A_screen_fits_until_someone_wants_its_full_size() => WithCalculator(async window =>
     {
         Assert.False(window.Canvas.IsFit);
-        Assert.True(await window.OpenAsync(Path.Combine(Repository.Root, "samples/Sampler.rproj/App/Resources/drawer-left.uix")));
+        Assert.True(await bench.Work.OpenAsync(Path.Combine(Repository.Root, "samples/Sampler.rproj/App/Resources/drawer-left.uix")));
         Dispatcher.UIThread.RunJobs();
         Assert.True(window.Canvas.IsFit);
         Assert.InRange(window.Canvas.Scale, 0.1, 0.9);
@@ -210,6 +195,8 @@ public sealed class MainWindowTests : IDisposable
         Assert.True(window.Inspector.IsKeyboardFocusWithin);
         Press(window, Key.F6);
         Assert.True(window.Palette.IsKeyboardFocusWithin);
+        Press(window, Key.F6);
+        Assert.True(window.Files.IsKeyboardFocusWithin);
         Press(window, Key.F6);
         Assert.True(window.Outline.IsKeyboardFocusWithin);
         Press(window, Key.F6);
@@ -238,7 +225,7 @@ public sealed class MainWindowTests : IDisposable
     [Fact]
     public Task Something_nobody_expected_is_said_and_the_window_carries_on() => WithCalculator(window =>
     {
-        window.Report(new InvalidOperationException("Test."));
+        bench.Work.Report(new InvalidOperationException("Test."));
 
         Assert.Contains("Test.", window.Status, StringComparison.Ordinal);
         Assert.True(window.IsVisible);
@@ -253,23 +240,19 @@ public sealed class MainWindowTests : IDisposable
     // A copy, since these change it.
     private Task WithCalculator(Func<MainWindow, Task> test) => OnWindows.Run(async () =>
     {
-        folder.Write("Calculator.rproj/App/Info.xml", """<Package><Info name="Calculator"/></Package>""");
+        folder.Write("Calculator.rproj/App/Info.xml", """<App><Info identifier="dev.example.calculator" name="Calculator"/></App>""");
+        folder.Write("Calculator.rproj/App/Lua/main.lua", "foundation.ui.open(\"main.uix\")\n");
         path = folder.Write("Calculator.rproj/App/Resources/main.uix", File.ReadAllText(Path.Combine(Repository.Root, "apps/Calculator.rproj/App/Resources/main.uix")));
-        MainWindow window = new(Repository.System, new WindowParts(IsBarMerged: false, HasMenuBar: false));
-        window.Show();
+        bench = new Bench(folder);
         try
         {
-            Assert.True(await window.OpenAsync(path));
-            Dispatcher.UIThread.RunJobs();
-            await test(window);
+            await test(await bench.OpenAsync(path));
         }
         finally
         {
             if (File.Exists(path))
                 File.SetAttributes(path, FileAttributes.Normal);
-            foreach (var question in window.OwnedWindows.ToList())
-                question.Close();
-            window.Close();
+            bench.Close();
         }
     });
 
@@ -284,23 +267,5 @@ public sealed class MainWindowTests : IDisposable
         Assert.Equal(element, window.Canvas.Chosen);
         var line = window.Text.Editor.Document.GetLineByOffset(window.Open.Reading!.SpanOf(element).Start).LineNumber;
         Assert.Equal((line, LineMark.Chosen), (window.Text.Marked!.Value.First, window.Text.Marked.Value.Kind));
-    }
-
-    private static void Type(MainWindow window, string words)
-    {
-        window.KeyTextInput(words);
-        Dispatcher.UIThread.RunJobs();
-    }
-
-    private static void Press(Window window, Key key, KeyModifiers more = KeyModifiers.None)
-    {
-        window.KeyPress(key, more switch
-        {
-            KeyModifiers.Control => RawInputModifiers.Control,
-            KeyModifiers.Shift => RawInputModifiers.Shift,
-            KeyModifiers.Control | KeyModifiers.Shift => RawInputModifiers.Control | RawInputModifiers.Shift,
-            _ => RawInputModifiers.None,
-        }, PhysicalKey.None, null);
-        Dispatcher.UIThread.RunJobs();
     }
 }

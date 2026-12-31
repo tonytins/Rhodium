@@ -5,6 +5,7 @@ using Avalonia.Layout;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Rhodium.Interface.Xml;
 using Rhodium.Roundhouse.Designing;
+using Rhodium.Roundhouse.Documents;
 using Rhodium.Roundhouse.Interfaces;
 using Rhodium.Roundhouse.Look;
 
@@ -15,7 +16,7 @@ public sealed class InspectorPane : ScrollViewer
 {
     private readonly StrongText title = new() { FontSize = 17 };
     private readonly TextBlock where = new() { Margin = new Thickness(0, 2, 0, 0) };
-    private readonly Grid form = new() { ColumnDefinitions = new ColumnDefinitions("72,10,*"), RowSpacing = 6 };
+    private readonly FormGrid form = new(76);
     private readonly List<FieldRow> rows = [];
     private PlaceRows? place;
     private Button? earlier;
@@ -116,8 +117,7 @@ public sealed class InspectorPane : ScrollViewer
     private void Clear()
     {
         rows.Clear();
-        form.Children.Clear();
-        form.RowDefinitions.Clear();
+        form.Clear();
         (place, earlier, later) = (null, null, null);
     }
 
@@ -125,19 +125,20 @@ public sealed class InspectorPane : ScrollViewer
     {
         var focused = Typed.Find(row => row.Control.IsKeyboardFocusWithin)?.Attribute;
         Clear();
-        var hasLine = false;
+        var (hasLine, hasOthers) = (false, false);
         foreach (var field in fields)
         {
             var row = FieldRow.For(field);
             row.Asked += OnAsked;
             rows.Add(row);
-            if (field.IsSize && !hasLine && rows.Count > 1)
+            if (field.IsSize && !hasLine && hasOthers)
             {
-                AddLine();
+                form.AddLine();
                 hasLine = true;
             }
 
-            AddRow(field.Kind == FieldKind.Flag ? null : Words.ForField(field.Attribute), row.Control);
+            hasOthers |= !field.IsSize;
+            form.AddRow(field.Kind == FieldKind.Flag ? null : Words.ForField(field.Attribute), row.Control);
         }
 
         if (hasPlace)
@@ -151,23 +152,23 @@ public sealed class InspectorPane : ScrollViewer
     private void MakePlace()
     {
         if (rows.Count > 0)
-            AddLine();
+            form.AddLine();
         place = new PlaceRows((across, hold) => Held?.Invoke(across, hold) ?? false);
         foreach (var row in place.Rows)
             row.Asked += OnAsked;
-        AddRow(Words.Of("across"), place.Across.Row);
+        form.AddRow(Words.Of("across"), place.Across.Row);
         AddPair("x", "right");
-        AddRow(Words.Of("downEdges"), place.Down.Row);
+        form.AddRow(Words.Of("downEdges"), place.Down.Row);
         AddPair("y", "bottom");
         AddPair("width", "height");
     }
 
     private void MakeMoves(bool isAcross)
     {
-        AddLine();
+        form.AddLine();
         earlier = Keys.Make(isAcross ? Words.Of("left") : Words.Of("up"), () => Moved?.Invoke(-1));
         later = Keys.Make(isAcross ? Words.Of("right") : Words.Of("down"), () => Moved?.Invoke(1));
-        AddRow(Words.Of("move"), Keys.Join(earlier, later));
+        form.AddRow(Words.Of("move"), Keys.Join(earlier, later));
     }
 
     private bool OnAsked(string attribute, string? value) => Asked?.Invoke(attribute, value) ?? false;
@@ -175,50 +176,17 @@ public sealed class InspectorPane : ScrollViewer
     private void AddPair(string first, string second)
     {
         var (one, other) = (place!.Row(first), place.Row(second));
-        TextBlock label = Label(Words.ForField(second));
+        TextBlock label = FormGrid.Label(Words.ForField(second));
         label.Margin = new Thickness(0, 5, 8, 0);
         Grid.SetColumn(label, 1);
         Grid.SetColumn(other.Control, 2);
-        AddRow(Words.ForField(first), new Grid { ColumnDefinitions = new ColumnDefinitions("*,60,*"), Children = { one.Control, label, other.Control } });
-    }
-
-    private void AddRow(string? name, Control control)
-    {
-        form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        var row = form.RowDefinitions.Count - 1;
-        if (name is not null)
-        {
-            var label = Label(name);
-            Grid.SetRow(label, row);
-            form.Children.Add(label);
-        }
-
-        Grid.SetRow(control, row);
-        Grid.SetColumn(control, 2);
-        form.Children.Add(control);
-    }
-
-    private void AddLine()
-    {
-        form.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Border line = new() { Height = 1, Margin = new Thickness(0, 3), [!Border.BackgroundProperty] = new DynamicResourceExtension("Line") };
-        Grid.SetRow(line, form.RowDefinitions.Count - 1);
-        Grid.SetColumnSpan(line, 3);
-        form.Children.Add(line);
-    }
-
-    // Level with a field of one line, however many this one has.
-    private static TextBlock Label(string words)
-    {
-        TextBlock label = new() { Text = words, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) };
-        label.Classes.Add("name");
-        return label;
+        form.AddRow(Words.ForField(first), new Grid { ColumnDefinitions = new ColumnDefinitions("*,60,*"), Children = { one.Control, label, other.Control } });
     }
 
     /// <summary>Which edges hold an element, and how far it is from each.</summary>
     private sealed class PlaceRows
     {
-        private readonly TypedRow[] rows = [.. new[] { "x", "right", "y", "bottom", "width", "height" }.Select(attribute => new TypedRow(attribute))];
+        private readonly TypedRow[] rows = [.. new[] { "x", "right", "y", "bottom", "width", "height" }.Select(attribute => new TypedRow(attribute, Words.ForField(attribute)))];
         private FlatXmlElement? element;
 
         public PlaceRows(Func<bool, Hold, bool> hold)

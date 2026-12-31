@@ -1,9 +1,10 @@
 using Rhodium.Interface.Xml;
+using Rhodium.Roundhouse.Interfaces;
 
-namespace Rhodium.Roundhouse.Interfaces;
+namespace Rhodium.Roundhouse.Documents;
 
-/// <summary>An element in the outline.</summary>
-/// <param name="Element">Its place in the text.</param>
+/// <summary>A part of a file in the outline.</summary>
+/// <param name="Element">Which part it is, in the order they're written.</param>
 /// <param name="Depth">How many elements it's inside.</param>
 /// <param name="Kind">What it is, in words.</param>
 /// <param name="Detail">What tells it from the others like it, or empty.</param>

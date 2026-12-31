@@ -136,6 +136,22 @@ public sealed class BundleTests : IDisposable
             Assert.Throws<BundleException>(() => Bundle.Read(Path.Combine(root, "Missing.app"))).Message);
     }
 
+    [Theory]
+    [InlineData("<App><Info identifier='dev.example.a' name='A' main='Contents/Lua/other.lua'/></App>", "main", 1)]
+    [InlineData("<App>\n<Info identifier='a' name='A'/></App>", "identifier", 2)]
+    [InlineData("<App>\n<Info identifier='dev.example.a'/></App>", "name", 2)]
+    [InlineData("<App>\n\n<Info", null, 3)]
+    public void One_thats_only_text_is_refused_with_where_and_why(string info, string? attribute, int line)
+    {
+        var exception = Assert.Throws<BundleException>(() => Bundle.Parse(info, "A.app", path => path == Bundle.DefaultMain));
+        Assert.Equal((attribute, line), (exception.Attribute, exception.Line));
+        Assert.DoesNotContain("A.app", exception.Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void One_thats_only_text_reads_as_it_would_on_the_disk() =>
+        Assert.Equal("dev.example.a", Bundle.Parse("<App><Info identifier='dev.example.a' name='A'/></App>", "A.app", _ => true).Identifier);
+
     private string App(string name, string info, string main = Bundle.DefaultMain)
     {
         var path = Write(name, info);

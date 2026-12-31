@@ -8,6 +8,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Styling;
+using Rhodium.Roundhouse.Documents;
 using Rhodium.Roundhouse.Interfaces;
 using Rhodium.Roundhouse.Look;
 using Place = Rhodium.Desktop.Drawing.Rect;

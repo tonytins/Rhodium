@@ -13,7 +13,10 @@ file ^File^
 edit ^Edit^
 view ^View^
 help ^Help^
-openMenu ^Open…^
+newProjectMenu ^New Project…^
+newInterfaceMenu ^New Interface…^
+openProjectMenu ^Open Project…^
+openInterfaceMenu ^Open Interface…^
 close ^Close^
 quit ^Quit^
 undo ^Undo^
@@ -40,14 +43,17 @@ titleHome ^ in %s^
 size ^%s × %s^
 line ^Line %s^
 openTitle ^Open an Interface^
+openProjectTitle ^Open a Project^
 interfaces ^Rhodium interfaces^
 
 // What a screen reader calls each part of it.
 canvas ^Canvas^
+files ^Files^
 outline ^Outline^
 text ^Text^
 status ^Status^
 screen ^Screen^
+appInfo ^App^
 
 // The inspector.
 nothingChosen ^Nothing Selected^
@@ -92,6 +98,7 @@ deletedOutside ^%s was deleted outside Roundhouse.^
 notSaved ^%s couldn't be saved: %s.^
 notReadable ^%s can't be read any more: %s.^
 mistake ^Line %s: %s^
+mistakeIn ^%s, line %s: %s^
 andMore ^%s There are %s more.^
 noTextFor ^There's no text for %s.^
 tooBigToDraw ^%s × %s is too big to draw.^
@@ -110,6 +117,72 @@ halfCharacter ^it has half of a character in it^
 // Closing or opening something else when a file can't be saved.
 unsavedHeading ^%s isn't saved^
 unsavedDetails ^It couldn't be saved: %s. What was typed since the last time it was saved would be lost.^
+unsavedSeveral ^%s files aren't saved^
+unsavedSeveralDetails ^%s. What was typed since the last time they were saved would be lost.^
 cancel ^Cancel^
 openAnyway ^Open Without Saving^
 closeAnyway ^Close Without Saving^
+
+// The window with nothing open.
+welcome ^Welcome to Roundhouse^
+version ^Version %s^
+recent ^Recent^
+noRecent ^No recent projects^
+missingFrom ^Missing from %s^
+removeFromList ^Remove from List^
+open ^Open^
+
+// The forms: a new project, a new interface, and an app's Info.xml.
+newProject ^New Project^
+newInterface ^New Interface^
+create ^Create^
+chooseFolder ^Choose…^
+chooseFolderTitle ^Choose a Folder^
+makes ^Makes %s^
+notMade ^It couldn't be made: %s.^
+name ^Name^
+startsWith ^Starts With^
+identifier ^Identifier^
+folder ^Folder^
+kind ^Kind^
+appVersion ^Version^
+description ^Description^
+icon ^Icon^
+window ^Window^
+shellScreen ^Shell Screen^
+desktop ^Desktop^
+panel ^Panel^
+drawer ^Drawer^
+statusItem ^Status Item^
+canUse ^Can Use^
+filesNeed ^Reading and changing them^
+network ^Network^
+networkNeed ^Looking up addresses, and reaching them^
+shell ^Shell^
+shellNeed ^Commands, and adding to them^
+system ^System^
+systemNeed ^The clock, the running apps, and the desktop^
+canBe ^Can Be^
+canBeDesktop ^The desktop^
+canBePanel ^A panel, and nothing else^
+
+// Opening and making projects.
+notProject ^%s isn't a project. A project's folder ends with .rproj.^
+projectIsEmpty ^%s has no files that can be opened.^
+nameHas ^A name can't have %s in it.^
+nameHasControl ^A name can't have a control character in it.^
+nameStartsWithDot ^A name can't start with a dot.^
+nameEndsWithDot ^A name can't end with a dot.^
+nameTooLong ^A name has %s characters at most.^
+nameIsWindows ^%s is a name Windows keeps for itself.^
+identifierRule ^It needs letters, digits, or hyphens, with dots between.^
+needsFolder ^It needs a folder.^
+noSuchFolder ^There's no %s.^
+projectThere ^There's already a %s in %s.^
+fileThere ^There's already a %s.^
+newText ^Text^
+
+// What Rhodium makes do with in an Info.xml.
+infoSkips ^Rhodium doesn't know %s, and skips it.^
+infoHasNo ^There's no %s.^
+panelNeedsSystem ^A panel needs System to open.^

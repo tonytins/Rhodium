@@ -226,8 +226,7 @@ public sealed class DesignerTests : IDisposable
     [Fact]
     public Task Every_kind_of_element_can_be_shown() => OnWindows.Run(async () =>
     {
-        MainWindow window = new(Repository.System, new WindowParts(IsBarMerged: false, HasMenuBar: false));
-        window.Show();
+        Bench bench = new(folder);
         foreach (var path in Repository.FindInterfaces())
         {
             // A copy, since a window saves what it changes.
@@ -239,7 +238,7 @@ public sealed class DesignerTests : IDisposable
                 File.Copy(file, copy, overwrite: true);
             }
 
-            Assert.True(await window.OpenAsync(Path.Combine(folder.Path, path)));
+            var window = await bench.OpenAsync(Path.Combine(folder.Path, path));
             var before = window.Open!.File.Text;
             var elements = window.Open.Reading!.Xml.Children;
             HashSet<string> seen = [];
@@ -257,17 +256,20 @@ public sealed class DesignerTests : IDisposable
             Assert.Equal(before, window.Open.File.Text);
         }
 
-        window.Close();
+        bench.Close();
     });
 
     private Task With(string text, Action<MainWindow> test) => OnWindows.Run(async () =>
     {
-        MainWindow window = new(Repository.System, new WindowParts(IsBarMerged: false, HasMenuBar: false));
-        window.Show();
-        Assert.True(await window.OpenAsync(folder.Write("main.uix", text)));
-        Dispatcher.UIThread.RunJobs();
-        test(window);
-        window.Close();
+        Bench bench = new(folder);
+        try
+        {
+            test(await bench.OpenAsync(folder.Write("main.uix", text)));
+        }
+        finally
+        {
+            bench.Close();
+        }
     });
 
     private static int Element(MainWindow window, string name) => window.Open!.Reading!.Xml.Children.ToList().FindIndex(child => child["name"] == name);

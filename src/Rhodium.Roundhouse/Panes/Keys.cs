@@ -17,6 +17,14 @@ internal static class Keys
         return key;
     }
 
+    /// <summary>Makes the one that Enter presses, which is blue.</summary>
+    public static Button MakeDefault(string words, Action press)
+    {
+        var key = Make(words, press);
+        key.Classes.Add("answer");
+        return key;
+    }
+
     /// <summary>Joins buttons into one, for what goes together.</summary>
     public static StackPanel Join(params Button[] keys)
     {

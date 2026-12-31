@@ -53,10 +53,11 @@ the docs.
 - `src/Rhodium.Airo.Kit` builds an app's project and runs its tests. `Projects/` turns a `.rproj` into an `.app`,
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
-- `src/Rhodium.Roundhouse.Kit` is what Roundhouse knows and does, with no window. `Files/` is the open file, with its undo and saving, and
-  `Interfaces/` what its text says, how it's drawn, and what it belongs to. `Designing/` is what can be changed and the text it makes, over `Xml/`, which
+- `src/Rhodium.Roundhouse.Kit` is what Roundhouse knows and does, with no window. `Files/` is the open file, with its undo and saving,
+  `Documents/` what each kind of file says, with Lua's, and `Interfaces/` an interface's, how it's drawn, and what it belongs to. `Projects/` is an app's files, what it is,
+  making new ones, and what was open lately. `Designing/` is what can be changed and the text it makes, over `Xml/`, which
   edits a document without disturbing the rest, and `Strings/` the words its windows use. It may depend on everything but the kernel, whose font and picture readers it
-  compiles itself, over Cosmos' package at the kernel's version. `src/Rhodium.Roundhouse` is its windows, with Avalonia: `Panes/` shows the kit's work, `TitleBars/` is the
+  compiles itself, over Cosmos' package at the kernel's version. `src/Rhodium.Roundhouse` is its windows, with Avalonia: `Workbench` decides which there is, `Panes/` shows the kit's work, `TitleBars/` is the
   bar, `Menus/` the menus, `Look/` its colours and controls, and `Logging/` its log. Nothing refers to either.
 - `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium, and lets an agent use them. `VdbKit` is the protocol,
   `VdbMcp` the Model Context Protocol server, and neither shares code with the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
@@ -100,7 +101,7 @@ dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj   # and samp
 (cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
-dotnet run --project src/Rhodium.Roundhouse -- <file.uix>   # opens a window, so in a container for an agent
+dotnet run --project src/Rhodium.Roundhouse -- <project or file>   # opens a window, so in a container for an agent
 ./run.sh                                           # builds and boots x64; --headless for serial only, --vdb to send it apps
 ```
 

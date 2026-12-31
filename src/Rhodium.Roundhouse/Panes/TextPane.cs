@@ -9,6 +9,7 @@ using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
 using AvaloniaEdit.Rendering;
 using Rhodium.Roundhouse.Files;
+using Rhodium.Roundhouse.Documents;
 using Rhodium.Roundhouse.Interfaces;
 using Rhodium.Roundhouse.Look;
 

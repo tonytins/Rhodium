@@ -1,11 +1,9 @@
+using Rhodium.Roundhouse.Documents;
 using Rhodium.Interface.Documents;
 using Rhodium.Interface.Strings;
 using Rhodium.Interface.Xml;
 
 namespace Rhodium.Roundhouse.Interfaces;
-
-/// <summary>What's wrong with an interface's text, and where.</summary>
-public sealed record InterfaceMistake(string Reason, int Line);
 
 /// <summary>An interface's text as Rhodium's own reader has it, with where each element is written.</summary>
 /// <remarks>Elements go by their place in the text, counting from 0, with those that aren't on the screen counted too, such as a style.</remarks>
@@ -42,7 +40,7 @@ public sealed class InterfaceReading
     /// <summary>Reads a text.</summary>
     /// <param name="strings">The words its strings name.</param>
     /// <returns>What it says, or what's wrong with it.</returns>
-    public static (InterfaceReading? Reading, InterfaceMistake? Mistake) Read(string text, StringTables strings)
+    public static (InterfaceReading? Reading, TextMistake? Mistake) Read(string text, StringTables strings)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(strings);
@@ -53,7 +51,7 @@ public sealed class InterfaceReading
         }
         catch (InterfaceException exception)
         {
-            return (null, new InterfaceMistake(exception.Reason, exception.Line));
+            return (null, new TextMistake(exception.Reason, exception.Line));
         }
     }
 

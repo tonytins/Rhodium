@@ -1,5 +1,6 @@
 using System.Xml.Linq;
 using Rhodium.Desktop.Shells;
+using Rhodium.Roundhouse.Documents;
 using Rhodium.Roundhouse.Interfaces;
 
 namespace Rhodium.Tests.Interfaces;
@@ -107,7 +108,8 @@ public sealed class InterfaceTests : IDisposable
     [Fact]
     public void The_pieces_are_what_the_reader_read()
     {
-        var pieces = TextPiece.In(Repository.Open(folder, Small).Reading!);
+        var reading = Repository.Open(folder, Small).Reading!;
+        var pieces = TextPiece.In(reading.Text, reading.Xml);
         string Words(TextPiece piece) => Small.Substring(piece.Span.Start, piece.Span.Length);
 
         Assert.Equal(["<!-- Two of them. -->"], pieces.Where(piece => piece.Kind == TextPieceKind.Comment).Select(Words));

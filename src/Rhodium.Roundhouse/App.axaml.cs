@@ -7,10 +7,11 @@ using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Rhodium.Roundhouse.Logging;
 using Rhodium.Roundhouse.Look;
+using Rhodium.Roundhouse.Projects;
 
 namespace Rhodium.Roundhouse;
 
-/// <summary>Roundhouse as an application: how it looks, and its window.</summary>
+/// <summary>Roundhouse as an application: how it looks, and what it starts with.</summary>
 public sealed class App : Application
 {
     public override void Initialize()
@@ -28,19 +29,25 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            MainWindow window = new(new SystemFiles(problem => RoundhouseLog.For("Rhodium").Warn(problem)), WindowParts.ForThisComputer);
+            // Closing what's open goes back to the welcome window, so having no window for a moment isn't the end.
+            desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            var log = RoundhouseLog.For("Roundhouse");
+            Workbench workbench = new(
+                new SystemFiles(problem => RoundhouseLog.For("Rhodium").Warn(problem)),
+                WindowParts.ForThisComputer,
+                new Memory(Memory.DefaultFile, problem => log.Warn(problem)),
+                () => desktop.TryShutdown());
+            workbench.Showed += window => desktop.MainWindow = window;
             if (OperatingSystem.IsMacOS())
-                NativeMenu.SetMenu(this, new NativeMenu { new NativeMenuItem(Words.Of("about")) { Command = new Menus.Runner(window.ShowAbout) } });
-            if (desktop.Args is [var path, ..])
-                window.Opened += async (_, _) => await window.OpenAsync(path);
-            desktop.MainWindow = window;
+                NativeMenu.SetMenu(this, new NativeMenu { new NativeMenuItem(Words.Of("about")) { Command = new Menus.Runner(workbench.ShowAbout) } });
 
             // The window carries on after an error nothing caught, so nobody's work is lost with it.
             Dispatcher.UIThread.UnhandledException += (_, e) =>
             {
-                window.Report(e.Exception);
+                workbench.Report(e.Exception);
                 e.Handled = true;
             };
+            desktop.Startup += async (_, _) => await workbench.StartAsync(desktop.Args is [var path, ..] ? path : null);
         }
 
         base.OnFrameworkInitializationCompleted();

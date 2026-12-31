@@ -133,7 +133,27 @@
     <Setter Property="Foreground" Value="{DynamicResource WarningInk}"/>
   </Style>
 
-  <!-- A field in the inspector. -->
+  <Style Selector="ListBox.rows TextBlock.quiet">
+    <Setter Property="Foreground" Value="{DynamicResource QuietInk}"/>
+  </Style>
+  <Style Selector="ListBox.rows ListBoxItem:selected TextBlock.quiet">
+    <Setter Property="Foreground" Value="{DynamicResource ChosenBehindInk}"/>
+  </Style>
+  <Style Selector="Window:not(.behind) ListBox.rows:focus-within ListBoxItem:selected TextBlock.quiet">
+    <Setter Property="Foreground" Value="{DynamicResource ChosenInk}"/>
+  </Style>
+
+  <!-- The button Enter presses. -->
+  <Style Selector="Window:not(.behind) Button.answer:not(:disabled)">
+    <Setter Property="Background" Value="{DynamicResource ChosenFace}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource ChosenEdge}"/>
+    <Setter Property="Foreground" Value="{DynamicResource ChosenInk}"/>
+  </Style>
+  <Style Selector="Window:not(.behind) Button.answer:not(:disabled):pressed">
+    <Setter Property="Background" Value="{DynamicResource ChosenEdge}"/>
+  </Style>
+
+  <!-- A field in a form. -->
   <Style Selector="TextBox.field">
     <Setter Property="MinHeight" Value="27"/>
     <Setter Property="MaxHeight" Value="84"/>
@@ -152,15 +172,27 @@
     <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
     <Setter Property="BorderThickness" Value="1"/>
   </Style>
+  <Style Selector="TextBox.field /template/ TextBlock#PART_Placeholder">
+    <Setter Property="Opacity" Value="1"/>
+  </Style>
   <Style Selector="TextBox.field:pointerover /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource Input}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
+  </Style>
+  <Style Selector="TextBox.field.mistaken /template/ Border#PART_BorderElement, TextBox.field.mistaken:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningInk}"/>
+  </Style>
+  <Style Selector="Button.key.mistaken">
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningInk}"/>
   </Style>
   <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource Input}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}"/>
     <Setter Property="BorderThickness" Value="2"/>
     <Setter Property="Margin" Value="-1"/>
+  </Style>
+  <Style Selector="TextBox.field.mistaken:focus /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource WarningInk}"/>
   </Style>
   <Style Selector="TextBox.field:disabled">
     <Setter Property="Foreground" Value="{DynamicResource KeyDisabledInk}"/>

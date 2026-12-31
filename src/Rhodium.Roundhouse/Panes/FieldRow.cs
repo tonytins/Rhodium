@@ -9,7 +9,7 @@ using Rhodium.Roundhouse.Designing;
 
 namespace Rhodium.Roundhouse.Panes;
 
-/// <summary>One attribute in the inspector, and the control that changes it. It only asks: what the text says afterwards is what it shows.</summary>
+/// <summary>One attribute in the form, and the control that changes it. It only asks: what the text says afterwards is what it shows.</summary>
 internal abstract class FieldRow(string attribute)
 {
     public string Attribute { get; } = attribute;
@@ -36,9 +36,9 @@ internal abstract class FieldRow(string attribute)
 
     public static FieldRow For(ElementField field) => field.Kind switch
     {
-        FieldKind.Flag => new FlagRow(field.Attribute),
-        FieldKind.Choice => new ChoiceRow(field.Attribute),
-        _ => new TypedRow(field.Attribute, field.Kind == FieldKind.Lines),
+        FieldKind.Flag => new FlagRow(field.Attribute, Words.ForField(field.Attribute)),
+        FieldKind.Choice => new ChoiceRow(field.Attribute, Words.ForField(field.Attribute)),
+        _ => new TypedRow(field.Attribute, Words.ForField(field.Attribute), field.Kind == FieldKind.Lines),
     };
 }
 
@@ -50,7 +50,7 @@ internal sealed class TypedRow : FieldRow
     private readonly TextBox box = new();
     private string shown = "";
 
-    public TypedRow(string attribute, bool hasLines = false)
+    public TypedRow(string attribute, string name, bool hasLines = false)
         : base(attribute)
     {
         box.Classes.Add("field");
@@ -58,7 +58,7 @@ internal sealed class TypedRow : FieldRow
         box.TextWrapping = hasLines ? TextWrapping.Wrap : TextWrapping.NoWrap;
         if (hasLines)
             ToolTip.SetTip(box, Words.Of("newLineHint"));
-        AutomationProperties.SetName(box, Words.ForField(attribute));
+        AutomationProperties.SetName(box, name);
         box.AddHandler(InputElement.KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         box.LostFocus += (_, _) =>
         {
@@ -141,10 +141,10 @@ internal sealed class FlagRow : FieldRow
     private readonly CheckBox box;
     private string? otherwise;
 
-    public FlagRow(string attribute)
+    public FlagRow(string attribute, string name)
         : base(attribute)
     {
-        box = new CheckBox { Content = Words.ForField(attribute) };
+        box = new CheckBox { Content = name };
         box.Classes.Add("field");
         box.Click += (_, _) =>
         {
@@ -158,7 +158,10 @@ internal sealed class FlagRow : FieldRow
 
     public override Control Control => box;
 
-    public override void Show(ElementField field) => (otherwise, box.IsChecked) = (field.Otherwise, field.IsOn);
+    public override void Show(ElementField field) => Show(field.IsOn, field.Otherwise);
+
+    /// <param name="otherwise">What it is when it's left out: <c>true</c> or <c>false</c>.</param>
+    public void Show(bool isOn, string? otherwise) => (this.otherwise, box.IsChecked) = (otherwise, isOn);
 }
 
 /// <summary>A few values to choose from.</summary>
@@ -167,10 +170,10 @@ internal sealed class ChoiceRow : FieldRow
     private readonly PopupKey popup;
     private IReadOnlyList<FieldChoice> choices = [];
 
-    public ChoiceRow(string attribute)
+    public ChoiceRow(string attribute, string name)
         : base(attribute)
     {
-        popup = new PopupKey(Words.ForField(attribute), index => Ask(choices[index].Value));
+        popup = new PopupKey(name, index => Ask(choices[index].Value));
         popup.Button.HorizontalAlignment = HorizontalAlignment.Stretch;
         popup.Button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
     }
@@ -179,12 +182,16 @@ internal sealed class ChoiceRow : FieldRow
 
     public PopupKey Popup => popup;
 
-    public override void Show(ElementField field)
-    {
-        choices = field.Choices;
+    // The usual can be written out too, such as align="top".
+    public override void Show(ElementField field) => Show(field.Choices, field.Choices.Any(choice => choice.Value == field.Value) ? field.Value : null);
 
-        // The usual can be written out too, such as align="top".
-        var chosen = field.Value is null ? 0 : choices.ToList().FindIndex(choice => choice.Value == field.Value);
-        popup.Show([.. choices.Select(choice => choice.Words)], Math.Max(chosen, 0));
+    /// <param name="value">What's written, or <see langword="null"/> when it's left out.</param>
+    public void Show(IReadOnlyList<FieldChoice> choices, string? value)
+    {
+        this.choices = choices;
+
+        // Something that isn't one of them is shown as it's written.
+        var chosen = choices.ToList().FindIndex(choice => choice.Value == value);
+        popup.Show([.. choices.Select(choice => choice.Words)], chosen, value);
     }
 }

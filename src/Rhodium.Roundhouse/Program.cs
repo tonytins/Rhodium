@@ -4,7 +4,7 @@ using Rhodium.Shell;
 
 namespace Rhodium.Roundhouse;
 
-/// <summary>Starts Roundhouse, with the interface to open if one is named: <c>Roundhouse main.uix</c>.</summary>
+/// <summary>Starts Roundhouse, with the project or the file to open if one is named: <c>Roundhouse Notes.rproj</c>.</summary>
 public static class Program
 {
     /// <summary>Which build this is.</summary>

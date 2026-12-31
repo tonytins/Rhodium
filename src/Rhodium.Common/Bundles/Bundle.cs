@@ -7,7 +7,17 @@ namespace Rhodium.Bundles;
 public sealed record IgnoredAttribute(string Element, string Attribute, int Line);
 
 /// <summary>Why a bundle couldn't be read.</summary>
-public sealed class BundleException(string message) : Exception(message);
+public sealed class BundleException(string message) : Exception(message)
+{
+    /// <summary>The line of its <c>Info.xml</c> that's the reason, or <see langword="null"/>.</summary>
+    public int? Line { get; init; }
+
+    /// <summary>The attribute of <c>&lt;Info&gt;</c> that's the reason, or <see langword="null"/>.</summary>
+    public string? Attribute { get; init; }
+
+    /// <summary>The reason by itself, without which app or line it's about.</summary>
+    public string Reason { get; init; } = message;
+}
 
 /// <summary>
 /// An app: a folder that acts as one thing, <c>Name.app</c>, read from its <c>Contents/Info.xml</c>, which says who it is
@@ -123,17 +133,39 @@ public sealed class Bundle
         }
         catch (FlatXmlException exception)
         {
-            throw new BundleException($"{label}'s {InfoPath}, line {exception.Line}: {exception.Reason}");
+            throw Problem(label, exception.Line, exception.Reason);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             throw new BundleException($"{label}'s {InfoPath} couldn't be read: {exception.Message}");
         }
 
-        return FromInfo(root, label, document);
+        return FromInfo(root, label, document, path => File.Exists($"{root}/{path}"));
     }
 
-    private static Bundle FromInfo(string root, string label, FlatXmlDocument document)
+    /// <summary>Reads an <c>Info.xml</c> that may not be in a bundle yet, as <see cref="Read"/> would once it was.</summary>
+    /// <param name="info">What it says.</param>
+    /// <param name="path">The bundle it's for.</param>
+    /// <param name="hasFile">Whether the bundle has a file, by its path inside, such as <c>Contents/Lua/main.lua</c>.</param>
+    /// <exception cref="BundleException">It isn't one a bundle can have; the message says why.</exception>
+    public static Bundle Parse(string info, string path, Func<string, bool> hasFile)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(hasFile);
+        var root = path.TrimEnd('/');
+        var label = System.IO.Path.GetFileName(root);
+        try
+        {
+            return FromInfo(root, label, FlatXml.Parse(info), hasFile);
+        }
+        catch (FlatXmlException exception)
+        {
+            throw Problem(label, exception.Line, exception.Reason);
+        }
+    }
+
+    private static Bundle FromInfo(string root, string label, FlatXmlDocument document, Func<string, bool> hasFile)
     {
         if (document.Root.Name != "App")
             throw Problem(label, document.Root.Line, $"The root element must be <App>, not <{document.Root.Name}>.");
@@ -151,7 +183,7 @@ public sealed class Bundle
         }
 
         if (info is null)
-            throw new BundleException($"{label}'s {InfoPath} has no <Info>.");
+            throw new BundleException($"{label}'s {InfoPath} has no <Info>.") { Line = document.Root.Line, Reason = "There's no <Info>." };
 
         foreach (var (attribute, _) in info.Attributes)
         {
@@ -162,20 +194,23 @@ public sealed class Bundle
         var identifier = Required(info, "identifier", label);
         if (!IsIdentifier(identifier))
             throw Problem(label, info.Line,
-                $"\"{identifier}\" isn't a reverse-DNS identifier, such as dev.example.notes: use letters, digits, and hyphens, between dots.");
+                $"\"{identifier}\" isn't a reverse-DNS identifier, such as dev.example.notes: use letters, digits, and hyphens, between dots.", "identifier");
 
         var name = Required(info, "name", label);
         var needs = ReadNeeds(info, label);
         var icon = info["icon"] is { } iconPath ? Inside(root, iconPath, "icon", label, info.Line) : null;
 
         var main = Inside(root, info["main"] ?? DefaultMain, "main", label, info.Line);
-        if (!File.Exists(main))
-            throw new BundleException($"{label} has no {main[(root.Length + 1)..]} to run.");
+        if (!hasFile(main[(root.Length + 1)..]))
+        {
+            var missing = main[(root.Length + 1)..];
+            throw new BundleException($"{label} has no {missing} to run.") { Line = info.Line, Attribute = "main", Reason = $"There's no {missing} to run." };
+        }
 
         foreach (var flag in (ReadOnlySpan<string>)["desktop", "panel"])
         {
             if (info[flag] is not (null or "true" or "false"))
-                throw Problem(label, info.Line, $"{flag}=\"{info[flag]}\" has to be true or false.");
+                throw Problem(label, info.Line, $"{flag}=\"{info[flag]}\" has to be true or false.", flag);
         }
 
         return new Bundle(root, identifier, name, info["version"], needs, main, icon, ignored)
@@ -209,7 +244,7 @@ public sealed class Bundle
         foreach (var name in (info["needs"] ?? "").Split([' ', ','], StringSplitOptions.RemoveEmptyEntries))
         {
             if (!ScriptScopeNames.TryParse(name, out var scope, out var error))
-                throw Problem(label, info.Line, $"needs: {error}");
+                throw Problem(label, info.Line, $"needs: {error}", "needs");
             needs |= scope;
         }
 
@@ -218,7 +253,7 @@ public sealed class Bundle
 
     private static string Required(FlatXmlElement info, string attribute, string label) =>
         string.IsNullOrWhiteSpace(info[attribute])
-            ? throw Problem(label, info.Line, $"<Info> needs {attribute}=\"...\".")
+            ? throw Problem(label, info.Line, $"<Info> needs {attribute}=\"...\".", attribute)
             : info[attribute]!.Trim();
 
     /// <summary>The full path of a path inside the bundle, refusing one that would leave it.</summary>
@@ -226,12 +261,14 @@ public sealed class Bundle
     {
         if (!SystemDirectory.IsValidPath(relative))
             throw Problem(label, line,
-                $"{attribute}=\"{relative}\" must be a path inside the bundle, such as Contents/Resources/AppIcon.png.");
+                $"{attribute}=\"{relative}\" must be a path inside the bundle, such as Contents/Resources/AppIcon.png.", attribute);
         return $"{root}/{relative}";
     }
 
-    private static bool IsIdentifier(string identifier)
+    /// <summary>Whether this is an identity an app can have: letters, digits, and hyphens, between dots.</summary>
+    public static bool IsIdentifier(string identifier)
     {
+        ArgumentNullException.ThrowIfNull(identifier);
         var parts = identifier.Split('.');
         if (parts.Length < 2)
             return false;
@@ -250,6 +287,6 @@ public sealed class Bundle
         return true;
     }
 
-    private static BundleException Problem(string label, int line, string message) =>
-        new($"{label}'s {InfoPath}, line {line}: {message}");
+    private static BundleException Problem(string label, int line, string message, string? attribute = null) =>
+        new($"{label}'s {InfoPath}, line {line}: {message}") { Line = line, Attribute = attribute, Reason = message };
 }

@@ -303,8 +303,18 @@ When `RhodiumKernel.OpenShell` changes what it puts together, `SimulatedSystem` 
 
 ## Roundhouse
 
-Roundhouse opens an interface's file and shows it as Rhodium draws it, beside its outline and its text. It runs on macOS, Linux, and Windows, and nothing in Rhodium
-refers to it.
+Roundhouse opens an app's project, or an interface by itself. An interface is shown as Rhodium draws it, beside its outline and its text. It runs on macOS, Linux, and
+Windows, and nothing in Rhodium refers to it.
+
+**One thing is open at a time.** `Workbench` decides which window there is: the main one, or the welcome window when nothing is open. `OpenProject` has the project's files
+and every document that's been opened in it, each with its own undo, until the project is closed. `Memory` keeps what was open lately, and what the last new project was
+made with, in `Rhodium/Roundhouse/memory.json` in the computer's folder for such things.
+
+**The kind of file decides the panes.** An `OpenDocument` is an interface, Lua, an `Info.xml`, or plain text, and says its own mistake, outline, and colours. Lua's mistakes
+are found by the same Lua that Rhodium runs, and an `Info.xml`'s by the reader that opens apps. A mistake in any file that's been opened is said, whichever is showing.
+
+**What's new is made whole.** `ProjectDraft` and `InterfaceDraft` say what's wrong with what's been asked for, and write it. A project is made beside its place and moved
+there, so a failure leaves nothing behind.
 
 **The text is the only copy.** `OpenFile` has it, with its undo and whether it's on the disk. `InterfaceReading` is what Rhodium's reader makes of it, and the canvas, the
 outline, and the text's colours all come from that. An element goes by its place in the text, which `InterfaceDocument.SourceOf` gives for whatever is on the screen, so

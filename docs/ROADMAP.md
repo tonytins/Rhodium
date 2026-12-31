@@ -83,7 +83,7 @@ what the last two did.
 
 These are the plan's. What's wrong with the system itself is in [the known issues](known-issues.md).
 
-- **No projects until 0.5 is done.** Roundhouse designs an interface that's there already. Making an app, and testing and running it, is still airo's and vdb's.
+- **No testing or running from Roundhouse until 0.5 is done.** Roundhouse makes an app and works on its files. Testing and running it is still airo's and vdb's.
 - **Nothing outlasts a restart** until 0.7, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
 - **One person's evenings.** Nobody else reviews or tests it.

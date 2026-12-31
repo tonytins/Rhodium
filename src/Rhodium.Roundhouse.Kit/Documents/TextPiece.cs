@@ -1,8 +1,8 @@
 using Rhodium.Interface.Xml;
 
-namespace Rhodium.Roundhouse.Interfaces;
+namespace Rhodium.Roundhouse.Documents;
 
-/// <summary>What a piece of an interface's text is, which decides its colour.</summary>
+/// <summary>What a piece of a text is, which decides its colour. The names are an element's, and Lua's words share the colours.</summary>
 public enum TextPieceKind
 {
     Element,
@@ -11,17 +11,18 @@ public enum TextPieceKind
     Comment,
 }
 
-/// <summary>A piece of an interface's text with a colour of its own.</summary>
+/// <summary>A piece of a text with a colour of its own.</summary>
 public readonly record struct TextPiece(TextPieceKind Kind, FlatXmlSpan Span)
 {
     /// <summary>
-    /// The pieces of a text, in order. They come from the reader that read it, so nothing else has to agree with it about what's what.
+    /// The pieces of an XML text, in order. They come from the reader that read it, so nothing else has to agree with it about what's what.
     /// </summary>
-    public static IReadOnlyList<TextPiece> In(InterfaceReading reading)
+    public static IReadOnlyList<TextPiece> In(string text, FlatXmlDocument xml)
     {
-        ArgumentNullException.ThrowIfNull(reading);
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(xml);
         List<TextPiece> pieces = [];
-        foreach (var element in reading.Xml.Children.Prepend(reading.Xml.Root))
+        foreach (var element in xml.Children.Prepend(xml.Root))
         {
             var source = element.Source!;
             pieces.Add(new(TextPieceKind.Element, Between(source.Span.Start + 1, source.NameEnd)));
@@ -38,9 +39,9 @@ public readonly record struct TextPiece(TextPieceKind Kind, FlatXmlSpan Span)
         }
 
         // The reader refuses a < in a value, so this only ever begins a comment.
-        for (var start = 0; (start = reading.Text.IndexOf("<!--", start, StringComparison.Ordinal)) >= 0;)
+        for (var start = 0; (start = text.IndexOf("<!--", start, StringComparison.Ordinal)) >= 0;)
         {
-            var end = reading.Text.IndexOf("-->", start + 4, StringComparison.Ordinal) + 3;
+            var end = text.IndexOf("-->", start + 4, StringComparison.Ordinal) + 3;
             pieces.Add(new(TextPieceKind.Comment, Between(start, end)));
             start = end;
         }

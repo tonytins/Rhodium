@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Media;
+using Rhodium.Roundhouse.Documents;
 using Rhodium.Roundhouse.Interfaces;
 
 namespace Rhodium.Roundhouse.Panes;
