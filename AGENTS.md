@@ -23,6 +23,7 @@ the docs.
 | An app, or its tests | [docs/airo/testing.md](docs/airo/testing.md) |
 | Bringing code from VentureOS | [Bringing code over](#bringing-code-over) and [the design's list](docs/design/2026-12-27-rhodium-design.md#what-comes-from-ventureos) |
 | The kernel | [C# and Cosmos](#c-and-cosmos) and [Never crash](#never-crash-outranks-feature-work) |
+| Roundhouse | [Its design](docs/design/2026-12-31-roundhouse-design.md), and [how it works now](docs/architecture.md#roundhouse) |
 | The desktop, a window, or a control | [The desktop](#the-desktop) and [Interface](#interface) |
 | Anything a person reads | [Voice](#voice) |
 
@@ -43,7 +44,8 @@ the docs.
   painter and the tiles it draws, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
   undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the two ways the desktop can be arranged, the room the system's bar leaves, and which apps have the desktop and the panel, `Lock/` the lock screen, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
-  Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.
+  Lua can do with them, `Automation/` using a window by name, for airo and vdb, `Vdb/` what a connected computer reaches, and
+  `Previews/` an interface drawn with nothing running, for Roundhouse.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
   `Rhodium.Common` never refers to it.
 - `src/Rhodium.Interface` is the formats interfaces are written in: `Documents/`, which reads `.uix`, `Xml/`, which reads the
@@ -51,6 +53,10 @@ the docs.
 - `src/Rhodium.Airo.Kit` builds an app's project and runs its tests. `Projects/` turns a `.rproj` into an `.app`,
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
+- `src/Rhodium.Roundhouse.Kit` is what Roundhouse knows and does, with no window. `Files/` is the open file, with its undo and saving, and
+  `Interfaces/` what its text says, how it's drawn, and what it belongs to. It may depend on everything but the kernel, whose font and picture readers it
+  compiles itself, over Cosmos' package at the kernel's version. `src/Rhodium.Roundhouse` is its windows, with Avalonia: `Panes/` shows the kit's work, `TitleBars/` is the
+  bar, `Menus/` the menus, `Look/` its colours and controls, and `Logging/` its log. Nothing refers to either.
 - `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium, and lets an agent use them. `VdbKit` is the protocol,
   `VdbMcp` the Model Context Protocol server, and neither shares code with the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
@@ -62,7 +68,8 @@ the docs.
   is looked at there, and Postcard has the whole screen. They're built in only when `RHODIUM_SAMPLES=1` is set.
 - `tests/Rhodium.Common.Tests` covers `Rhodium.Common`, the XML and string tables, and `rootfs/system/`, and
   `tests/Rhodium.Desktop.Tests` the desktop and the documents. `tests/Rhodium.Airo.Tests` covers airo, with a sample project it
-  writes itself, and runs the example in the guide to testing.
+  writes itself, and runs the example in the guide to testing. `tests/Rhodium.Roundhouse.Tests` covers Roundhouse and its kit, with no display, and draws every
+  interface there is.
 - `src/Rhodium.slnx` lists every .NET project.
 - `docs/` holds the documentation, and `docs/design/` the decisions made before something was built.
 - `.agents/skills/` holds the guides to .NET, Cosmos, Swift, and Swift's documentation.
@@ -86,11 +93,13 @@ List each one here in the change that adds it, with what it's for and what it ma
 dotnet test --project tests/Rhodium.Common.Tests   # all tests must pass
 dotnet test --project tests/Rhodium.Desktop.Tests
 dotnet test --project tests/Rhodium.Airo.Tests
+dotnet test --project tests/Rhodium.Roundhouse.Tests
 dotnet run --project src/Rhodium.Airo -- test apps/Calculator.rproj   # and the rest of apps/, each again with --shell taskbar
 dotnet run --project src/Rhodium.Airo -- test samples/Sampler.rproj   # and samples/Postcard.rproj
 (cd tools/vdb && swift test)                       # after a change to vdb on either side; needs Swift 6
 cosmos check                                       # before building
 cosmos build -a x64 -p src/Rhodium.Kernel          # and -a arm64; one at a time, as they share a folder
+dotnet run --project src/Rhodium.Roundhouse -- <file.uix>   # opens a window, so in a container for an agent
 ./run.sh                                           # builds and boots x64; --headless for serial only, --vdb to send it apps
 ```
 
@@ -135,7 +144,7 @@ Approved:
 - Tony Bark's packages, such as CST.NET.
 - Microsoft's packages, and xUnit and Stryker for tests.
 - Cosmos, with its Lua package, and GitInfo for versions.
-- For Roundhouse alone: Avalonia, AvaloniaEdit with its TextMate add-on, and NLog.
+- For Roundhouse alone: Avalonia, with its headless package for tests, AvaloniaEdit with its TextMate add-on, and NLog.
 - For vdb alone, which is written in Swift: swift-argument-parser, swift-log, swift-crypto, and GitVersion.
 
 Anything else needs Tony Bark's approval. A package the kernel uses must work with Cosmos' compiler, and the kernel must
@@ -163,7 +172,7 @@ boot with it. A new dependency or a version bump is a change of its own, called 
 - **The accent marks state**: what's chosen, focused, or answers. Never rely on colour alone to say something.
 - Text and controls stay readable on every accent, in light and dark. Tests hold them to it.
 - A control can go in because a desktop is expected to have it, before an app asks. Finish what goes in: the spec, the
-  reader, the drawing, and its tests change together, and Roundhouse with them once it's here.
+  reader, the drawing, and its tests change together, and Roundhouse with them.
 - Every control works from the keyboard. Escape keeps things as they are, and Enter never deletes something or agrees to it
   unless the person chose that button.
 - New text a person reads goes in the `.cst` tables, not in C#, Lua, or a `.uix` document. The command shell's messages

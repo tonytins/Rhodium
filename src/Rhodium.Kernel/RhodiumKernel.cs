@@ -116,17 +116,18 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
     // The shell doesn't know there's a desktop. It's handed the commands for one, and what apps can do with it.
     private SystemShell OpenShell(KernelSystemInfo system)
     {
-        CosmosTypeface typeface = new(paths.InterfaceFont, paths.MonospaceFont);
+        CosmosTypeface typeface = new(paths.InterfaceFont, paths.MonospaceFont, KernelLog.WriteSerialLine);
+        PngLoader pictures = new(KernelLog.WriteSerialLine);
         HeldOutput held = new();
         WindowManager windows = new();
         DesktopText text = new(StringTables.Shared(paths.Strings), KernelLog.WriteSerialLine);
         Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
         NotificationCenter notifications = new(() => system.WallClock.Now);
-        LookSettings look = new(new Wallpapers(paths.Wallpapers, PngLoader.LoadApart, KernelLog.WriteSerialLine));
+        LookSettings look = new(new Wallpapers(paths.Wallpapers, pictures.LoadApart, KernelLog.WriteSerialLine));
         ScreenLock screenLock = new(paths.LockScreen, KernelLog.WriteSerialLine);
         AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings)
         {
-            LoadPicture = PngLoader.Load,
+            LoadPicture = pictures.Load,
             Notifications = notifications,
             Look = look,
             Vdb = (vdb, Address),

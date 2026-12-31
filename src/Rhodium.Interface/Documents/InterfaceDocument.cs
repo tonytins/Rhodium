@@ -67,10 +67,14 @@ public sealed record DocumentWindow(int Width, int Height, bool IsResizable, int
 /// <summary>An interface as its document describes it: complete, checked, and never changed after it's read.</summary>
 public sealed class InterfaceDocument
 {
+    private readonly IReadOnlyList<int> sources;
+
     internal InterfaceDocument(
         DocumentWindow window, IReadOnlyList<InterfaceElement> roots, IReadOnlyList<InterfaceElement> elements,
-        IReadOnlyList<InterfaceMenu> menus, IReadOnlyList<SkippedAttribute> skipped, IReadOnlyList<string> missingStrings)
+        IReadOnlyList<InterfaceMenu> menus, IReadOnlyList<SkippedAttribute> skipped, IReadOnlyList<string> missingStrings,
+        IReadOnlyList<int> sources)
     {
+        this.sources = sources;
         Window = window;
         Menus = menus;
         MissingStrings = missingStrings;
@@ -98,6 +102,16 @@ public sealed class InterfaceDocument
 
     /// <summary>Every element, what stacks and panes hold included. An element's index is its place here.</summary>
     public IReadOnlyList<InterfaceElement> Elements { get; }
+
+    /// <summary>
+    /// Which of the text's elements one was read from: its index in <see cref="Xml.FlatXmlDocument.Children"/>, for whatever edits the text.
+    /// A row and the words beside it are read from the same one.
+    /// </summary>
+    public int SourceOf(InterfaceElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        return sources[element.Index];
+    }
 
     /// <summary>What the reader skipped. Worth showing whoever wrote the document.</summary>
     public IReadOnlyList<SkippedAttribute> Skipped { get; }

@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Roundhouse, where Rhodium's interfaces are designed, for macOS, Linux, and Windows. What it knows and does is in its kit. This
+    is its windows, so Avalonia stays here, and nothing the kernel uses refers to it. See docs/design/2026-12-31-roundhouse-design.md.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Roundhouse</AssemblyName>
+    <RootNamespace>Rhodium.Roundhouse</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <!-- VentureOS's, until Roundhouse has its own. -->
+    <ApplicationIcon>Assets/Roundhouse.ico</ApplicationIcon>
+    <!-- It shares the system's version, which the kernel's project explains. -->
+    <GitIgnoreTagVersion>true</GitIgnoreTagVersion>
+    <GitIgnoreBranchVersion>true</GitIgnoreBranchVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Approved for Roundhouse alone. -->
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="12.0.0" />
+    <PackageReference Include="NLog" Version="6.2.2" />
+    <PackageReference Include="GitInfo" Version="3.6.1">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/Roundhouse.png" />
+    <!-- Rhodium's own fonts. -->
+    <AvaloniaResource Include="../../rootfs/system/fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../Rhodium.Roundhouse.Kit/Rhodium.Roundhouse.Kit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rhodium.Roundhouse.Tests" />
+  </ItemGroup>
+
+</Project>

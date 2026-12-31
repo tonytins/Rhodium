@@ -16,8 +16,10 @@ flowchart TD
     Apps["apps<br/>built-in apps"]
     Cosmos["Cosmos<br/>drivers, memory, files, network stack"]
     Airo["Rhodium.Airo and its Kit<br/>builds and tests apps, on an ordinary computer"]
+    Roundhouse["Rhodium.Roundhouse and its Kit<br/>shows and edits interfaces, on an ordinary computer"]
     Kernel --> Desktop --> Common --> Interface
     Airo --> Desktop
+    Roundhouse -- "its Kit" --> Airo
     Kernel --> Cosmos
     Files -- "built into" --> Kernel
     Apps -- "built into" --> Kernel
@@ -29,7 +31,7 @@ vdb, in `tools/vdb`, is a Swift command for an ordinary computer. It shares no c
 [network](#vdb).
 
 **What doesn't need hardware stays out of the kernel.** `Rhodium.Common` and `Rhodium.Desktop` never refer to Cosmos' kernel, so
-they're tested on an ordinary computer, and Roundhouse will run the same code. They reach the machine through a few
+they're tested on an ordinary computer, and Roundhouse runs the same code. They reach the machine through a few
 interfaces the kernel fills in:
 
 | Interface | What it gives | In the kernel |
@@ -299,6 +301,25 @@ keyboard, through the same [`Automation/`](#vdb) vdb uses. Nothing is drawn.
 
 When `RhodiumKernel.OpenShell` changes what it puts together, `SimulatedSystem` has to follow.
 
+## Roundhouse
+
+Roundhouse opens an interface's file and shows it as Rhodium draws it, beside its outline and its text. It runs on macOS, Linux, and Windows, and nothing in Rhodium
+refers to it.
+
+**The text is the only copy.** `OpenFile` has it, with its undo and whether it's on the disk. `InterfaceReading` is what Rhodium's reader makes of it, and the canvas, the
+outline, and the text's colours all come from that. An element goes by its place in the text, which `InterfaceDocument.SourceOf` gives for whatever is on the screen, so
+choosing one anywhere chooses it everywhere. While the text has a mistake, the last good reading stays on show, turned off.
+
+**The canvas is Rhodium's own drawing.** `InterfacePreview`, in `Rhodium.Desktop`, opens the interface on a desktop of its own, through the same `DesktopSession` the kernel
+runs, with blank items where an app's code would put some. The kit compiles the kernel's `CosmosTypeface`, `FixedWidthTypeface`, and `PngLoader`, over Cosmos' own package,
+so the letters and pictures are the kernel's too. The two have to be on the same version of Cosmos, which a test checks.
+
+**The disk is watched, not trusted.** The window saves when typing pauses, and looks at the file twice a second. A change from outside is taken as one step of undo, and
+a save never writes over one that hasn't been seen. The kit keeps no clock and starts nothing by itself, so its tests don't wait for anything.
+
+The windows, with everything particular to Avalonia, are in `Rhodium.Roundhouse`. Its colours come from `DesktopLook`, apart from the livery around the window and the
+colours of the text. The computer's own window buttons and menus are used where it has them.
+
 ## Network
 
 Rhodium uses the first adapter Cosmos finds. `net` reads its state each time rather than remembering what DHCP said.
@@ -343,5 +364,5 @@ the commit, and whether the build had changes that weren't committed. The boot, 
 
 ## Checking a change
 
-`Rhodium.Common`, `Rhodium.Interface`, `Rhodium.Desktop`, and airo have tests, which also run the commands in
+`Rhodium.Common`, `Rhodium.Interface`, `Rhodium.Desktop`, airo, and Roundhouse have tests, which also run the commands in
 `rootfs/system/`. A built-in app has its own, which airo runs. The kernel has none: it's checked by booting it in QEMU, on x64 and ARM64. [AGENTS.md](../AGENTS.md#build-and-test) has the commands.

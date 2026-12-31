@@ -14,7 +14,10 @@
   <Project Path="Rhodium.Desktop/Rhodium.Desktop.csproj" />
   <Project Path="Rhodium.Interface/Rhodium.Interface.csproj" />
   <Project Path="Rhodium.Kernel/Rhodium.Kernel.csproj" />
+  <Project Path="Rhodium.Roundhouse.Kit/Rhodium.Roundhouse.Kit.csproj" />
+  <Project Path="Rhodium.Roundhouse/Rhodium.Roundhouse.csproj" />
   <Project Path="../tests/Rhodium.Airo.Tests/Rhodium.Airo.Tests.csproj" />
   <Project Path="../tests/Rhodium.Common.Tests/Rhodium.Common.Tests.csproj" />
   <Project Path="../tests/Rhodium.Desktop.Tests/Rhodium.Desktop.Tests.csproj" />
+  <Project Path="../tests/Rhodium.Roundhouse.Tests/Rhodium.Roundhouse.Tests.csproj" />
 </Solution>

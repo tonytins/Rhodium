@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    What Roundhouse knows and does, with no window: the file that's open, what it says, and how Rhodium draws it. It runs on
+    the computer apps are made on, so the kernel never refers to it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Rhodium.Roundhouse</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <!--
+    Cosmos' font and PNG readers, which are ordinary code, so the canvas has the letters Rhodium has. The package only offers
+    them to a kernel, so they're pointed at. The version is the kernel's, and a test holds the two together.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Cosmos.Kernel.System" Version="3.0.109" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <Reference Include="Cosmos.Kernel.System">
+      <HintPath>$(PkgCosmos_Kernel_System)/runtimes/linux-x64/lib/net10.0/Cosmos.Kernel.System.dll</HintPath>
+    </Reference>
+    <Compile Include="../Rhodium.Kernel/Desktop/CosmosTypeface.cs" LinkBase="Drawing" />
+    <Compile Include="../Rhodium.Kernel/Desktop/FixedWidthTypeface.cs" LinkBase="Drawing" />
+    <Compile Include="../Rhodium.Kernel/Desktop/PngLoader.cs" LinkBase="Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- airo's kit brings the system's own files along, for the fonts, the wallpaper, and the system's words. -->
+    <ProjectReference Include="../Rhodium.Airo.Kit/Rhodium.Airo.Kit.csproj" />
+    <ProjectReference Include="../Rhodium.Common/Rhodium.Common.csproj" />
+    <ProjectReference Include="../Rhodium.Desktop/Rhodium.Desktop.csproj" />
+    <ProjectReference Include="../Rhodium.Interface/Rhodium.Interface.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Rhodium.Roundhouse.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -101,6 +101,7 @@ public static class InterfaceReader
         private readonly Dictionary<Shortcut, int> shortcuts = [];
         private readonly HashSet<MenuRole> roles = [];
         private readonly List<InterfaceElement?> elements = [];
+        private readonly List<int> sources = [];
         private readonly HashSet<string> names = new(StringComparer.Ordinal);
         private readonly Dictionary<ButtonKey, string> keys = [];
         private readonly List<SkippedAttribute> skipped = [];
@@ -187,7 +188,7 @@ public static class InterfaceReader
             if (window.Kind == DocumentKind.Shell && roots.Find(root => root is StackElement { Kind: StackKind.Toolbar or StackKind.Sidebar }) is { } framed)
                 throw new InterfaceException("A <Shell> has no frame, so it can't have a <Toolbar> or a <Sidebar>.", framed.Line);
             return new InterfaceDocument(
-                window, roots, [.. elements.Select(element => element!)], menus, skipped, missingStrings);
+                window, roots, [.. elements.Select(element => element!)], menus, skipped, missingStrings, sources);
         }
 
         private void CheckRoot()
@@ -437,11 +438,18 @@ public static class InterfaceReader
             attributes.Finish();
         }
 
+        // Keeps the next element's place, for the one at an index in the XML.
+        private int KeepPlace(int source)
+        {
+            elements.Add(null);
+            sources.Add(source);
+            return elements.Count - 1;
+        }
+
         // What's in the title bar, or down the side. The window places it, so it has no place of its own.
         private StackElement ReadBar(int index)
         {
-            var place = elements.Count;
-            elements.Add(null);
+            var place = KeepPlace(index);
             AttributeReader attributes = new(xml.Children[index], skipped);
             var isSidebar = xml.Children[index].Name == "Sidebar";
             RefusePlace(attributes, "The window places it", isSidebar ? ["height"] : ["width", "height"]);
@@ -469,8 +477,7 @@ public static class InterfaceReader
 
         private PaneElement ReadPane(int index)
         {
-            var place = elements.Count;
-            elements.Add(null);
+            var place = KeepPlace(index);
             AttributeReader attributes = new(xml.Children[index], skipped);
             isInPane = true;
             PaneElement pane = new()
@@ -518,8 +525,7 @@ public static class InterfaceReader
         private InterfaceElement ReadElement(int index, Holder holder)
         {
             // Its place is kept before what it holds is read, so elements stay in the order they're written.
-            var place = elements.Count;
-            elements.Add(null);
+            var place = KeepPlace(index);
 
             var source = xml.Children[index];
             AttributeReader attributes = new(source, skipped);
@@ -804,8 +810,8 @@ public static class InterfaceReader
             TextElement? label = null;
             if (Words(attributes, "text") is { } words)
             {
-                label = new TextElement { Line = attributes.Line, Index = elements.Count, Text = words, Alignment = TextAlignment.Right };
-                elements.Add(label);
+                label = new TextElement { Line = attributes.Line, Index = KeepPlace(index), Text = words, Alignment = TextAlignment.Right };
+                elements[label.Index] = label;
             }
 
             return new RowElement

@@ -12,4 +12,4 @@
 | [Known issues](known-issues.md) | What's wrong, slow, or not to be relied on yet |
 | [Designs](design/README.md) | Decisions, written before a larger change is built |
 
-The design language and the guides to writing apps arrive with the code they describe.
+The design language, a guide to Roundhouse, and the guides to writing apps arrive with the code they describe.

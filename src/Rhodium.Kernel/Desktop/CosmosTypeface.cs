@@ -7,7 +7,9 @@ namespace Rhodium.Kernel.Desktop;
 
 /// <summary>The desktop's font, drawn by Cosmos. It's read the first time it's needed, not at boot.</summary>
 /// <param name="monospacePath">The font whose letters are all as wide as each other. Without it, text for it is drawn in this one.</param>
-internal sealed class CosmosTypeface(string path, string monospacePath) : ITypeface
+/// <param name="report">Hears why the second one couldn't be read.</param>
+/// <remarks>Roundhouse compiles this file too, and <see cref="FixedWidthTypeface"/> and <see cref="PngLoader"/>, so its canvas has the same letters.</remarks>
+internal sealed class CosmosTypeface(string path, string monospacePath, Action<string> report) : ITypeface
 {
     // Room beside the text for a letter that leans past where it starts or ends.
     private const int Overhang = 2;
@@ -84,7 +86,7 @@ internal sealed class CosmosTypeface(string path, string monospacePath) : ITypef
         catch (Exception exception)
         {
             // Text in the wrong font can still be read.
-            KernelLog.WriteSerialLine($"{monospacePath} couldn't be read: {exception.Message}");
+            report($"{monospacePath} couldn't be read: {exception.Message}");
             return this;
         }
     }

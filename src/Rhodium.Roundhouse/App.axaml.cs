@@ -1,0 +1,48 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Rhodium.Roundhouse.Logging;
+using Rhodium.Roundhouse.Look;
+
+namespace Rhodium.Roundhouse;
+
+/// <summary>Roundhouse as an application: how it looks, and its window.</summary>
+public sealed class App : Application
+{
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        Resources.MergedDictionaries.Add(Skin.Make());
+
+        // What's Avalonia's own, such as a menu, has the same accent.
+        var theme = Styles.OfType<FluentTheme>().Single();
+        theme.Palettes[ThemeVariant.Light] = new ColorPaletteResources { Accent = Skin.AccentOf(isDark: false) };
+        theme.Palettes[ThemeVariant.Dark] = new ColorPaletteResources { Accent = Skin.AccentOf(isDark: true) };
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            MainWindow window = new(new SystemFiles(problem => RoundhouseLog.For("Rhodium").Warn(problem)), WindowParts.ForThisComputer);
+            if (OperatingSystem.IsMacOS())
+                NativeMenu.SetMenu(this, new NativeMenu { new NativeMenuItem("About Roundhouse") { Command = new Menus.Runner(window.ShowAbout) } });
+            if (desktop.Args is [var path, ..])
+                window.Opened += async (_, _) => await window.OpenAsync(path);
+            desktop.MainWindow = window;
+
+            // The window carries on after an error nothing caught, so nobody's work is lost with it.
+            Dispatcher.UIThread.UnhandledException += (_, e) =>
+            {
+                window.Report(e.Exception);
+                e.Handled = true;
+            };
+        }
+
+        base.OnFrameworkInitializationCompleted();
+    }
+}

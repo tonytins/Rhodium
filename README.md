@@ -15,7 +15,7 @@ of early Aqua and apps written in Lua.
   menus in the windows.
 - **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
-- **Its own tools:** Roundhouse, an IDE with an interface designer. Two others are here: [airo](docs/airo/README.md) builds apps and
+- **Its own tools:** Roundhouse, an IDE with an interface designer, of which [the first part](#roundhouse) is here. Two others are whole: [airo](docs/airo/README.md) builds apps and
   runs their tests without booting anything, and [vdb](docs/vdb/README.md) sends them to a running system, where
   [an agent](docs/vdb/README.md#letting-an-agent-use-it) can use them.
 
@@ -38,6 +38,18 @@ On Windows, Cosmos has [an installer](https://github.com/CosmosOS/Cosmos/release
 ./run.sh --headless   # or with only its messages, in the terminal; Ctrl+C stops it
 ./run.sh --vdb        # or so that vdb can send it apps from this computer
 ```
+
+## Roundhouse
+
+Roundhouse shows an interface exactly as Rhodium draws it, in either shell, light or dark, beside its text. Choose something on the canvas, in the outline,
+or in the text, and it's chosen in all three. It saves as you type, and takes in what another editor or a coding agent changes. For now an interface is
+changed in its text, and designing one by hand comes next.
+
+```sh
+dotnet run --project src/Rhodium.Roundhouse -- apps/Calculator.rproj/App/Resources/main.uix
+```
+
+It only needs the .NET SDK. It's meant for macOS, Linux, and Windows, and [hasn't been tried on Windows yet](docs/known-issues.md#rh-11-roundhouse-is-untried-on-windows).
 
 ## Where it comes from
 

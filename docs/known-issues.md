@@ -14,6 +14,7 @@ What's wrong with Rhodium, slow, or not to be relied on yet, and what's known ab
 | [RH-8](#rh-8-some-keys-do-nothing-on-arm64) | Some keys do nothing on ARM64 | Cosmos | Open |
 | [RH-9](#rh-9-nobody-else-has-reviewed-vdbs-cryptography) | Nobody else has reviewed vdb's cryptography | Risk | Open |
 | [RH-10](#rh-10-real-hardware-is-untried) | Real hardware is untried | Risk | Open |
+| [RH-11](#rh-11-roundhouse-is-untried-on-windows) | Roundhouse is untried on Windows | Risk | Open |
 
 ## Open
 
@@ -105,6 +106,12 @@ vdb's side in Rhodium is written by hand, from published standards. A mistake in
 **Kind:** risk · **Seen:** 2026-12-27, 0.1
 
 Everything so far has run in QEMU. A real computer may not start, or may do something that never happens there.
+
+### RH-11: Roundhouse is untried on Windows
+
+**Kind:** risk · **Seen:** 2026-12-31, 0.5
+
+Roundhouse is written for Windows too, and nobody has run it there. Its bar as the title bar, beside Windows' own buttons, is the likeliest part to be wrong.
 
 ## Closed
 

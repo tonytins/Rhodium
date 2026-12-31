@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-30 · **Stage:** 0.1 to 0.4 are built, not released
+> **Last updated:** 2026-12-31 · **Stage:** 0.1 to 0.4 are built, not released, and 0.5 is under way
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -16,9 +16,19 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Built, not released |
 | 0.3, Tools and settings | vdb, to send apps to a running system and let an agent use them, the rest of the controls, Settings, and Notes | Built, not released |
 | 0.4, Shell screens | A choice of two shells, a desktop with icons that any app can have, apps that take the whole screen, the lock screen, and quicker drawing | Built, not released |
-| 0.5, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Next |
+| 0.5, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Under way |
 | 0.6, Apps | TextEdit, System Monitor, and the tutorials | Later |
 | 0.7, Disk | A disk that outlasts a restart | Later |
+
+## Under way: 0.5, Roundhouse
+
+[Its plan](design/2026-12-31-roundhouse-design.md) says what each phase holds.
+
+- [x] Phase 1: The guidelines and mockups. How Rhodium looks and behaves, drafted, with every window tried.
+- [x] Phase 2: The canvas. Opening an interface, seeing it as Rhodium draws it, and changing its text.
+- [ ] Phase 3: The designer. Adding, placing, and changing what's in an interface by hand.
+- [ ] Phase 4: Projects. Making an app, testing it, and running it on Rhodium.
+- [ ] Phase 5: The finish. The Human Interface Guidelines, the look checked against them, and packages.
 
 ## Built: 0.4, Shell screens
 
@@ -68,14 +78,12 @@ what the last two did.
 ## Open
 
 - [ ] **vdb's name.** It was VentureOS's debug tool, and the letters no longer stand for anything here. It stays vdb for now.
-- [ ] **Roundhouse's simulator.** VentureOS's was a copy of the desktop. It may do without one, and run apps on a real Rhodium
-  through vdb.
 
 ## Risks
 
 These are the plan's. What's wrong with the system itself is in [the known issues](known-issues.md).
 
-- **No designer until 0.5.** Interfaces are written by hand until Roundhouse arrives.
+- **No designer until 0.5 is done.** Roundhouse shows an interface as Rhodium draws it, but it's still written by hand.
 - **Nothing outlasts a restart** until 0.7, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
 - **One person's evenings.** Nobody else reviews or tests it.

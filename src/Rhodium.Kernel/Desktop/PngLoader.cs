@@ -6,16 +6,17 @@ using Rhodium.Storage;
 namespace Rhodium.Kernel.Desktop;
 
 /// <summary>Reads the pictures apps show, with Cosmos' PNG decoder.</summary>
+/// <param name="report">Hears why one couldn't be read. The kernel's is the serial port, since the desktop has the screen.</param>
 /// <remarks>From VentureOS's PngLoader.</remarks>
-internal static class PngLoader
+internal sealed class PngLoader(Action<string> report)
 {
-    /// <summary>Reads a picture, or says on the serial port why it couldn't, since the desktop has the screen.</summary>
-    public static Picture? Load(string path) => Load(path, isApart: false);
+    /// <summary>Reads a picture, or gives <see langword="null"/>, having said why.</summary>
+    public Picture? Load(string path) => Load(path, isApart: false);
 
     /// <summary>The same, with the slow part done beside the desktop when it's called from background work.</summary>
-    public static Picture? LoadApart(string path) => Load(path, isApart: true);
+    public Picture? LoadApart(string path) => Load(path, isApart: true);
 
-    private static Picture? Load(string path, bool isApart)
+    private Picture? Load(string path, bool isApart)
     {
         try
         {
@@ -36,9 +37,9 @@ internal static class PngLoader
         }
     }
 
-    private static Picture? Fail(string path, string problem)
+    private Picture? Fail(string path, string problem)
     {
-        KernelLog.WriteSerialLine($"{path} couldn't be shown: {problem}.");
+        report($"{path} couldn't be shown: {problem}.");
         return null;
     }
 }
