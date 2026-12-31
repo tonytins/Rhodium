@@ -12,7 +12,8 @@ namespace Rhodium.Roundhouse.TitleBars;
 /// <remarks>
 /// Avalonia 11 did this itself; Avalonia 12 leaves the buttons where a standard title bar has them, at the top of a
 /// taller bar, and offers no setting for it, so Roundhouse asks the Objective-C runtime directly. It only adds a toolbar
-/// Avalonia removes again if the window stops extending into its title bar, which a merged bar's never does.
+/// Avalonia removes again if the window stops extending into its title bar, which a merged bar's never does. macOS keeps a
+/// toolbar on show in full screen, over what's under it, so <see cref="LeaveButtons"/> takes it away there.
 /// </remarks>
 [SupportedOSPlatform("macos")]
 internal static class MacTitleBar
@@ -57,6 +58,14 @@ internal static class MacTitleBar
             // No Objective-C runtime to ask: the buttons stay where Avalonia put them.
             return false;
         }
+    }
+
+    /// <summary>Takes away the toolbar <see cref="CentreButtons"/> gave <paramref name="window"/>.</summary>
+    public static void LeaveButtons(Window window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        if (window.TryGetPlatformHandle() is { HandleDescriptor: "NSWindow", Handle: var nsWindow } && nsWindow != IntPtr.Zero)
+            SendPointer(nsWindow, Selector("setToolbar:"), IntPtr.Zero);
     }
 
     private static IntPtr Selector(string name) => sel_registerName(name);

@@ -621,8 +621,8 @@ public sealed class MainWindow : Window
         DockPanel.SetDock(bar, Dock.Top);
         all.Children.Add(bar);
 
-        // The livery is what the window is made of, so it's all around what's in it.
-        DockPanel inside = new() { Margin = new Thickness(5, 0, 5, 5) };
+        DockPanel inside = new();
+        inside.Classes.Add("inside");
         if (parts.HasMenuBar)
         {
             NativeMenu.SetMenu(this, menu.MakeNative());

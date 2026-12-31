@@ -63,7 +63,7 @@ Each was tried as a mockup first. In short:
 - **New Interface:** a kind and a name.
 
 **The livery** goes around all of them. The bar's buttons are gold against its blue, and orange in dark, with white
-text. White on gold alone is hard to read, so its letters have a dark edge. Window buttons and menus are the computer's own.
+text. A window that fills the screen has it only in the bar. White on gold alone is hard to read, so its letters have a dark edge. Window buttons and menus are the computer's own.
 
 ## Where the code goes
 
@@ -199,4 +199,3 @@ colours come from the reader that read it. The kit also has `Cosmos.Kernel.Syste
 
 - **0.5's nebula.**
 - **The logo,** which is VentureOS's for now.
-- **A maximized window.** Proposed: the paint at the sides and bottom goes, and the bar stays.

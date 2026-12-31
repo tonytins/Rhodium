@@ -96,6 +96,14 @@
     <Setter Property="Background" Value="{DynamicResource Chrome}"/>
   </Style>
 
+  <!-- The livery is what the window is made of, so it's all around what's in it. A window that fills the screen has no edges to paint. -->
+  <Style Selector=":is(Control).inside">
+    <Setter Property="Margin" Value="5,0,5,5"/>
+  </Style>
+  <Style Selector="Window[WindowState=Maximized] :is(Control).inside, Window[WindowState=FullScreen] :is(Control).inside">
+    <Setter Property="Margin" Value="0"/>
+  </Style>
+
   <Style Selector="ListBox.rows ListBoxItem">
     <Setter Property="Theme" Value="{StaticResource Row}"/>
   </Style>

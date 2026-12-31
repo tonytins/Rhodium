@@ -215,6 +215,23 @@ public sealed class MainWindowTests : IDisposable
     });
 
     [Fact]
+    public Task A_window_that_fills_the_screen_has_paint_only_in_its_bar() => WithCalculator(window =>
+    {
+        double LeftOfPanes() => window.Outline.TranslatePoint(default, window)!.Value.X;
+        Assert.True(LeftOfPanes() > 0);
+        foreach (var state in (WindowState[])[WindowState.Maximized, WindowState.FullScreen])
+        {
+            window.WindowState = state;
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(0, LeftOfPanes());
+        }
+
+        window.WindowState = WindowState.Normal;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(LeftOfPanes() > 0);
+    });
+
+    [Fact]
     public Task Something_nobody_expected_is_said_and_the_window_carries_on() => WithCalculator(window =>
     {
         window.Report(new InvalidOperationException("Test."));

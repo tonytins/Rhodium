@@ -113,7 +113,7 @@ public sealed class LiveryBar : Border
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     private void CentreMacButtons(Window window)
     {
-        if (areMacButtonsCentred || !MacTitleBar.CentreButtons(window))
+        if (areMacButtonsCentred || window.WindowState == WindowState.FullScreen || !MacTitleBar.CentreButtons(window))
             return;
         areMacButtonsCentred = true;
 
@@ -122,8 +122,28 @@ public sealed class LiveryBar : Border
         Place();
     }
 
+    // In full screen, macOS would keep the toolbar that centres the buttons on a strip of its own, over the bar.
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private void LeaveMacButtons(Window window)
+    {
+        if (!areMacButtonsCentred)
+            return;
+        MacTitleBar.LeaveButtons(window);
+        areMacButtonsCentred = false;
+        window.ExtendClientAreaTitleBarHeightHint = BarHeight;
+        Height = BarHeight;
+    }
+
     private void OnHostPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
     {
+        if (change.Property == Window.WindowStateProperty && isMerged && OperatingSystem.IsMacOS() && host is { IsVisible: true } window)
+        {
+            if (window.WindowState == WindowState.FullScreen)
+                LeaveMacButtons(window);
+            else
+                CentreMacButtons(window);
+        }
+
         if (change.Property == Window.WindowDecorationMarginProperty || change.Property == Window.WindowStateProperty)
             Place();
     }

@@ -32,7 +32,6 @@ internal sealed class MessageWindow : Window
 
         Border body = new()
         {
-            Margin = new Thickness(5, 0, 5, 5),
             Padding = new Thickness(16),
             Child = new StackPanel
             {
@@ -44,6 +43,7 @@ internal sealed class MessageWindow : Window
                 },
             },
         };
+        body.Classes.Add("inside");
         body[!Border.BackgroundProperty] = new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("Chrome");
         Content = new DockPanel { Children = { bar, body } };
         bar.Attach(this, parts.IsBarMerged);
