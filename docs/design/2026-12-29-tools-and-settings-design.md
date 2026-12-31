@@ -28,7 +28,7 @@ what 0.3 adds, how vdb keeps its conversations private, and the order it's built
 
 - **Keeping anything after a restart.** The disk is still memory. Settings, notes, and trusted computers all go, and the apps
   say so.
-- **Roundhouse.** It comes last, in 0.6.
+- **Roundhouse.** It comes later, in 0.5.
 - **A second client in C#.** Roundhouse can add one if it needs it.
 - **Driving the menu bar, the Dock, or the system's own alerts.** An agent reaches app windows only.
 - **Working with VentureOS's vdb.** The two speak different versions, and each refuses the other by name.
@@ -408,4 +408,4 @@ Settings and write a note.
 
 ## After 0.3
 
-[The roadmap](../ROADMAP.md) has the order: shell screens in 0.4, the disk and the remaining apps in 0.5, and Roundhouse in 0.6.
+[The roadmap](../ROADMAP.md) has the order: shell screens in 0.4, Roundhouse in 0.5, and the disk and the remaining apps in 0.6.

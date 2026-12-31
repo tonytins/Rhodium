@@ -16,8 +16,8 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Built, not released |
 | 0.3, Tools and settings | vdb, to send apps to a running system and let an agent use them, the rest of the controls, Settings, and Notes | Built, not released |
 | 0.4, Shell screens | A choice of two shells, a desktop with icons that any app can have, apps that take the whole screen, and the lock screen | Built, not released |
-| 0.5, Disk and apps | A disk that outlasts a restart, TextEdit, System Monitor, and the tutorials | Later |
-| 0.6, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Later |
+| 0.5, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Next |
+| 0.6, Disk and apps | A disk that outlasts a restart, TextEdit, System Monitor, and the tutorials | Later |
 
 ## Built: 0.4, Shell screens
 
@@ -70,8 +70,8 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 ## Risks
 
 - **vdb's cryptography is written by hand,** from published standards. Nobody else has reviewed it.
-- **No designer until 0.6.** Interfaces are written by hand until Roundhouse arrives.
-- **Nothing outlasts a restart** until 0.5, settings and notes included.
+- **No designer until 0.5.** Interfaces are written by hand until Roundhouse arrives.
+- **Nothing outlasts a restart** until 0.6, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
 - **Memory breaks into pieces.** Cosmos never moves what's in use, so after a long run there can be plenty free and no room for a picture.
   Rhodium's own large arrays say so instead of stopping the machine, but .NET's and Cosmos' own can't be made to. With 1 GB, an hour of heavy

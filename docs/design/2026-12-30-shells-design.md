@@ -33,7 +33,7 @@ adds, and the order it's built in.
 - **Shells that people write themselves.** There are two, and the system has both. A format for them can come when there's a third.
 - **Security.** The lock screen is a cover. Space opens it, and nothing should suggest otherwise.
 - **Locking by itself** after a while.
-- **Remembering the choice after a restart.** That comes with 0.5's disk.
+- **Remembering the choice after a restart.** That comes with 0.6's disk.
 
 ## What was considered
 

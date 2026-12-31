@@ -119,7 +119,7 @@ The session puts these together and decides none of their rules:
   already refuses the document.
 - Documents keep the `.uix` extension.
 - The spec lives in `docs/interface/`, under CC0, and starts from Hudini's `docs/uiscript/UIX.md` at `a16839a`. A section
-  goes in along with the reader and the drawing for it, and from 0.6, Roundhouse too.
+  goes in along with the reader and the drawing for it, and from 0.5, Roundhouse too.
 
 ### What goes in, and when
 
@@ -353,12 +353,12 @@ window and theme, then drawn as pictures. If QEMU still struggles, the blur shri
 ## Releases
 
 [The roadmap](../ROADMAP.md) has them. In short: 0.1 boots to the command shell, 0.2 brings the desktop and airo, 0.3
-vdb with the rest of the controls, Settings, and Notes, 0.4 shell screens, 0.5 the disk and the remaining apps, and 0.6
-Roundhouse.
+vdb with the rest of the controls, Settings, and Notes, 0.4 shell screens, 0.5 Roundhouse, and 0.6 the
+disk and the remaining apps.
 
 Roundhouse and vdb were in 0.2 at first, then together in 0.3. vdb comes sooner because it lets an agent use the running system,
-which helps with everything after it. Roundhouse comes last, when the format it edits has settled. Until then, `.uix`
-documents are written by hand.
+which helps with everything after it. Roundhouse was to come last, once the format it edits had settled. It's now ahead
+of the disk, which comes last. Until Roundhouse arrives, `.uix` documents are written by hand.
 
 Stacks are in 0.2 because layout is the base of the drawing code. The format and the look arrive together, since the new
 drawing code needs both. That leaves Rhodium with no desktop until 0.2.
