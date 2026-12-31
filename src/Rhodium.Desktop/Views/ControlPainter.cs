@@ -11,7 +11,7 @@ namespace Rhodium.Desktop.Views;
 /// nothing about them.
 /// </summary>
 /// <param name="offset">Where the window's content starts on the screen.</param>
-/// <param name="isFront">Whether they're in the window in front, whose selection takes the accent.</param>
+/// <param name="isFront">Whether they're in the window in front. What's chosen there takes the accent where the keyboard is.</param>
 internal readonly struct ControlPainter(
     IPainter painter, DesktopLook look, InterfaceView view, (int X, int Y) offset, bool isFront)
 {
@@ -71,7 +71,11 @@ internal readonly struct ControlPainter(
 
     private Color Role(ColorRole role) => look.Role(role);
 
+    // Whether to show a ring. After a click there's none.
     private bool HasKeyboard(Control control) => isFront && view.IsFocusSeen(control);
+
+    // Whether what's typed goes to it, ring or not, so what's chosen says which list the arrow keys move.
+    private bool TakesKeys(Control control) => isFront && view.Focused == control.Element;
 
     // Narrows what can be drawn on, and says what it was, so it can be put back.
     private Rect Narrow(Rect to)
@@ -215,7 +219,7 @@ internal readonly struct ControlPainter(
         {
             // The whole line is drawn again in the selection's colour, seen only where it's selected. Drawing the pieces
             // would let the letters shift.
-            var selection = isFront && view.Focused == control.Element ? look.Selection : look.SelectionBehind;
+            var selection = SelectedFace(control);
             var left = x + typeface.Measure(line[..from], control.Size);
             var right = x + typeface.Measure(line[..to], control.Size) + (hasBreak ? 4 : 0);
             Rect chosen = new(left, y, right - left, height);
@@ -292,20 +296,20 @@ internal readonly struct ControlPainter(
     // A grid with no frame, on a screen with no window, has nothing of its own behind it, so its names have to be readable over anything.
     private bool IsBare(ItemsControl items) => items is { IsGrid: true, Kind.HasFrame: false } && view.Document.Window.Kind == DocumentKind.Shell;
 
-    private Face SelectedFace => isFront ? look.Selection : look.SelectionBehind;
+    private Face SelectedFace(Control control) => TakesKeys(control) ? look.Selection : look.SelectionBehind;
 
     private void DrawRow(ItemsControl items, int index, Rect row, bool isInSidebar)
     {
         var item = items.Items[index];
         var isChosen = items.Chosen == index;
         if (isChosen)
-            painter.Fill(row, isInSidebar ? look.ControlCorners : Corners.Square, SelectedFace.Paint);
+            painter.Fill(row, isInSidebar ? look.ControlCorners : Corners.Square, SelectedFace(items).Paint);
         else if (!isInSidebar && index % 2 == 1)
             painter.Fill(row, Corners.Square, new Paint(look.AlternateRow));
 
         const int Size = 13;
-        var color = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
-        var quiet = isChosen ? SelectedFace.Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.SecondaryText);
+        var color = isChosen ? SelectedFace(items).Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
+        var quiet = isChosen ? SelectedFace(items).Text : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.SecondaryText);
         var padding = isInSidebar ? SidebarRowPadding : RowPadding;
         var (left, right) = (row.X + padding, row.Right - padding);
         var y = row.Y + ((row.Height - painter.Typeface.LineHeight(Size)) / 2);
@@ -467,10 +471,10 @@ internal readonly struct ControlPainter(
         var width = painter.Typeface.Measure(name, Size);
         Rect label = new(cell.X + ((cell.Width - width - 10) / 2), plate.Bottom + 3, width + 10, NameHeight);
         if (isChosen)
-            painter.Fill(label, look.ReadoutCorners, new Paint(isFront ? look.Selection.Paint.Middle : look.SelectionBehind.Paint.Bottom));
+            painter.Fill(label, look.ReadoutCorners, new Paint(TakesKeys(items) ? look.Selection.Paint.Middle : look.SelectionBehind.Paint.Bottom));
         else if (isBare)
             painter.Fill(label, look.ReadoutCorners, new Paint(DesktopLook.BarePlate));
-        var ink = isChosen ? SelectedFace.Text : isBare ? Color.White : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
+        var ink = isChosen ? SelectedFace(items).Text : isBare ? Color.White : Role(items.IsDisabled ? ColorRole.DisabledText : ColorRole.Text);
         painter.DrawText(name, label.X + 5, label.Y + ((NameHeight - painter.Typeface.LineHeight(Size)) / 2), Size, isBold: false, ink);
     }
 

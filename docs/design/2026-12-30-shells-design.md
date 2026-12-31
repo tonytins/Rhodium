@@ -129,7 +129,7 @@ with no screen. Being quit from Running Apps doesn't count as a failure.
 
 ### Running Apps
 
-Ctrl+Alt+Del opens a small window that the system draws itself, over everything but the lock screen. **Running Apps…** in the system's menu
+Ctrl+Alt+Del opens a small window that the system draws itself, over everything but the lock screen. **Running Apps** in the system's menu
 opens it too, since the computer Rhodium's virtual machine runs on often keeps those keys for itself.
 
 - **The list** has every app that's open, with Desktop or Panel beside the ones that are parts.

@@ -494,6 +494,8 @@ Things to choose one of: rows, or icons.
 **From the keyboard,** the arrows, Page Up, Page Down, Home, and End choose, a letter goes to the next item that starts with it,
 and Enter opens what's chosen. So does a double click. Clicking where there's no item chooses nothing.
 
+What's chosen takes the accent while its list or grid has the keyboard, and is neutral otherwise.
+
 ## `<Popup>` and `<Swatches>`
 
 One choice of several, where a list would take too much room. A popup is a button that says what's chosen, and opens the rest as a menu.

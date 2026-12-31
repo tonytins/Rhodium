@@ -852,6 +852,37 @@ public sealed class ControlTests
         Assert.InRange(view.AreaOf(Named<ListElement>("all"), 0).Y, 0, 100);
     }
 
+    [Theory]
+    [InlineData("List")]
+    [InlineData("Grid")]
+    public void OnlyWhatHasTheKeyboardWearsTheAccent(string kind)
+    {
+        Show($"""
+            <{kind} name="one" x="0" y="0" width="140" height="90"><Item text="First"/></{kind}>
+            <{kind} name="two" x="150" y="0" width="140" height="90"><Item text="Second"/></{kind}>
+            <TextField name="field" x="0" y="150" width="100"/>
+            """);
+        DesktopLook look = new(new Appearance());
+        Assert.NotEqual(look.Selection.Text, look.SelectionBehind.Text);
+
+        ClickItem("one", 0);
+        ClickItem("two", 0);
+        AssertColors(look.SelectionBehind.Text, look.Selection.Text);
+        ClickItem("one", 0);
+        AssertColors(look.Selection.Text, look.SelectionBehind.Text);
+        AssertColors(look.SelectionBehind.Text, look.SelectionBehind.Text, isFront: false);
+        ClickOn("field");
+        AssertColors(look.SelectionBehind.Text, look.SelectionBehind.Text);
+
+        void AssertColors(Rhodium.Interface.Color first, Rhodium.Interface.Color second, bool isFront = true)
+        {
+            RecordingPainter painter = new();
+            ViewPainter.Draw(painter, look, view, new Rect(0, 0, 300, 200), isFront);
+            Assert.Equal(first, Assert.Single(painter.Texts, text => text.Text == "First").Color);
+            Assert.Equal(second, Assert.Single(painter.Texts, text => text.Text == "Second").Color);
+        }
+    }
+
     [Fact]
     public void ALabelWithNoRoomIsntDrawnOverItsNeighbours()
     {

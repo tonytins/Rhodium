@@ -239,7 +239,7 @@ These values, and those below, came from mockups Tony Bark reviewed. They're a s
 | Readout, its text, and its edge | `#DFE2E7`, `#1C1C1F`, `#858993` | `#15171C`, `#F1F2F5`, `#4A4F5B` |
 | Calculator's own readout | `#E7F3D6`, `#203020`, `#7F8A72` | `#1A3323`, `#D9F4D9`, `#0D1811` |
 | Scroll bar's thumb, and its edge | `#FDFDFE` to `#E6E8ED`, `#6A6E79` | `#6A7080` to `#606674`, `#16181E` |
-| Selection behind, and its text | `#CFD2DA` to `#C2C6CF`, `#1C1C1F` | `#434854` to `#3A3E49`, `#F1F2F5` |
+| Selection without the keyboard, and its text | `#CFD2DA` to `#C2C6CF`, `#1C1C1F` | `#434854` to `#3A3E49`, `#F1F2F5` |
 | Good, and warning | `#1A6B3A`, `#9A4300` | `#7FD79C`, `#FFB35C` |
 
 Quiet text is for placeholders and what's turned off. It reads at 4.5 to 1 on chrome, panes, and sidebars, but only at 2.5
@@ -315,7 +315,7 @@ the alternate tone, and `=` as the default.
 - **Toolbars** share one row with the window buttons. Related buttons are joined, and the chosen one is graphite. A path or
   a title that can be edited is a field there, in place of a title.
 - **The icon grid** marks what's chosen twice: the name takes the accent, and the icon sits on a neutral plate, so no icon
-  has to work on every accent. Behind another window, both are neutral. A long name is shortened.
+  has to work on every accent. Without the keyboard, or behind another window, both are neutral. A long name is shortened.
 - **Alerts and About** put their buttons at the bottom right, the default last. When the other button would lose something,
   the default is the one that keeps it.
 - **Status panels** are glass at 89%, joined to the menu bar as a menu is.
