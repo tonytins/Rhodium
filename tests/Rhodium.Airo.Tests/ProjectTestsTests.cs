@@ -163,8 +163,7 @@ public sealed partial class ProjectTestsTests : IDisposable
 
         var failure = project.RunCase("app:press('go')");
 
-        Assert.StartsWith("the app failed: Lua error: ", failure);
-        Assert.Contains("broken", failure);
+        Assert.Equal("the app failed: Lua error: App/Lua/main.lua:2: broken", failure);
     }
 
     [Fact]
@@ -176,6 +175,7 @@ public sealed partial class ProjectTestsTests : IDisposable
 
         Assert.StartsWith("the app didn't open: Lua error: ", failure);
         Assert.Contains("missing.uix", failure);
+        Assert.Contains("App/Lua/main.lua:1:", failure);
     }
 
     [Fact]

@@ -98,7 +98,7 @@ public sealed class ProjectTests(AppProject project, SystemVersion version, IShe
     {
         using var system = SimulatedSystem.Start(project, version, Shell, Notice);
         if (!system.HasOpened)
-            return $"the app didn't open: {string.Join(' ', system.Printed)}";
+            return $"the app didn't open: {project.WithFilesNamed(string.Join(' ', system.Printed))}";
 
         var known = system.Printed.Count;
         var problem = Call(lua, state =>
@@ -110,7 +110,7 @@ public sealed class ProjectTests(AppProject project, SystemVersion version, IShe
 
         // What the app did wrong explains a check that failed after it, so it comes first.
         return system.HasFailed
-            ? $"the app failed: {system.Printed.Skip(known).FirstOrDefault(line => line.StartsWith("Lua error", StringComparison.Ordinal)) ?? system.Printed.LastOrDefault() ?? "it printed nothing"}"
+            ? $"the app failed: {project.WithFilesNamed(system.Printed.Skip(known).FirstOrDefault(line => line.StartsWith("Lua error", StringComparison.Ordinal)) ?? system.Printed.LastOrDefault() ?? "it printed nothing")}"
             : problem;
     }
 

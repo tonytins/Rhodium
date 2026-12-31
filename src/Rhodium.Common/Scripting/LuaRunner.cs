@@ -177,7 +177,7 @@ public static class LuaRunner
         }
 
         if (libraryDirectory is not null)
-            SetLibraryDirectory(lua.State, libraryDirectory);
+            SetLibraryDirectory(lua, libraryDirectory);
 
         if (latch is not null)
             InstallStopHook(lua, latch);
@@ -202,19 +202,12 @@ public static class LuaRunner
         end
 
         -- Kept here, under names of their own, so replacing the globals below doesn't replace these.
-        local load_file, search_path, path = loadfile, package.searchpath, package.path
-        local searchers = package.searchers
+        local searchers, path = package.searchers, package.path
+        local search = searchers[2]
         searchers[2] = function(name)
-            local file, problem = search_path(name, path)
-            if not file then
-                return problem
-            end
-            local chunk, failure = load_file(file)
-            if not chunk then
-                error(failure, 2)
-            end
+            local chunk, file = search(name, path)
             -- require hands this to the module and its caller; the module's name, not the host's path to it.
-            return chunk, name
+            return chunk, file and name
         end
         searchers[3], searchers[4] = nil, nil
         package.loadlib, package.searchpath, package.cpath = nil, nil, ""
@@ -229,13 +222,35 @@ public static class LuaRunner
         debug = nil
         """;
 
+    // The global that hands ScriptFile.Load to the searcher; the chunk clears it before the script runs.
+    private const string LoadHandoff = "__foundation_load";
+
+    // Lua's own search, but the file is loaded under ScriptFile's name for it. The path is the script's to change, unless
+    // whoever calls this gives one.
+    private const string SearcherChunk = $$"""
+        local load, search_path = {{LoadHandoff}}, package.searchpath
+        {{LoadHandoff}} = nil
+        package.searchers[2] = function(name, path)
+            local file, problem = search_path(name, path or package.path)
+            if not file then
+                return problem
+            end
+            local chunk, failure = load(file)
+            if not chunk then
+                error(failure, 0)
+            end
+            return chunk, file
+        end
+        """;
+
     /// <summary>
     /// Points <c>require</c> at <paramref name="directory"/> only, so <c>require("foundation.args")</c> loads
     /// <c>foundation/args.lua</c> there, and no native modules load.
     /// </summary>
     /// <param name="directory">One folder, or several separated by <c>;</c>, searched in order.</param>
-    private static void SetLibraryDirectory(ILuaState state, string directory)
+    private static void SetLibraryDirectory(LuaInterpreter lua, string directory)
     {
+        var state = lua.State;
         List<string> patterns = [];
         foreach (var folder in directory.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -250,6 +265,17 @@ public static class LuaRunner
         state.PushString("");
         state.SetField(-2, "cpath");
         state.Pop(1);
+
+        state.PushCSharpFunction(loading =>
+        {
+            if (ScriptFile.Load(loading, LuaText.Decode(loading.L_CheckString(1))) is not { } problem)
+                return 1;
+            loading.PushNil();
+            loading.PushString(LuaText.Encode(problem));
+            return 2;
+        });
+        state.SetGlobal(LoadHandoff);
+        lua.DoString(SearcherChunk, "=searcher");
     }
 
     private static void InstallStopHook(LuaInterpreter lua, StopLatch latch)

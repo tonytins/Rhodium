@@ -108,6 +108,10 @@
   <Style Selector="ListBox.rows ListBoxItem">
     <Setter Property="Theme" Value="{StaticResource Row}"/>
   </Style>
+  <!-- Results say more than fits on one line. -->
+  <Style Selector="ListBox.results ListBoxItem">
+    <Setter Property="Height" Value="NaN"/>
+  </Style>
   <Style Selector="Window:not(.behind) ListBox.rows:focus-within ListBoxItem:selected">
     <Setter Property="Background" Value="{DynamicResource ChosenFace}"/>
     <Setter Property="Foreground" Value="{DynamicResource ChosenInk}"/>

@@ -47,6 +47,8 @@ fail Tests/rolling.lua: Counts the rolls: Tests/rolling.lua:12: expected "2", go
 1 passed, 1 failed
 ```
 
+When the app is what failed, the reason starts with `the app failed`, and names the file and line as they are in the project, such as `App/Lua/main.lua:118`.
+
 `--shell taskbar` runs them with the desktop arranged as Taskbar, in place of `dock`. An app isn't told
 [which it's in](../interface/README.md#the-two-shells), so its tests should pass in both.
 

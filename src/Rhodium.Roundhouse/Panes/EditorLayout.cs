@@ -23,14 +23,14 @@ internal sealed class EditorLayout
     private readonly GridSplitter overText = Fill.Splitter(GridResizeDirection.Rows);
     private readonly Border formLine = Fill.With("Chrome", new Border { Height = 1, BorderThickness = new Thickness(0, 1, 0, 0) });
     private readonly Grid left = new() { RowDefinitions = new RowDefinitions("Auto,Auto,*") };
-    private readonly Grid middle = new() { RowDefinitions = new RowDefinitions("*,Auto,*") };
+    private readonly Grid middle = new() { RowDefinitions = new RowDefinitions("*,Auto,*,Auto") };
 
     private GridLength canvasText = new(250);
     private GridLength formText = new(130);
     private GridLength filesHeight = GridLength.Auto;
     private Kind kind = Kind.Text;
 
-    public EditorLayout(FilesPane files, OutlinePane outline, CanvasPane canvas, InfoPane info, TextPane text, DesignerPane designer)
+    public EditorLayout(FilesPane files, OutlinePane outline, CanvasPane canvas, InfoPane info, TextPane text, DesignerPane designer, ResultsPane results)
     {
         (this.files, this.canvas, this.info, this.designer) = (files, canvas, info, designer);
         this.outline = Fill.With("Sidebar", new Border { Child = outline });
@@ -51,8 +51,9 @@ internal sealed class EditorLayout
         Grid.SetRow(formLine, 1);
         Grid.SetRow(overText, 1);
         Grid.SetRow(text, 2);
+        Grid.SetRow(results, 3);
         var form = Fill.With("Chrome", new Border { Child = info });
-        middle.Children.AddRange([canvas.Room, form, canvas.Strip, formLine, text, overText]);
+        middle.Children.AddRange([canvas.Room, form, canvas.Strip, formLine, text, results, overText]);
 
         var side = Fill.With("Sidebar", new Border { BorderThickness = new Thickness(0, 0, 1, 0), Child = left });
         All = new Grid { ColumnDefinitions = new ColumnDefinitions("208,*,Auto") };

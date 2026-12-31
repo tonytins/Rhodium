@@ -1,9 +1,11 @@
+using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media;
+using Avalonia.Threading;
 using AvaloniaEdit;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Editing;
@@ -32,6 +34,8 @@ public sealed class TextPane : Border
 {
     private readonly Colours colours;
     private readonly MarkedLines marked;
+    private readonly Numbers numbers;
+    private readonly HashSet<int> flagged = [];
     private bool isFollowing;
 
     public TextPane()
@@ -68,7 +72,7 @@ public sealed class TextPane : Border
         // The numbers, and not the dots beside them.
         var margins = Editor.TextArea.LeftMargins;
         margins.Remove(margins.First(margin => DottedLineMargin.IsDottedLineMargin(margin)));
-        margins.OfType<LineNumberMargin>().Single().Margin = new Thickness(12, 0);
+        margins[margins.IndexOf(margins.OfType<LineNumberMargin>().Single())] = numbers = new Numbers(this) { Margin = new Thickness(12, 0) };
         Editor.TextArea.TextView.BackgroundRenderers.Add(marked);
         Editor.TextArea.TextView.LineTransformers.Add(colours);
         Child = Editor;
@@ -98,15 +102,20 @@ public sealed class TextPane : Border
     /// <summary>The marked lines, the first and the last, and what they are.</summary>
     public (int First, int Last, LineMark Kind)? Marked { get; private set; }
 
+    /// <summary>The lines where something failed.</summary>
+    public IReadOnlySet<int> Flagged => flagged;
+
     /// <summary>Shows another file's text.</summary>
     /// <param name="caret">Where to start.</param>
     public void Load(string text, int caret) => Follow(() =>
     {
         colours.Pieces.Clear();
         Marked = null;
+        flagged.Clear();
         Editor.Text = text;
         Editor.ScrollToHome();
         Editor.CaretOffset = caret;
+        ScrollToCaret();
     });
 
     /// <summary>Makes an edit that was made somewhere else, such as an undo.</summary>
@@ -115,7 +124,7 @@ public sealed class TextPane : Border
         Editor.Document.Replace(edit.Start, edit.Removed.Length, edit.Inserted);
         Editor.CaretOffset = edit.Start + edit.Inserted.Length;
         Editor.TextArea.ClearSelection();
-        Editor.ScrollToLine(Editor.TextArea.Caret.Line);
+        ScrollToCaret();
     });
 
     /// <summary>Colours the text. Until the next time, the colours stay with the words they were for.</summary>
@@ -136,13 +145,32 @@ public sealed class TextPane : Border
         Editor.TextArea.TextView.Redraw();
     }
 
+    /// <summary>Marks the lines where something failed, counting from 1, or none.</summary>
+    public void Flag(IEnumerable<int> lines)
+    {
+        var now = lines.ToHashSet();
+        if (flagged.SetEquals(now))
+            return;
+        flagged.Clear();
+        flagged.UnionWith(now);
+        Editor.TextArea.TextView.Redraw();
+        numbers.InvalidateVisual();
+    }
+
     /// <summary>Puts the caret somewhere and scrolls there, for something chosen on another pane.</summary>
     public void GoTo(int offset) => Follow(() =>
     {
         Editor.TextArea.ClearSelection();
         Editor.CaretOffset = Math.Clamp(offset, 0, Editor.Document.TextLength);
-        Editor.ScrollToLine(Editor.TextArea.Caret.Line);
+        ScrollToCaret();
     });
+
+    // A text that was only just shown has no height yet, so it's scrolled again once it has.
+    private void ScrollToCaret()
+    {
+        Editor.ScrollToLine(Editor.TextArea.Caret.Line);
+        Dispatcher.UIThread.Post(() => Editor.ScrollToLine(Editor.TextArea.Caret.Line), DispatcherPriority.Loaded);
+    }
 
     private void Follow(Action change)
     {
@@ -233,13 +261,36 @@ public sealed class TextPane : Border
 
         public void Draw(TextView textView, DrawingContext drawingContext)
         {
-            if (pane.Marked is not { } marked || !textView.VisualLinesValid)
+            if (!textView.VisualLinesValid)
                 return;
-            var brush = Skin.Brush(pane, marked.Kind == LineMark.Mistake ? "MistakeLine" : "ChosenLine");
             foreach (var line in textView.VisualLines)
             {
-                if (line.FirstDocumentLine.LineNumber >= marked.First && line.FirstDocumentLine.LineNumber <= marked.Last)
-                    drawingContext.FillRectangle(brush, new Rect(0, line.VisualTop - textView.VerticalOffset, textView.Bounds.Width, line.Height));
+                var number = line.FirstDocumentLine.LineNumber;
+                var color = pane.Marked is { } marked && number >= marked.First && number <= marked.Last
+                    ? marked.Kind == LineMark.Mistake ? "MistakeLine" : "ChosenLine"
+                    : pane.flagged.Contains(number) ? "MistakeLine" : null;
+                if (color is not null)
+                    drawingContext.FillRectangle(Skin.Brush(pane, color), new Rect(0, line.VisualTop - textView.VerticalOffset, textView.Bounds.Width, line.Height));
+            }
+        }
+    }
+
+    /// <summary>The line numbers. One where something failed has the warning colour.</summary>
+    private sealed class Numbers(TextPane pane) : LineNumberMargin
+    {
+        public override void Render(DrawingContext drawingContext)
+        {
+            if (TextView is not { VisualLinesValid: true } view)
+                return;
+            foreach (var line in view.VisualLines)
+            {
+                var number = line.FirstDocumentLine.LineNumber;
+                var isFlagged = pane.flagged.Contains(number);
+                FormattedText words = new($"{number}", CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                    new Typeface(Typeface.FontFamily, weight: isFlagged ? FontWeight.Bold : FontWeight.Normal), EmSize,
+                    isFlagged ? Skin.Brush(pane, "WarningInk") : pane.Editor.LineNumbersForeground);
+                var top = line.GetTextLineVisualYPosition(line.TextLines[0], VisualYPosition.TextTop);
+                drawingContext.DrawText(words, new Point(Bounds.Width - words.Width, top - view.VerticalOffset));
             }
         }
     }

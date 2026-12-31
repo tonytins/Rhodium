@@ -328,6 +328,10 @@ so the letters and pictures are the kernel's too. The two have to be on the same
 everything around it as it was written. Rhodium's reader has to accept the result, or the edit isn't made and the status line says why. An edit is one step of undo.
 `ElementFields` says what an element has to change, and `PaletteItem` what can be added. The inspector and the palette show those and ask for edits, and decide nothing.
 
+**Tests run in both shells at once.** `TestRun` copies the project, and has airo's kit run the copy's tests on a thread for each shell, so the files can be worked on
+meanwhile. `TestSummary` makes one account of the two, and `FilePlace` finds the file and line in what airo said. `ProjectStamp` tells when any file has changed since,
+whoever changed it, and the results then say they're from before.
+
 **Its words are in tables.** `Words` reads the `.cst` files in the kit's `Strings/`. A key that's missing shows as its number and name, and is logged. The reader's own
 messages, about a mistake in the text, stay in code.
 

@@ -74,4 +74,15 @@ public sealed class AppProjectTests : IDisposable
 
         static string Problem(string folder) => Assert.Throws<ProjectException>(() => AppProject.Open(folder)).Message;
     }
+
+    [Theory]
+    [InlineData("Sample.app/Contents/Lua/main.lua:3: broken", "App/Lua/main.lua:3: broken")]
+    [InlineData("Lua error: ...me That Goes On.app/Contents/Lua/main.lua:3: broken", "Lua error: App/Lua/main.lua:3: broken")]
+    [InlineData("Other.app/Contents/Lua/main.lua:3: broken", "Other.app/Contents/Lua/main.lua:3: broken")]
+    public void WhatTheSystemSaysNamesTheProjectsFiles(string said, string named)
+    {
+        using SampleProject sample = new();
+
+        Assert.Equal(named, AppProject.Open(sample.Root).WithFilesNamed(said));
+    }
 }

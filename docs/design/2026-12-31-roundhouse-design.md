@@ -182,7 +182,7 @@ Roundhouse's own words moved to `.cst` tables, as Rhodium's are.
 - airo's file names.
 - **Checked by** making an app from nothing, with an agent working on it at the same time, and running it on Rhodium in QEMU.
 
-Welcome, the projects, Lua, and the form are built. Two things came out differently from the mockups:
+Welcome, the projects, Lua, the form, tests, and airo's file names are built. Two things came out differently from the mockups:
 
 - **Opening is two commands,** Open Project and Open Interface, since a computer's own window for it picks a folder or a file, and not either.
 - **What's typed in the form counts on Enter, or on leaving the field,** as in the inspector, and not with each letter.

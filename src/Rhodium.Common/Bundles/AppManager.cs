@@ -229,7 +229,7 @@ public sealed class AppManager
             addToApp?.Invoke(owner, bundle);
 
             // A main script that failed partway is undone when the process ends, so nothing half-open is left.
-            return owner.Run(lua => lua.DoFile(bundle.Main), startupStop?.Invoke())
+            return owner.Run(lua => ScriptFile.Run(lua, bundle.Main), startupStop?.Invoke())
                 ? null
                 : $"{bundle.Name} didn't open.";
         });

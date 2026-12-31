@@ -33,6 +33,12 @@ dark ^Dark^
 fit ^Fit^
 fullSize ^Full Size^
 
+project ^Project^
+
+// The bar's buttons, which are in the Project menu too.
+test ^Test^
+stop ^Stop^
+
 // The window's own buttons, where Roundhouse draws them.
 minimize ^Minimize^
 maximize ^Maximize^
@@ -102,6 +108,23 @@ mistakeIn ^%s, line %s: %s^
 andMore ^%s There are %s more.^
 noTextFor ^There's no text for %s.^
 tooBigToDraw ^%s × %s is too big to draw.^
+
+// How the tests are going, and how they went. In the last, %s is one of the two before it.
+testing ^Testing^
+testingPassed ^Testing, %s passed^
+testsStopped ^Tests stopped^
+testsPassed ^%s passed^
+testsFailed ^%s passed, %s failed^
+beforeChange ^%s, before the last change^
+noTests ^%s has no tests.^
+testsNotRun ^The tests couldn't be run: %s.^
+
+// The tests that failed. The first three name a test, and the last is where to look.
+inDock ^%s, in Dock^
+inTaskbar ^%s, in Taskbar^
+allTests ^All %s tests^
+failedTests ^Failed Tests^
+fileLine ^%s, line %s^
 
 // Why a file can't be opened or saved. Those without a full stop go after one of the lines above, or the first of these.
 notOpened ^%s couldn't be opened: %s.^

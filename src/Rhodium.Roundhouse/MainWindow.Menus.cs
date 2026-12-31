@@ -23,7 +23,7 @@ public sealed partial class MainWindow
             new MenuSeparator(),
             new MenuCommand(Words.Of("close"), Close, FileCommands.With(Key.W)),
         ];
-        List<MenuGroup> menus = [new(Words.Of("file"), file), new(Words.Of("edit"), MakeEditMenu()), new(Words.Of("view"), MakeViewMenu())];
+        List<MenuGroup> menus = [new(Words.Of("file"), file), new(Words.Of("edit"), MakeEditMenu()), new(Words.Of("view"), MakeViewMenu()), new(Words.Of("project"), MakeProjectMenu())];
         if (!parts.HasMenuBar)
         {
             // macOS has these in the app's own menu.
@@ -60,6 +60,12 @@ public sealed partial class MainWindow
             new MenuCommand(Words.Of("selectAll"), () => Edit(field => field.SelectAll(), () => Text.Editor.SelectAll()), FileCommands.With(Key.A), IsTyping),
         ];
     }
+
+    private List<MenuEntry> MakeProjectMenu() =>
+    [
+        new MenuCommand(Words.Of("test"), () => _ = TestAsync(), FileCommands.With(Key.T), () => !isTesting && CanTest),
+        new MenuCommand(Words.Of("stop"), () => _ = TestAsync(), FileCommands.With(Key.OemPeriod), () => isTesting),
+    ];
 
     private List<MenuEntry> MakeViewMenu()
     {

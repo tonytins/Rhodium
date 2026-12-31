@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Rhodium.Bundles;
 
 namespace Rhodium.Airo.Projects;
@@ -10,7 +11,7 @@ public sealed class ProjectException(string message, Exception? inner = null) : 
 /// its <c>Tests/</c> stays behind.
 /// </summary>
 /// <remarks>The kernel's <c>SystemFiles.targets</c> names the built-in apps' bundles after their folders in the same way.</remarks>
-public sealed class AppProject
+public sealed partial class AppProject
 {
     /// <summary>What a project's folder ends with.</summary>
     public const string Extension = ".rproj";
@@ -79,6 +80,34 @@ public sealed class AppProject
                 Directory.Delete(scratch, recursive: true);
         }
     }
+
+    /// <summary>Copies the app and its tests, so what happens to these files from now on doesn't change what's done with the copy.</summary>
+    /// <param name="folder">The folder to put the project's copy in.</param>
+    /// <exception cref="IOException">It couldn't be copied.</exception>
+    /// <exception cref="UnauthorizedAccessException">It couldn't be copied.</exception>
+    public AppProject CopyTo(string folder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(folder);
+        AppProject copy = new(Path.Combine(Path.GetFullPath(folder), Path.GetFileName(Root)));
+        FolderCopy.Copy(AppFolder, copy.AppFolder);
+        if (Directory.Exists(TestsFolder))
+            FolderCopy.Copy(TestsFolder, copy.TestsFolder);
+        return copy;
+    }
+
+    /// <summary>
+    /// What the system said about the app, with the app's files named as they are in the project: <c>App/Lua/main.lua</c>
+    /// for <c>Dice.app/Contents/Lua/main.lua</c>.
+    /// </summary>
+    public string WithFilesNamed(string words)
+    {
+        ArgumentNullException.ThrowIfNull(words);
+        return CutName.Replace(words.Replace($"{Name}{Bundle.Extension}/Contents/", "App/", StringComparison.Ordinal), "App/");
+    }
+
+    // The start of a long name is lost, since Lua only keeps the last of it.
+    [GeneratedRegex(@"\.\.\.[^:\n]{0,60}?/Contents/")]
+    private static partial Regex CutName { get; }
 
     private static void Swap(string built, string target, string previous)
     {

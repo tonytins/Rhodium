@@ -68,6 +68,9 @@ public sealed class LiveryBar : Border
     /// <summary>Adds something at the left.</summary>
     public void AddStart(Control control) => start.Children.Add(control);
 
+    /// <summary>Adds something at the right, before the window's own buttons.</summary>
+    public void AddEnd(Control control) => end.Children.Insert(end.Children.Count - 1, control);
+
     /// <summary>Makes this a window's bar.</summary>
     /// <param name="merged">Whether it's the window's title bar.</param>
     public void Attach(Window window, bool merged)

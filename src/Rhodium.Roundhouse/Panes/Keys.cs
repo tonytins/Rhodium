@@ -17,6 +17,9 @@ internal static class Keys
         return key;
     }
 
+    /// <summary>Changes what one says, for one that does something else for a while.</summary>
+    public static void Say(Button key, string words) => ((StrongText)key.Content!).Text = words;
+
     /// <summary>Makes the one that Enter presses, which is blue.</summary>
     public static Button MakeDefault(string words, Action press)
     {

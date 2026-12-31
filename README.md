@@ -44,8 +44,8 @@ On Windows, Cosmos has [an installer](https://github.com/CosmosOS/Cosmos/release
 Roundhouse starts an app, or opens one, with its interfaces, its Lua, and what `Info.xml` says it is in one window. It shows an interface exactly as
 Rhodium draws it, in either shell, light or dark, beside its text. Choose something on the canvas, in the outline, or in the text, and it's chosen in
 all three. It saves as you type, and takes in what another editor or a coding agent changes. Add a control from the palette, then change it, place it
-by its edges, or move it in its stack, without writing the text yourself. Any of it can be undone. For now, [airo](docs/airo/README.md) runs the app's
-tests and [vdb](docs/vdb/README.md) sends it to Rhodium.
+by its edges, or move it in its stack, without writing the text yourself. Any of it can be undone. Test runs the app's tests in both shells, and goes to the
+line that failed. For now, [vdb](docs/vdb/README.md) sends the app to Rhodium.
 
 ```sh
 dotnet run --project src/Rhodium.Roundhouse                              # start an app, or go on with one

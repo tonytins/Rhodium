@@ -74,7 +74,10 @@ public sealed partial class MainWindow : Window
         LiveryBar bar = new() { Title = new StackPanel { Orientation = Orientation.Horizontal, Children = { title, titleHome } } };
         titleHome.Classes.Add("title");
         bar.AddStart(Keys.Join(Undo, Redo));
-        layout = new EditorLayout(Files, Outline, canvas, Info, Text, designer);
+        Test = Keys.Make(Words.Of("test"), () => _ = TestAsync());
+        Test.MinWidth = 58;
+        bar.AddEnd(Test);
+        layout = new EditorLayout(Files, Outline, canvas, Info, Text, designer, Results);
         Content = Assemble(bar);
         bar.Attach(this, parts.IsBarMerged);
 
@@ -95,6 +98,13 @@ public sealed partial class MainWindow : Window
         canvas.Drawn += RefreshStatus;
         Text.Typed += OnTyped;
         Text.CaretMoved += OnCaretMoved;
+        Results.Chose += ShowPlace;
+        Results.Entered += line =>
+        {
+            ShowPlace(line);
+            Text.Editor.TextArea.Focus();
+        };
+        Results.Closed += CloseResults;
         saving.Tick += (_, _) => Save();
         looking.Tick += (_, _) => LookOutside();
         AddHandler(KeyDownEvent, OnKeys, RoutingStrategies.Tunnel);
@@ -157,6 +167,7 @@ public sealed partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(opened);
         saving.Stop();
+        ForgetTests();
         project = opened;
         carets.Clear();
         ShowCurrent();
@@ -251,7 +262,7 @@ public sealed partial class MainWindow : Window
             }
         }
 
-        if (project.LookAtFiles() || hasNews)
+        if (project.LookAtFiles() | LookAtTested() || hasNews)
             Refresh();
         if (Stopwatch.GetElapsedTime(lastTry) >= RetryPause && project.Documents.Any(document => document.File is { SaveProblem: not null, IsSaved: false }))
             Save();
@@ -290,6 +301,7 @@ public sealed partial class MainWindow : Window
     {
         saving.Stop();
         looking.Stop();
+        ForgetTests();
         base.OnClosed(e);
     }
 
@@ -366,7 +378,7 @@ public sealed partial class MainWindow : Window
     // It's saved once there's a pause.
     private void OnEdited()
     {
-        (notice, refusal) = (null, null);
+        (notice, refusal, isTestedOld) = (null, null, true);
         saving.Stop();
         saving.Start();
     }
@@ -374,7 +386,7 @@ public sealed partial class MainWindow : Window
     private void OnChangedOutside(OpenDocument document)
     {
         RoundhouseLog.For("Files").Info("{Path} was changed outside Roundhouse.", document.File.Path);
-        notice = Words.With("changedOutside", document.File.Name);
+        (notice, isTestedOld) = (Words.With("changedOutside", document.File.Name), true);
         if (document == Current)
             canvas.Draw();
         Refresh();
@@ -481,8 +493,7 @@ public sealed partial class MainWindow : Window
         if (current.Pieces is { } pieces)
             Text.Colour(pieces);
         MarkText(current);
-        RefreshStatus();
-        menu.Refresh();
+        RefreshResults();
     }
 
     private void MarkText(OpenDocument current)
@@ -525,9 +536,14 @@ public sealed partial class MainWindow : Window
             return (Words.With("mistakeIn", document.File.Name, $"{elsewhere.Line}", elsewhere.Reason), true);
         if (canvas.Problem is not null)
             return (canvas.Problem, true);
+
+        // Once it's out of date, how the tests went comes after what's worth knowing about the file.
+        var testWords = Results.IsVisible ? "" : TestWords();
+        if (testWords.Length > 0 && (isTesting || !isTestedOld))
+            return (testWords, false);
         if (Current.Notes is [var note, ..] notes)
             return (notes.Count == 1 ? note : Words.With("andMore", note, $"{notes.Count - 1}"), false);
-        return ("", false);
+        return (testWords, false);
     }
 
     private void OnKeys(object? sender, KeyEventArgs e)
@@ -546,7 +562,7 @@ public sealed partial class MainWindow : Window
 
     private void MovePane(int by)
     {
-        Control[] order = [Files.List, Outline.List, Canvas, Info, Text.Editor.TextArea, Inspector, Palette];
+        Control[] order = [Files.List, Outline.List, Canvas, Info, Text.Editor.TextArea, Results.List, Inspector, Palette];
         var at = Array.FindIndex(order, pane => pane.IsKeyboardFocusWithin);
         for (var step = 1; step <= order.Length; step++)
         {
@@ -557,6 +573,8 @@ public sealed partial class MainWindow : Window
                 Files.TakeKeyboard();
             else if (next == Outline.List)
                 Outline.TakeKeyboard();
+            else if (next == Results.List)
+                Results.TakeKeyboard();
             else if (next.Focusable)
                 next.Focus(NavigationMethod.Tab);
             else if (!FocusFirstIn(next))
