@@ -26,7 +26,10 @@ Write in Canadian English: `colour`, `centre`, `grey`.
 ## Advice
 
 Leave out tours, tips, and suggestions. A window that needs a tour needs changing, and one tip invites the next. When someone would truly be stuck, one line
-can stay. There's one in the system: the prompt starts with `Type "help" for a list of commands.`, because an empty prompt shows nothing to try.
+can stay. The system has two:
+
+- `Type "help" for a list of commands.` starts the prompt, because an empty one shows nothing to try.
+- `A note is called by its first line.` is in an empty note, because nothing else says where its name comes from.
 
 ## Capitals and full stops
 

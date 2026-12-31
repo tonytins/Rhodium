@@ -58,7 +58,7 @@ Text has a few colours, and none is the accent. A mistake is in the warning colo
 
 ## The livery
 
-A livery is the paint that says whose a locomotive is. Roundhouse has one, and nothing else does: not Rhodium, its apps, or the canvas.
+The livery is Roundhouse's own colour, around its window. Nothing else has one: not Rhodium, its apps, or the canvas.
 
 - **It isn't the accent.** The accent marks state. The livery marks nothing, and never changes.
 - **It goes around the whole window:** the bar, then 5 pixels down each side and along the bottom. Nothing chosen goes around a whole window, so it reads as
