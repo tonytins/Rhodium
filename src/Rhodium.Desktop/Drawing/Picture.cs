@@ -39,6 +39,9 @@ public sealed class Picture
 
     internal int[] Pixels { get; }
 
+    /// <summary>Tells it from every other picture. What's in it never changes while it's shown.</summary>
+    internal long Id { get; } = Fingerprint.Next();
+
     /// <summary>Whether nothing shows through it, so it can be copied rather than blended.</summary>
     internal bool IsOpaque { get; private init; }
 

@@ -1,6 +1,6 @@
 # Rhodium roadmap
 
-> **Last updated:** 2026-12-30 · **Stage:** 0.1 to 0.4 are built, not released
+> **Last updated:** 2026-12-30 · **Stage:** 0.1 to 0.3 are built, not released, and 0.4 is being built
 
 What's done, what's next, and what's open. The reasons are in [the design](design/2026-12-27-rhodium-design.md).
 
@@ -15,18 +15,22 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 | 0.1, Groundwork | Boots to the command shell, with Lua, bundles, and processes | Built, not released |
 | 0.2, Desktop | `<Interface>`, stacks, and the look, with Files, Dock, Terminal, and Calculator, and airo to test them | Built, not released |
 | 0.3, Tools and settings | vdb, to send apps to a running system and let an agent use them, the rest of the controls, Settings, and Notes | Built, not released |
-| 0.4, Shell screens | A choice of two shells, a desktop with icons that any app can have, apps that take the whole screen, and the lock screen | Built, not released |
+| 0.4, Shell screens | A choice of two shells, a desktop with icons that any app can have, apps that take the whole screen, the lock screen, and quicker drawing | In progress |
 | 0.5, Roundhouse | Designing interfaces and working on apps, and a full check of the look | Next |
-| 0.6, Disk and apps | A disk that outlasts a restart, TextEdit, System Monitor, and the tutorials | Later |
+| 0.6, Apps | TextEdit, System Monitor, and the tutorials | Later |
+| 0.7, Disk | A disk that outlasts a restart | Later |
 
-## Built: 0.4, Shell screens
+## In progress: 0.4, Shell screens
 
-[Its plan](design/2026-12-30-shells-design.md) says what each phase held.
+[The plan for the shells](design/2026-12-30-shells-design.md) says what the first four phases held, and [the one for drawing](design/2026-12-30-drawing-design.md)
+what the last two do.
 
 - [x] Phase 1: Shell screens. `<Shell>`, for an app that takes the whole screen, with a sample.
 - [x] Phase 2: The desktop, and the way out. Files' icons, another app for the desktop, and Running Apps.
 - [x] Phase 3: Taskbar. The second shell, with menus in windows, and choosing one in Settings.
 - [x] Phase 4: The lock screen, and the finish. `lock`, contrast in both shells, and an hour of switching and crashing.
+- [x] Phase 5: Tiles. Drawing only the parts of the screen that changed.
+- [ ] Phase 6: Shadows. Skipping those that can't be seen, keeping the rest, and simpler ones while something moves if it's still slow.
 
 ## Built: 0.3, Tools and settings
 
@@ -71,7 +75,7 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 
 - **vdb's cryptography is written by hand,** from published standards. Nobody else has reviewed it.
 - **No designer until 0.5.** Interfaces are written by hand until Roundhouse arrives.
-- **Nothing outlasts a restart** until 0.6, settings and notes included.
+- **Nothing outlasts a restart** until 0.7, settings and notes included.
 - **Cosmos is young.** Its APIs move between releases, and its documentation follows only the latest.
 - **Memory breaks into pieces.** Cosmos never moves what's in use, so after a long run there can be plenty free and no room for a picture.
   Rhodium's own large arrays say so instead of stopping the machine, but .NET's and Cosmos' own can't be made to. With 1 GB, an hour of heavy

@@ -1,6 +1,6 @@
 # Rhodium
 
-**Status:** agreed; the parts for 0.1 to 0.3 are built, and [the architecture](../architecture.md) says how they work. **For:** 0.1 to 0.6.
+**Status:** agreed; the parts for 0.1 to 0.3 are built, and [the architecture](../architecture.md) says how they work. **For:** 0.1 to 0.7.
 **Date:** 2026-12-27, with the look of the desktop's parts, the pinstripes, the drawer, and the order of releases settled
 2026-12-29.
 
@@ -353,12 +353,12 @@ window and theme, then drawn as pictures. If QEMU still struggles, the blur shri
 ## Releases
 
 [The roadmap](../ROADMAP.md) has them. In short: 0.1 boots to the command shell, 0.2 brings the desktop and airo, 0.3
-vdb with the rest of the controls, Settings, and Notes, 0.4 shell screens, 0.5 Roundhouse, and 0.6 the
-disk and the remaining apps.
+vdb with the rest of the controls, Settings, and Notes, 0.4 shell screens, 0.5 Roundhouse, 0.6 the
+remaining apps, and 0.7 the disk.
 
 Roundhouse and vdb were in 0.2 at first, then together in 0.3. vdb comes sooner because it lets an agent use the running system,
 which helps with everything after it. Roundhouse was to come last, once the format it edits had settled. It's now ahead
-of the disk, which comes last. Until Roundhouse arrives, `.uix` documents are written by hand.
+of the disk, which comes last because nothing else needs it. Until Roundhouse arrives, `.uix` documents are written by hand.
 
 Stacks are in 0.2 because layout is the base of the drawing code. The format and the look arrive together, since the new
 drawing code needs both. That leaves Rhodium with no desktop until 0.2.

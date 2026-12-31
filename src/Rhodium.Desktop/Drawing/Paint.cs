@@ -48,6 +48,10 @@ public readonly record struct Paint(Color Top, Color Middle, Color Bottom)
         return row == height - 1 ? Over(color, LastRow) : color;
     }
 
+    /// <summary>Adds every colour in it to a sum.</summary>
+    internal Fingerprint AddTo(Fingerprint sum) =>
+        sum.With(Top.Packed, Middle.Packed).With(Bottom.Packed, FirstRow.Packed).With(LastRow.Packed, Stripe.Packed);
+
     /// <summary>A colour part of the way from one to another, where 255 is all the way.</summary>
     public static Color Mix(Color from, Color to, int amount) => new(
         Mix(from.Red, to.Red, amount),

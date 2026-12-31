@@ -53,4 +53,11 @@ public interface IPainter
 /// <param name="Drop">How far below the rectangle it falls.</param>
 /// <param name="Inset">How far in from the rectangle's sides it starts.</param>
 /// <param name="Strength">How dark it is at its darkest, from 0 to 255.</param>
-public sealed record Shadow(int Blur, int Drop, int Inset, int Strength);
+public sealed record Shadow(int Blur, int Drop, int Inset, int Strength)
+{
+    /// <summary>The area it's strongest over, which its blur spreads out from.</summary>
+    internal Rect Under(Rect window) => window.Inset(Inset).Offset(0, Drop);
+
+    /// <summary>Everywhere it can be seen.</summary>
+    internal Rect Reaches(Rect window) => Under(window).Inset(-3 * Blur);
+}

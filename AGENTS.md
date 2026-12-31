@@ -39,7 +39,7 @@ the docs.
   where the system's files are, and `SystemVersion` which build this is. It depends on `Rhodium.Interface` and Cosmos' Lua
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours, the accent rule, and the wallpaper, `Drawing/` the
-  painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
+  painter and the tiles it draws, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
   undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the two ways the desktop can be arranged, the room the system's bar leaves, and which apps have the desktop and the panel, `Lock/` the lock screen, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
   Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.

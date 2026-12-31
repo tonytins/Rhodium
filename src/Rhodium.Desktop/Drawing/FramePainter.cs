@@ -1,4 +1,5 @@
 using Rhodium.Interface;
+using Rhodium.Storage;
 
 namespace Rhodium.Desktop.Drawing;
 
@@ -13,7 +14,8 @@ public sealed class FramePainter : IPainter
     private Rect clip;
     private (Rect Area, Corners Corners) kept;
     private int[] behind = [];
-    private readonly Frosting frosting = new();
+    private int[] frosted = [];
+    private byte[] shadowRow = [];
 
     /// <param name="pixels">The frame, row by row.</param>
     /// <exception cref="ArgumentException"><paramref name="pixels"/> is smaller than its size says.</exception>
@@ -35,6 +37,8 @@ public sealed class FramePainter : IPainter
     }
 
     public ITypeface Typeface { get; }
+
+    internal Frosting Frosting { get; } = new();
 
     public Rect Clip
     {
@@ -87,13 +91,16 @@ public sealed class FramePainter : IPainter
         if (text.Length == 0 || y >= clip.Bottom || x >= clip.Right)
             return;
 
-        var mask = this.text.Get(text, size, typeface ?? Typeface);
+        var mask = MaskOf(text, size, typeface);
         DrawMask(mask, x, y, color);
 
         // There's one weight of the font, so bold is the same text again, a pixel over.
         if (isBold)
             DrawMask(mask, x + 1, y, color);
     }
+
+    /// <summary>A line of text as a mask, which is kept for the next time.</summary>
+    internal TextMask MaskOf(string text, int size, ITypeface? typeface) => this.text.Get(text, size, typeface ?? Typeface);
 
     public void KeepCorners(Rect area, Corners corners)
     {
@@ -146,13 +153,14 @@ public sealed class FramePainter : IPainter
 
         // A blurred rectangle is how much of the blur falls between its sides, times how much falls between its ends. So
         // a row and a column of numbers stand in for a picture of the whole shadow.
-        var area = window.Inset(shadow.Inset).Offset(0, shadow.Drop);
-        var reach = shadow.Blur * 3;
-        var seen = area.Inset(-reach).Intersect(clip);
+        var area = shadow.Under(window);
+        var seen = shadow.Reaches(window).Intersect(clip);
         if (seen.IsEmpty)
             return;
 
-        var across = new byte[seen.Width];
+        if (shadowRow.Length < seen.Width)
+            shadowRow = new byte[width];
+        var across = shadowRow.AsSpan(0, seen.Width);
         for (var x = 0; x < across.Length; x++)
             across[x] = Between(seen.X + x, area.X, area.Right, shadow.Blur);
 
@@ -179,18 +187,32 @@ public sealed class FramePainter : IPainter
 
     public void Frost(Rect area, Corners corners, int blur, Shadow? shadow, Rect? rest = null)
     {
-        // What's behind is read before the shadow goes on, or it would darken the glass from inside.
         var whole = (rest ?? area).Intersect(clip);
-        var seen = area.Intersect(whole);
-        var frosted = seen.IsEmpty ? null : frosting.Of(pixels, width, whole, blur);
+        if (area.Intersect(whole).IsEmpty)
+        {
+            DrawFrosted(area, corners, shadow, blurred: null, whole);
+            return;
+        }
+
+        if (frosted.Length < whole.Width * whole.Height)
+            frosted = LargeArray.Of<int>(whole.Width * whole.Height);
+        Frosting.Blur(pixels, width, whole, blur, frosted);
+        DrawFrosted(area, corners, shadow, frosted, whole);
+    }
+
+    /// <summary>Draws glass over a blur that was worked out before its shadow went on, or the shadow would darken it from inside.</summary>
+    /// <param name="blurred">The blur of <paramref name="whole"/>, row by row, or <see langword="null"/> when only the shadow shows.</param>
+    internal void DrawFrosted(Rect area, Corners corners, Shadow? shadow, int[]? blurred, Rect whole)
+    {
         if (shadow is not null)
             DrawShadow(area, shadow);
-        if (frosted is null)
+        var seen = area.Intersect(whole).Intersect(clip);
+        if (blurred is null || seen.IsEmpty)
             return;
 
         KeepCorners(area, corners);
         for (var y = seen.Y; y < seen.Bottom; y++)
-            frosted.AsSpan(((y - whole.Y) * whole.Width) + seen.X - whole.X, seen.Width).CopyTo(pixels.AsSpan((y * width) + seen.X, seen.Width));
+            blurred.AsSpan(((y - whole.Y) * whole.Width) + seen.X - whole.X, seen.Width).CopyTo(pixels.AsSpan((y * width) + seen.X, seen.Width));
         RoundCorners();
     }
 

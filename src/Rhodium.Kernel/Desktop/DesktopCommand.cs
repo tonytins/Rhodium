@@ -106,7 +106,7 @@ internal sealed class DesktopCommand(
     private void Show(Canvas canvas)
     {
         var pixels = canvas.GetBuffer() ?? throw new InvalidOperationException("The screen has no pixels to draw on.");
-        FramePainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
+        TiledPainter painter = new(pixels, canvas.Width, canvas.Height, typeface);
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(chosen.Current), dialogs, clipboard,
             (Path.GetFileNameWithoutExtension(paths.DesktopApp), () => appWindows.Ask(paths.DesktopApp, "/")), appWindows.Notifications, vdb,
@@ -122,6 +122,7 @@ internal sealed class DesktopCommand(
         MouseManager.ResetScrollDelta();
         var opened = Stopwatch.GetTimestamp();
         var (x, y) = (-1, -1);
+        var drawnTiles = 0L;
         reached.Windows = new VdbWindows(session, windows, typeface, () => Stopwatch.GetElapsedTime(opened));
         KernelLog.WriteSerialLine($"The desktop opened at {canvas.Width} by {canvas.Height}.");
 
@@ -160,8 +161,10 @@ internal sealed class DesktopCommand(
 
             if (needsDrawing)
             {
-                pointer.Forget();
+                // What isn't drawn again has to be as it was left, with no pointer on it.
+                pointer.Hide();
                 session.Draw(painter);
+                drawnTiles += painter.Finish();
             }
 
             (x, y) = (input.X, input.Y);
@@ -171,6 +174,6 @@ internal sealed class DesktopCommand(
             (needsDrawing ? drawn : moved).Add(started);
         }
 
-        KernelLog.WriteSerialLine($"The desktop closed. {drawn}. {moved}.");
+        KernelLog.WriteSerialLine($"The desktop closed. {drawn}. {moved}. Tiles drawn: {drawnTiles}, of {painter.TileCount} on the screen.");
     }
 }

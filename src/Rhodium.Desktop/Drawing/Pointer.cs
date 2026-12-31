@@ -44,9 +44,6 @@ public sealed class Pointer(int[] pixels, int width, int height)
         shown = null;
     }
 
-    /// <summary>Forgets where it was, once a new frame has been drawn over it.</summary>
-    public void Forget() => shown = null;
-
     /// <summary>Puts it on the frame with its tip at a point, which is kept on the screen.</summary>
     public void Show(int x, int y)
     {

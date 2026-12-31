@@ -211,6 +211,11 @@ control with the keyboard comes first, then the buttons.
   With nothing new, the processor sleeps until the next interrupt.
 - **Large arrays come from `LargeArray`,** and pictures use theirs again. Cosmos needs each in one piece, and `new` gives back `null` when
   there isn't one that long, which would stop the machine.
+- **Only the tiles that changed are drawn.** `TiledPainter` writes down everything the session draws, and sums up what touches each tile of 64 by
+  64 pixels. A tile whose sum is what it was in the last frame is left alone. So nothing says what it changed, and nothing can forget to.
+  Copying a whole frame to the screen takes about 2 ms, so all of it is still copied. The log says how many tiles were drawn as the desktop closes.
+- **What's drawn has to be all in the steps.** A `Picture` or a `TextMask` counts by its `Id`, so what's in one can't change while it's shown.
+  A new kind of drawing, or a new part of `Paint`, goes into the sum in `DrawingStep`.
 - **Drawing is into memory,** a pixel at a time, then copied to the screen. The pointer goes on last, over a saved patch, so
   moving it draws nothing else.
 - **What happens in a window is an event,** a `ViewEvent` of plain values. The view keeps them until the session has finished with
@@ -218,8 +223,9 @@ control with the keyboard comes first, then the buttons.
 - **A picture is read when a window first needs it,** never while drawing. Its size is checked before it's decoded, and one that
   can't be read is reported on the serial port and left out.
 - **The wheel** scrolls whatever is under the pointer, in any window, and leaves the order of the windows alone.
-- **Glass** is what's behind it, blurred, with a tint strong enough that what's on it reads over any wallpaper. `Frosting` keeps each
-  blur and works it out again only when what's behind changes. A drawer's is worked out once, for where it comes to rest.
+- **Glass** is what's behind it, blurred, with a tint strong enough that what's on it reads over any wallpaper. `KeptGlass` keeps each
+  blur until what's drawn under any of the pane changes, and then the whole pane is drawn again. A drawer's is worked out once, for where it
+  comes to rest.
 - **A change to the look** made in a window shows with the next frame. A new wallpaper takes about half a second to read, so
   `Backdrop` reads it beside the desktop, and the one before stays until it's ready. It keeps the picture at the size of the screen, and lays
   the theme's veil over it, so another theme reads nothing. Only the first one is waited for, as the desktop opens.

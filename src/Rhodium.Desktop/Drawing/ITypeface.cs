@@ -19,4 +19,8 @@ public interface ITypeface
 /// <summary>A line of text as how much of each pixel it covers, from 0 to 255.</summary>
 /// <param name="Coverage">The pixels, row by row.</param>
 /// <param name="Offset">How far left of where the text starts the mask does, since a letter can lean out.</param>
-public sealed record TextMask(byte[] Coverage, int Width, int Height, int Offset);
+public sealed record TextMask(byte[] Coverage, int Width, int Height, int Offset)
+{
+    /// <summary>Tells it from every other mask. What it covers never changes.</summary>
+    internal long Id { get; } = Fingerprint.Next();
+}

@@ -408,4 +408,4 @@ Settings and write a note.
 
 ## After 0.3
 
-[The roadmap](../ROADMAP.md) has the order: shell screens in 0.4, Roundhouse in 0.5, and the disk and the remaining apps in 0.6.
+[The roadmap](../ROADMAP.md) has the order: shell screens in 0.4, Roundhouse in 0.5, the remaining apps in 0.6, and the disk in 0.7.
