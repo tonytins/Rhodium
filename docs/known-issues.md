@@ -15,6 +15,7 @@ What's wrong with Rhodium, slow, or not to be relied on yet, and what's known ab
 | [RH-9](#rh-9-nobody-else-has-reviewed-vdbs-cryptography) | Nobody else has reviewed vdb's cryptography | Risk | Open |
 | [RH-10](#rh-10-real-hardware-is-untried) | Real hardware is untried | Risk | Open |
 | [RH-11](#rh-11-roundhouse-is-untried-on-windows) | Roundhouse is untried on Windows | Risk | Open |
+| [RH-12](#rh-12-roundhouses-packages-arent-signed) | Roundhouse's packages aren't signed | Limit | Open |
 
 ## Open
 
@@ -115,6 +116,17 @@ Everything so far has run in QEMU. A real computer may not start, or may do some
 **Kind:** risk · **Seen:** 2026-12-31, 0.5
 
 Roundhouse is written for Windows too, and nobody has run it there. Its bar as the title bar, beside Windows' own buttons, is the likeliest part to be wrong.
+Its installer has been made, on a Mac, and never opened.
+
+### RH-12: Roundhouse's packages aren't signed
+
+**Kind:** limit · **Seen:** 2026-12-31, 0.5
+
+macOS refuses to open Roundhouse until someone allows it in System Settings, and Windows may warn about it.
+
+**Known so far:** signing takes a paid developer account for each.
+
+**Meanwhile:** [the guide](roundhouse/README.md#getting-it) says how to allow it.
 
 ## Closed
 

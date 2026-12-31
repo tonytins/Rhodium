@@ -10,7 +10,7 @@ works, and wins where the two differ.
 | [The 0.3 tools and settings](2026-12-29-tools-and-settings-design.md) | vdb and how it's encrypted, the rest of the controls, Settings, and Notes | Built |
 | [The 0.4 shell screens](2026-12-30-shells-design.md) | Two shells, a desktop any app can have, what happens when part of it stops, and the lock screen | Built |
 | [The 0.4 drawing](2026-12-30-drawing-design.md) | Drawing only what changed, and quicker shadows | Built |
-| [The 0.5 Roundhouse](2026-12-31-roundhouse-design.md) | Designing interfaces and working on apps, the guidelines, and two connections to vdb | Agreed; phases 1 to 4 are built |
+| [The 0.5 Roundhouse](2026-12-31-roundhouse-design.md) | Designing interfaces and working on apps, the guidelines, and two connections to vdb | Built |
 
 ## Writing one
 

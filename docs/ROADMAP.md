@@ -28,7 +28,7 @@ code name after a nebula. 0.1 is Orion, 0.2 is Carina, 0.3 is Lyra, and
 - [x] Phase 2: The canvas. Opening an interface, seeing it as Rhodium draws it, and changing its text.
 - [x] Phase 3: The designer. Adding, placing, and changing what's in an interface by hand.
 - [x] Phase 4: Projects. Making an app, testing it, and running it on Rhodium.
-- [ ] Phase 5: The finish. The Human Interface Guidelines, the look checked against them, and packages.
+- [x] Phase 5: The finish. The Human Interface Guidelines, the look checked against them, and packages.
 
 ## Built: 0.4, Shell screens
 

@@ -15,7 +15,7 @@ of early Aqua and apps written in Lua.
   menus in the windows.
 - **Apps as bundles:** a folder with an interface in XML and its behaviour in Lua. The built-in apps use the same API as
   any other.
-- **Its own tools:** Roundhouse, an IDE with an interface designer, of which [most](#roundhouse) is here. Two others are whole: [airo](docs/airo/README.md) builds apps and
+- **Its own tools:** [Roundhouse](#roundhouse) is an IDE with an interface designer, [airo](docs/airo/README.md) builds apps and
   runs their tests without booting anything, and [vdb](docs/vdb/README.md) sends them to a running system, where
   [an agent](docs/vdb/README.md#letting-an-agent-use-it) can use them.
 
@@ -54,6 +54,8 @@ dotnet run --project src/Rhodium.Roundhouse -- apps/Calculator.rproj
 
 For Run, boot Rhodium with `./run.sh --vdb`, and type `vdb on` and then `desktop` at its prompt. The first time, both sides show a code to compare. Roundhouse
 looks for Rhodium on this computer only.
+
+[Its guide](docs/roundhouse/README.md) makes a first app, and says how to package it to run without .NET.
 
 It only needs the .NET SDK. It's meant for macOS, Linux, and Windows, and [hasn't been tried on Windows yet](docs/known-issues.md#rh-11-roundhouse-is-untried-on-windows).
 

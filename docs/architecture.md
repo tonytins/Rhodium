@@ -342,6 +342,9 @@ messages, about a mistake in the text, stay in code.
 **The disk is watched, not trusted.** The window saves when typing pauses, and looks at the file twice a second. A change from outside is taken as one step of undo, and
 a save never writes over one that hasn't been seen. The kit keeps no clock and starts nothing by itself, so its tests don't wait for anything.
 
+**Its packages have .NET inside.** `tools/roundhouse/package.sh` builds one for each system, and Velopack makes it a Mac app, a Windows installer, or an AppImage.
+`VelopackApp` runs before anything else, since the Windows installer starts Roundhouse to finish setting up. Nothing looks for updates.
+
 The windows, with everything particular to Avalonia, are in `Rhodium.Roundhouse`. Its colours come from `DesktopLook`, apart from the livery around the window and the
 colours of the text. The computer's own window buttons and menus are used where it has them.
 

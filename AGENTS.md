@@ -22,6 +22,7 @@ the docs.
 | The interface format | [docs/interface/README.md](docs/interface/README.md), the spec |
 | Sending apps to a running system | [docs/vdb/README.md](docs/vdb/README.md), and [its protocol](docs/vdb/protocol.md) |
 | An app, or its tests | [docs/airo/testing.md](docs/airo/testing.md) |
+| Using Roundhouse, or packaging it | [docs/roundhouse/README.md](docs/roundhouse/README.md) |
 | Bringing code from VentureOS | [Bringing code over](#bringing-code-over) and [the design's list](docs/design/2026-12-27-rhodium-design.md#what-comes-from-ventureos) |
 | The kernel | [C# and Cosmos](#c-and-cosmos) and [Never crash](#never-crash-outranks-feature-work) |
 | Roundhouse | [Its design](docs/design/2026-12-31-roundhouse-design.md), and [how it works now](docs/architecture.md#roundhouse) |
@@ -62,6 +63,8 @@ the docs.
   bar, `Menus/` the menus, `Look/` its colours and controls, and `Logging/` its log. Nothing refers to either.
 - `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium, and lets an agent use them. `VdbKit` is the protocol,
   `VdbMcp` the Model Context Protocol server, and neither shares code with the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
+- `tools/roundhouse` makes Roundhouse's packages, with Velopack's `vpk`. It has the licences that go in them, so a new dependency of Roundhouse's is
+  added there too.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in
   `wallpaper/`, each with a copy at 128 by 96 in `small/`, `lock.uix`, which is the lock screen, and `init.lua`, which runs once before the prompt.
@@ -147,7 +150,7 @@ Approved:
 - Tony Bark's packages, such as CST.NET.
 - Microsoft's packages, and xUnit and Stryker for tests.
 - Cosmos, with its Lua package, and GitInfo for versions.
-- For Roundhouse alone: Avalonia, with its headless package for tests, AvaloniaEdit with its TextMate add-on, and NLog.
+- For Roundhouse alone: Avalonia, with its headless package for tests, AvaloniaEdit with its TextMate add-on, NLog, and Velopack, which makes its packages.
 - For vdb alone, which is written in Swift: swift-argument-parser, swift-log, swift-crypto, and GitVersion.
 
 Anything else needs Tony Bark's approval. A package the kernel uses must work with Cosmos' compiler, and the kernel must
@@ -341,6 +344,8 @@ Describe only what works today. Plans belong in the roadmap and the designs.
 - `docs/design/`: a design's status when it's built or changed.
 - [README.md](README.md) when what a visitor would see or do changes.
 - [docs/airo/](docs/airo/README.md): what airo's commands do, and what an app's tests can call.
+- [docs/roundhouse/](docs/roundhouse/README.md): what someone new to Roundhouse does and sees. A test follows its first app, and draws its picture as it does the
+  guidelines'.
 - [docs/vdb/](docs/vdb/README.md): vdb's commands, and its protocol, along with both sides and the recorded conversations.
 - This file when the layout or the rules change.
 

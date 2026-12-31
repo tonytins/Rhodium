@@ -1,6 +1,6 @@
 # The 0.5 Roundhouse
 
-**Status:** agreed; phases 1 to 4 are built. **For:** 0.5. **Date:** 2026-12-31.
+**Status:** built. **For:** 0.5. **Date:** 2026-12-31.
 
 0.5 brings Roundhouse, where Rhodium's interfaces are designed and its apps are worked on. It also writes down how Rhodium looks and behaves, as its
 Human Interface Guidelines. They were drafted, and every window here was tried as a mockup, before this was agreed. Where a mockup and this page
@@ -197,7 +197,9 @@ the agent used it there while Roundhouse showed what it printed. Four things cam
 - The two changes to the system.
 - Packages for macOS, Linux, and Windows, the keyboard and screen readers, and a guide for someone who has never seen Rhodium.
 
-If 0.5 has to be cut, the packages go first. It runs from the repository without them, as airo does.
+Built. Velopack makes the packages, which was agreed during this phase. They aren't signed.
+
+The plan was that if 0.5 had to be cut, the packages would go first. It runs from the repository without them, as airo does.
 
 ## Risks
 
@@ -210,7 +212,7 @@ If 0.5 has to be cut, the packages go first. It runs from the repository without
 
 ## Dependencies
 
-All were approved for Roundhouse in `AGENTS.md`: Avalonia 12, AvaloniaEdit and its TextMate add-on 12.0, and NLog 6.2. The tests also need `Avalonia.Headless`, which is part of
+All were approved for Roundhouse in `AGENTS.md`: Avalonia 12, AvaloniaEdit and its TextMate add-on 12.0, NLog 6.2, and, in phase 5, Velopack 1.2. The tests also need `Avalonia.Headless`, which is part of
 Avalonia and isn't named there. Avalonia is at 12.2.2, which works with AvaloniaEdit 12.0. **The TextMate add-on isn't used.** It was
 planned for Lua, and would have brought four packages and a native library. Lua's own parser finds the mistakes, and a small reader in the kit tells the words apart for the
 colours and the outline, as an interface's colours come from the reader that read it. The kit also has `Cosmos.Kernel.System`, at the kernel's version, for its fonts and pictures.
