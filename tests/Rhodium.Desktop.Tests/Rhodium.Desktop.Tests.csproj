@@ -24,6 +24,7 @@
   <ItemGroup>
     <None Include="../../docs/interface/README.md" Link="interface-format.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../rootfs/system/fonts/OpenSans-Regular.ttf" Link="OpenSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../rootfs/system/lock.uix" Link="lock.uix" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../rootfs/system/strings/*.cst" LinkBase="strings" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

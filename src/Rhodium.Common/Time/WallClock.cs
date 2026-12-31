@@ -32,6 +32,11 @@ public sealed class WallClock
 
     private static readonly string[] Days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+    private static readonly string[] LongDays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    private static readonly string[] Months =
+        ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
     private readonly Func<DateTime> readHardware;
 
     /// <param name="readHardware">Reads the hardware clock, in UTC.</param>
@@ -212,6 +217,10 @@ public sealed class WallClock
         var hour = time.Hour % 12 == 0 ? 12 : time.Hour % 12;
         return string.Create(CultureInfo.InvariantCulture, $"{hour}:{time.Minute:00} {(time.Hour < 12 ? "AM" : "PM")}");
     }
+
+    /// <summary>The date alone, such as <c>Wednesday, December 30</c>.</summary>
+    public static string FormatDate(DateTime time) =>
+        string.Create(CultureInfo.InvariantCulture, $"{LongDays[(int)time.DayOfWeek]}, {Months[time.Month - 1]} {time.Day}");
 
     /// <summary>The short name of the day, such as <c>Tue</c>.</summary>
     public static string DayName(DateTime time) => Days[(int)time.DayOfWeek];

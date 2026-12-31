@@ -115,6 +115,8 @@ internal sealed class TestHost(string root) : IVdbHost
 
     public string? LaunchProblem { get; set; }
 
+    public string? Refusal { get; set; }
+
     public IReadOnlyList<string> Commands => ["windows", "fill"];
 
     /// <summary>What it's asked for, and what it answers.</summary>

@@ -110,6 +110,10 @@ A message is one line of text without a line feed. Some have more: a line feed, 
 
 Something Rhodium doesn't know gets `error Rhodium doesn't know <word>`, and the connection goes on.
 
+**While the screen is locked,** everything asked for gets `error the screen is locked`, and the connection goes on. An app that was part way is thrown away,
+and the parts of it that are still arriving are ignored without an answer. A computer that says `hello` to connect still can. One that's pairing is told
+`error closing the screen is locked`, even part way, since nobody can read the code. A `log` that has begun goes on.
+
 **`file` and `data` aren't answered,** so sending an app isn't held up by waiting. The first problem is kept, and `commit` gives it.
 
 **After `log`,** Rhodium sends these at any time, between answers too:

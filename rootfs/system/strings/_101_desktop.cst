@@ -24,8 +24,12 @@ systemDescription ^A hobby operating system written in C#.^
 openApp ^Open %s^
 runningAppsMenu ^Running Apps…^
 settings ^Settings^
+lockScreen ^Lock Screen^
 returnToShell ^Return to Shell^
 moreApps ^More^
+
+// The lock screen, under the time and the date.
+unlockHint ^Press Space to unlock^
 
 // An app's menu, and the window about it.
 aboutApp ^About %s^

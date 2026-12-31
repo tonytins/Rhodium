@@ -12,7 +12,7 @@ flowchart TD
     Desktop["Rhodium.Desktop<br/>look, layout, drawing, windows, menus"]
     Common["Rhodium.Common<br/>shell, Lua, apps, processes"]
     Interface["Rhodium.Interface<br/>documents, XML, string tables"]
-    Files["rootfs/system<br/>Lua commands, modules, init.lua, fonts, words"]
+    Files["rootfs/system<br/>Lua commands, modules, init.lua, fonts, words, lock screen"]
     Apps["apps<br/>built-in apps"]
     Cosmos["Cosmos<br/>drivers, memory, files, network stack"]
     Airo["Rhodium.Airo and its Kit<br/>builds and tests apps, on an ordinary computer"]
@@ -177,6 +177,8 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `ShellQuestion` | How long there is to keep a shell that was just chosen |
 | `DesktopShell` | Nothing. It opens what `ShellParts` says, notices when it stops, and says so |
 | `RunningApps` | What the window for ending apps shows |
+| `ScreenLock` | Whether the screen is locked. The `lock` command and vdb ask it too |
+| `LockScreen` | What the lock screen shows, and which key opens it |
 | `DesktopRoom` | Where the system's bar is, and what it leaves of the screen, for whatever has to keep clear of it |
 | `WindowMouse` | What the mouse does to a window: raise, press, close, minimize, move, or resize |
 | `Dialogs` | What an alert or an About window says, and how big it is |
@@ -188,7 +190,7 @@ together, handing the shell those commands, and `AppManager` a way to add `found
 | `AppWindows` | Which windows are whose, when an app is finished, and when one that was asked for opens |
 | `DesktopText` | The desktop's own words, from table 101 in `/mnt/system/strings` |
 
-**A key goes to one of these, the first that wants it:** Ctrl+Shift+Q, which always goes back to the prompt; Running Apps' keys, then
+**A key goes to one of these, the first that wants it:** the lock screen, while it's up; the keys that lock; Ctrl+Shift+Q, which goes back to the prompt from anywhere else; Running Apps' keys, then
 Running Apps itself while it's open; the menu that's open; what a
 popup has open; the desktop's own keys; the panel, while the keyboard is on it; what's open at the side, unless an alert is in front; a menu's shortcut; then the window in front. In the window, the
 control with the keyboard comes first, then the buttons.
@@ -197,6 +199,7 @@ control with the keyboard comes first, then the buttons.
 | --- | --- |
 | F10 | Opens the first menu, which in Taskbar is the window's own. Left from the system's menu goes to the bell and the status items |
 | Ctrl+Alt+Delete, or Ctrl+Alt+Backspace | Opens Running Apps. ARM64 only has the second, since Cosmos' keyboard for it leaves out Delete |
+| Ctrl+Alt+L | Locks the screen, and Space unlocks it |
 | Alt+Tab, Alt+Shift+Tab | Goes to the next window, or back. The desktop comes after the last |
 | Ctrl+Alt+arrow | Moves the window in front. With Shift, resizes it |
 | Ctrl+Alt+Tab | Goes to the dock or the taskbar, or back |
@@ -248,6 +251,10 @@ control with the keyboard comes first, then the buttons.
   has no alert, and one that someone quits comes back with nothing said or counted.
 - **Running Apps is the system's own window,** over everything, with its document in the code so that it opens whatever is wrong with the disk. It
   ends an app without asking it. Restart Desktop ends both parts and forgets how often they stopped. Go Back to Dock is there in Taskbar.
+- **The lock screen is a cover, not security.** While it's up, only Space does anything, nothing under it is drawn, and vdb is refused, pairing included.
+  Apps and vdb's `log` go on as they were, and what apps say goes straight to the history. A Space that's held doesn't go on to type in a window.
+- **Its document is `/mnt/system/lock.uix`,** a `<Shell>` with the time, the date, and the hint. When that can't be read there's a plain one in the code,
+  and unlocking depends on neither.
 - **An app has the desktop when it's asked for it.** The system asks for its part called `desktop`, as Settings is asked for a page, and the first
   `<Shell>` it opens in answer goes behind the windows.
 - **Files' desktop looks at the home folder again** when an app opens or closes, each minute, and on each visit, since nothing says when a file

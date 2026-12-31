@@ -3,6 +3,9 @@ namespace Rhodium.Vdb;
 /// <summary>What a trusted computer can reach. The desktop has the real one, and tests have their own.</summary>
 public interface IVdbHost
 {
+    /// <summary>Why nothing can be asked for now, and no computer can pair, or <see langword="null"/>.</summary>
+    string? Refusal { get; }
+
     /// <summary>Where an app's files go until all of them have arrived. It's on the same disk as <see cref="AppsFolder"/>.</summary>
     string IncomingFolder { get; }
 

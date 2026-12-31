@@ -11,10 +11,11 @@ namespace Rhodium.Desktop.Menus;
 /// <param name="DesktopApp">The app that's always a menu away, or <see langword="null"/>.</param>
 /// <param name="OpenSettings">Opens Settings, at one of its pages if it's given one, or <see langword="null"/> when there isn't any.</param>
 /// <param name="ShowRunningApps">Shows what's open, to end some of it, or <see langword="null"/> when there's nothing to show it.</param>
+/// <param name="Lock">Locks the screen, or <see langword="null"/> when nothing can.</param>
 /// <param name="Apps">Every app there is to open, or <see langword="null"/> when they're somewhere else on the screen.</param>
 internal sealed record SystemMenu(
     Action Leave, (string Name, Action Open)? DesktopApp = null, Action<string?>? OpenSettings = null, Action? ShowRunningApps = null,
-    Func<IReadOnlyList<ListedApp>>? Apps = null);
+    Action? Lock = null, Func<IReadOnlyList<ListedApp>>? Apps = null);
 
 /// <summary>An app in the system's menu.</summary>
 internal sealed record ListedApp(string Name, Picture? Icon, Action Open);
@@ -48,6 +49,8 @@ internal static class StandardMenus
             lines.Add(new(text["runningAppsMenu"]) { Chosen = showRunningApps });
         if (!lines[^1].IsSeparator)
             lines.Add(MenuLine.Separator);
+        if (system.Lock is { } lockScreen)
+            lines.Add(new(text["lockScreen"]) { Shortcut = new('l', Control: true, Shift: false, Alt: true), Chosen = lockScreen });
         lines.Add(new(text["returnToShell"]) { Shortcut = new('q', Control: true, Shift: true, Alt: false), Chosen = system.Leave });
         return new("Rh", BarTitle.System, lines)
         {

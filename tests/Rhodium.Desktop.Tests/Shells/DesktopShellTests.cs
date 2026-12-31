@@ -3,6 +3,7 @@ using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Lock;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Shells;
@@ -47,6 +48,7 @@ public sealed class DesktopShellTests : IDisposable
     private readonly AppManager apps;
     private readonly DesktopShell shell;
     private readonly DesktopSession session;
+    private readonly ScreenLock screenLock = new();
     private TimeSpan now;
 
     public DesktopShellTests()
@@ -56,9 +58,10 @@ public sealed class DesktopShellTests : IDisposable
         appWindows = new AppWindows(windows, dialogs, output, _ => { }) { Notifications = new(() => new DateTime(2026, 12, 30, 9, 0, 0)) };
         apps = new AppManager(root, new RuntimeCommands(_ => false), new Supervisor(() => now), addToApp: appWindows.AddTo);
         appWindows.Opener = apps;
-        shell = new DesktopShell(appWindows, PathOf("Home"), PathOf("Shelf"), PathOf("Bar"));
+        shell = new DesktopShell(appWindows, PathOf("Home"), PathOf("Shelf"), PathOf("Bar"), screenLock: screenLock);
         appWindows.Shell = shell;
-        session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard(), showRunningApps: shell.ShowRunningApps);
+        session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard(), showRunningApps: shell.ShowRunningApps,
+            screenLock: screenLock);
 
         Write("Home", Both);
         Write("Cards", Both);
@@ -664,6 +667,27 @@ public sealed class DesktopShellTests : IDisposable
         Assert.Equal(ShellKind.Dock, shell.Shell);
         Assert.Null(windows.Above);
         Assert.Equal("Shelf", windows.Panel!.App!.Name);
+    }
+
+    [Fact]
+    public void RunningAppsLocksTheScreenAndPartsAreStillLookedAfter()
+    {
+        Start();
+        Frame(runningApps);
+        Press("lock");
+        Frames();
+        Assert.True(session.IsCovered);
+        Assert.Null(windows.Above);
+
+        // An app goes on running, and so does what starts it again.
+        var home = apps.Running.First(app => app.Bundle.Name == "Home").Process;
+        apps.Supervisor.End(home, EndingKind.Crashed, "It crashed.");
+        Frames();
+        Assert.True(session.IsCovered);
+        Assert.Equal("Home", DesktopApp);
+
+        Frame(new KeyPress(DesktopKey.Character, ' '));
+        Assert.False(session.IsCovered);
     }
 
     [Fact]

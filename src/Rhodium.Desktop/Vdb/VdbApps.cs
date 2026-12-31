@@ -3,6 +3,7 @@ using System.Text;
 using Rhodium.Bundles;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Automation;
+using Rhodium.Desktop.Lock;
 using Rhodium.Interface.Documents;
 using Rhodium.Shell;
 using Rhodium.Time;
@@ -13,12 +14,15 @@ namespace Rhodium.Desktop.Vdb;
 /// <summary>The desktop's apps, and what they've printed and said, as a computer that's connected reaches them.</summary>
 /// <param name="appWindows">What opens apps, and brings them forward.</param>
 /// <param name="output">Where apps write, and why one didn't open.</param>
-public sealed class VdbApps(SystemPaths paths, AppWindows appWindows, HeldOutput output) : IVdbHost
+/// <param name="screenLock">Whether the screen is locked, when nothing here can be reached.</param>
+public sealed class VdbApps(SystemPaths paths, AppWindows appWindows, HeldOutput output, ScreenLock? screenLock = null) : IVdbHost
 {
     /// <summary>Their windows, while the desktop shows.</summary>
     public VdbWindows? Windows { get; set; }
 
     public IReadOnlyList<string> Commands { get; } = [.. VdbWindows.Commands, "printed", "notifications"];
+
+    public string? Refusal => screenLock is { IsLocked: true } ? ScreenLock.Refusal : null;
 
     public string IncomingFolder => paths.Incoming;
 

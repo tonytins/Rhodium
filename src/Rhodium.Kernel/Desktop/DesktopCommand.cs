@@ -4,6 +4,7 @@ using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Lock;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Shells;
 using Rhodium.Desktop.Vdb;
@@ -33,6 +34,7 @@ internal sealed class DesktopCommand(
     LookSettings chosen,
     VdbAccess vdb,
     VdbApps reached,
+    ScreenLock screenLock,
     VdbListener listener,
     Func<bool> isStopping) : IShellCommand
 {
@@ -108,7 +110,7 @@ internal sealed class DesktopCommand(
         Pointer pointer = new(pixels, canvas.Width, canvas.Height);
         DesktopSession session = new(canvas.Width, canvas.Height, windows, new DesktopLook(chosen.Current), dialogs, clipboard,
             (Path.GetFileNameWithoutExtension(paths.DesktopApp), () => appWindows.Ask(paths.DesktopApp, "/")), appWindows.Notifications, vdb,
-            page => appWindows.Ask(paths.SettingsApp, "/", page), shell.ShowRunningApps, appWindows);
+            page => appWindows.Ask(paths.SettingsApp, "/", page), shell.ShowRunningApps, appWindows, screenLock);
         VdbQuestion question = new(vdb, windows, dialogs);
         backdrop.Prepare(session.Look, canvas.Width, canvas.Height);
         session.Show(session.Look, backdrop.Picture);
@@ -147,7 +149,7 @@ internal sealed class DesktopCommand(
             isBusy |= listener.Tick();
             question.Tick();
 
-            var hasMoved = (input.X, input.Y) != (x, y);
+            var hasMoved = !session.IsCovered && (input.X, input.Y) != (x, y);
             if (!needsDrawing && !hasMoved)
             {
                 // Sleeps until the next interrupt, such as the mouse, a key, or the timer, unless a command has more to do.
@@ -163,7 +165,8 @@ internal sealed class DesktopCommand(
             }
 
             (x, y) = (input.X, input.Y);
-            pointer.Show(x, y);
+            if (!session.IsCovered)
+                pointer.Show(x, y);
             canvas.Display();
             (needsDrawing ? drawn : moved).Add(started);
         }

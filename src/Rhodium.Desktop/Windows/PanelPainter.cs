@@ -106,7 +106,7 @@ internal static class PanelPainter
         {
             // There's no window for it to stand for, so it's only the outline of a button.
             text = look.Role(ColorRole.Text);
-            DrawDashes(painter, place, look.Role(ColorRole.SecondaryText));
+            DrawDashes(painter, place, text);
         }
         else
         {

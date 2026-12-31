@@ -57,7 +57,7 @@ An app sent this way goes in `/mnt/user/apps`, which is gone when Rhodium restar
 
 On Rhodium, `vdb` says whether it's on, its address, and which computers it trusts. `vdb off` ends any connection and stops listening,
 and `vdb forget 1` stops trusting Computer 1. While a computer is connected, a plug shows in the menu bar, with Disconnect
-under it.
+under it. While its screen is locked, Rhodium refuses whatever it's asked for, and says so.
 
 For ARM64, build with `-a arm64`, then forward the port by hand:
 

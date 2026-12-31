@@ -15,6 +15,16 @@ public sealed class KeyboardOwnerTests
         Assert.Equal(KeyOwner.Exit, KeyboardOwner.Of(Leave, new(isMenuOpen, isShortcut)));
 
     [Fact]
+    public void TheLockScreenHasEveryKeyAndNothingElseCanKeepItsOwn()
+    {
+        KeyPress keys = new(DesktopKey.Character, 'l', Control: true, Alt: true);
+
+        Assert.Equal(KeyOwner.Lock, KeyboardOwner.Of(keys, new(true, true, true, true, true, IsChoosing: true, IsCovered: true)));
+        foreach (var key in (KeyPress[])[Leave, keys, new(DesktopKey.Delete, Control: true, Alt: true), new(DesktopKey.F10)])
+            Assert.Equal(KeyOwner.LockScreen, KeyboardOwner.Of(key, new(true, true, IsCovered: true, IsLocked: true)));
+    }
+
+    [Fact]
     public void AnOpenMenuHasEverythingElse()
     {
         foreach (var key in Enum.GetValues<DesktopKey>().Where(key => key is not (DesktopKey.Delete or DesktopKey.Backspace)))

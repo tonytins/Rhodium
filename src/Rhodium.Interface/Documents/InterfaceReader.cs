@@ -35,6 +35,7 @@ public static class InterfaceReader
         new('q', Control: true, Shift: true, Alt: false),
         new('w', Control: true, Shift: false, Alt: false),
         new('m', Control: true, Shift: false, Alt: false),
+        new('l', Control: true, Shift: false, Alt: true),
     ];
 
     // Text that can be typed or copied brings the Edit menu's own.

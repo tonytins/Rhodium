@@ -94,6 +94,16 @@ public sealed class NotificationCenter(Func<DateTime?>? clock = null)
     /// <summary>The desktop is starting over, and so is its time. One that was showing gets its whole turn again.</summary>
     internal void StartOver() => (ends, isReading) = (null, false);
 
+    /// <summary>Leaves what has arrived for the history, since nobody would see it shown.</summary>
+    internal void SetAside()
+    {
+        if (Toast is null && waiting.Count == 0)
+            return;
+        waiting.Clear();
+        (Toast, ends) = (null, null);
+        Changes++;
+    }
+
     /// <summary>Shows each one that's waiting in turn.</summary>
     internal void Tick(TimeSpan now)
     {

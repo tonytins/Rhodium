@@ -19,9 +19,10 @@ internal sealed record RunningApp(string Identifier, string Name, string? Icon, 
 /// <param name="quit">Ends an app, by its identifier.</param>
 /// <param name="startOver">Starts the desktop's own parts over.</param>
 /// <param name="wayBack">Gives what goes back to the shell the system starts with, or <see langword="null"/> when it's there already.</param>
+/// <param name="lockScreen">Locks the screen, or <see langword="null"/> when nothing can.</param>
 internal sealed class RunningApps(
     WindowManager windows, Dialogs dialogs, Func<string, Picture?>? pictures, Func<IReadOnlyList<RunningApp>> list, Action<string> quit, Action startOver,
-    Func<Action?> wayBack)
+    Func<Action?> wayBack, Action? lockScreen = null)
 {
     // How much taller the way back makes it.
     private const int WayBackHeight = 50;
@@ -33,7 +34,9 @@ internal sealed class RunningApps(
           </HStack>
         """;
 
-    private static string Document(bool hasWayBack) => $"""
+    private const string Lock = """<Button name="lock" x="16" bottom="16" width="136"/>""";
+
+    private static string Document(bool hasWayBack, bool hasLock) => $"""
         <Interface>
           <Window width="376" height="{318 + (hasWayBack ? WayBackHeight : 0)}"/>
           <List name="apps" x="16" right="16" y="14" height="142"/>
@@ -46,6 +49,7 @@ internal sealed class RunningApps(
             <Button name="restart" width="136"/>
           </HStack>
           {(hasWayBack ? WayBack : "")}
+          {(hasLock ? Lock : "")}
           <Button name="close" right="16" bottom="16" width="92" keys="Escape" default="true"/>
         </Interface>
         """;
@@ -61,12 +65,13 @@ internal sealed class RunningApps(
             return;
 
         var text = dialogs.Text;
-        InterfaceView view = new(InterfaceReader.Parse(Document(hasWayBack: wayBack() is not null)), dialogs.Typeface, pictures);
+        InterfaceView view = new(InterfaceReader.Parse(Document(hasWayBack: wayBack() is not null, hasLock: lockScreen is not null)), dialogs.Typeface, pictures);
         Say("quit", text["quitRunning"]);
         Say("restart", text["restartDesktop"]);
         Say("restartNote", text["restartDesktopWhat"]);
         Say("goBack", text.With("goBackToDock", text["dockShell"]));
         Say("goBackNote", text["goBackToDockWhat"]);
+        Say("lock", text["lockScreen"]);
         Say("close", text["close"]);
         window = new DesktopWindow(text["runningApps"], view)
         {
@@ -137,6 +142,11 @@ internal sealed class RunningApps(
                 var goBack = wayBack();
                 windows.Close(window!);
                 goBack?.Invoke();
+                break;
+
+            case "lock":
+                windows.Close(window!);
+                lockScreen?.Invoke();
                 break;
 
             // Enter in the list presses the default button, as it does everywhere else.

@@ -8,7 +8,7 @@ works, and wins where the two differ.
 | [Rhodium](2026-12-27-rhodium-design.md) | The system as a whole: what comes from VentureOS, the interface format, the look, and the desktop | Agreed; the parts for 0.1 to 0.3 are built |
 | [The 0.2 desktop](2026-12-29-desktop-design.md) | The order 0.2 is built in, which project holds what, and how each phase is checked | Built |
 | [The 0.3 tools and settings](2026-12-29-tools-and-settings-design.md) | vdb and how it's encrypted, the rest of the controls, Settings, and Notes | Built |
-| [The 0.4 shell screens](2026-12-30-shells-design.md) | Two shells, a desktop any app can have, what happens when part of it stops, and the lock screen | Agreed; phase 1 is built |
+| [The 0.4 shell screens](2026-12-30-shells-design.md) | Two shells, a desktop any app can have, what happens when part of it stops, and the lock screen | Built |
 
 ## Writing one
 

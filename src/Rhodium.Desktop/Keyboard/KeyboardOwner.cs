@@ -5,7 +5,13 @@ namespace Rhodium.Desktop.Keyboard;
 /// <summary>What a key press is for.</summary>
 internal enum KeyOwner
 {
-    /// <summary>The way back to the prompt, which nothing can take.</summary>
+    /// <summary>The lock screen, which has every key while it's up.</summary>
+    LockScreen,
+
+    /// <summary>What puts the lock screen up.</summary>
+    Lock,
+
+    /// <summary>The way back to the prompt, which only the lock screen can take.</summary>
     Exit,
 
     /// <summary>What's open, to end some of it.</summary>
@@ -46,9 +52,10 @@ internal enum KeyOwner
 /// <param name="IsOnDrawer">Whether it's on what's open beside the windows, rather than the one in front.</param>
 /// <param name="IsChoosing">Whether a popup is open.</param>
 /// <param name="IsCovered">Whether a window of the system's is over everything.</param>
+/// <param name="IsLocked">Whether the lock screen has it.</param>
 internal readonly record struct KeyChoices(
     bool IsMenuOpen, bool IsShortcut, bool IsWanted = false, bool IsOnPanel = false, bool IsOnDrawer = false, bool IsChoosing = false,
-    bool IsCovered = false);
+    bool IsCovered = false, bool IsLocked = false);
 
 /// <summary>
 /// Decides who gets a key. It's the only place that does, and it gives each press to one of them, so a press never does two
@@ -58,6 +65,8 @@ internal static class KeyboardOwner
 {
     public static KeyOwner Of(KeyPress key, KeyChoices choices) => key switch
     {
+        _ when choices.IsLocked => KeyOwner.LockScreen,
+        { Key: DesktopKey.Character, Character: 'l', Control: true, Alt: true, Shift: false } => KeyOwner.Lock,
         { Key: DesktopKey.Character, Character: 'q', Control: true, Shift: true, Alt: false } => KeyOwner.Exit,
 
         // Cosmos' keyboard for ARM64 has no Delete, and a Mac's delete key is Backspace.

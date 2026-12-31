@@ -40,7 +40,7 @@ the docs.
   package, which runs on ordinary .NET.
 - `src/Rhodium.Desktop` is the desktop, drawn into memory. `Look/` has the colours, the accent rule, and the wallpaper, `Drawing/` the
   painter, `Views/` an interface's layout and state, with what each control does in `Controls/`, `Editing/` the text being typed, its
-  undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the two ways the desktop can be arranged, the room the system's bar leaves, and which apps have the desktop and the panel, `Menus/` the menu bar, `Drawers/` what
+  undo, and the clipboard, `Windows/` the windows, shell screens, alerts, and Running Apps, `Shells/` the two ways the desktop can be arranged, the room the system's bar leaves, and which apps have the desktop and the panel, `Lock/` the lock screen, `Menus/` the menu bar, `Drawers/` what
   slides in at the side or opens under a status item, `Notifications/` what apps have said, `Keyboard/` who gets a key, `Apps/` what
   Lua can do with them, `Automation/` using a window by name, for airo and vdb, and `Vdb/` what a connected computer reaches.
   `DesktopSession` puts them together. It depends on `Rhodium.Common` and `Rhodium.Interface`, never the kernel, and
@@ -54,7 +54,7 @@ the docs.
   `VdbMcp` the Model Context Protocol server, and neither shares code with the C# side. `docs/vdb/conversations/` has what both sides' tests play back.
 - `rootfs/system/` is the system's own files, which every boot writes to `/mnt/system`: a Lua command in each file of
   `commands/`, the modules they share in `lib/`, the shared words in `strings/`, the pictures in
-  `wallpaper/`, each with a copy at 128 by 96 in `small/`, and `init.lua`, which runs once before the prompt.
+  `wallpaper/`, each with a copy at 128 by 96 in `small/`, `lock.uix`, which is the lock screen, and `init.lua`, which runs once before the prompt.
 - `apps/<Name>.rproj/` is a built-in app: `App/` becomes its bundle's `Contents/`, and `Tests/` has its own tests, which
   `airo test` runs.
 - `samples/<Name>.rproj/` is laid out the same, for an app that isn't built in. Sampler shows every control, so a change to one

@@ -67,6 +67,13 @@ public sealed class WallClockTests : IDisposable
         Assert.Equal(shown, WallClock.FormatShort(new DateTime(2026, 11, 17, hour, minute, 0)));
 
     [Fact]
+    public void ShowsTheDateInFull()
+    {
+        Assert.Equal("Wednesday, December 30", WallClock.FormatDate(new DateTime(2026, 12, 30)));
+        Assert.Equal("Sunday, January 3", WallClock.FormatDate(new DateTime(2027, 1, 3)));
+    }
+
+    [Fact]
     public void MovesTheHardwareClockByTheOffset()
     {
         WallClock clock = new(() => Tuesday);

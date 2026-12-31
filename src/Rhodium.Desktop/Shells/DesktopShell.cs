@@ -1,4 +1,5 @@
 using Rhodium.Desktop.Apps;
+using Rhodium.Desktop.Lock;
 using Rhodium.Desktop.Windows;
 using Rhodium.Processes;
 
@@ -23,7 +24,9 @@ public sealed class DesktopShell
     /// <param name="dockApp">The app that has the panel in <see cref="ShellKind.Dock"/>, or <see langword="null"/> for none.</param>
     /// <param name="taskbarApp">The one that has it in <see cref="ShellKind.Taskbar"/>.</param>
     /// <param name="shell">The shell there is until another is chosen.</param>
-    public DesktopShell(AppWindows apps, string desktopApp, string? dockApp, string? taskbarApp = null, ShellKind shell = ShellKind.Dock)
+    /// <param name="screenLock">What Running Apps locks the screen with. Left out, it doesn't offer to.</param>
+    public DesktopShell(
+        AppWindows apps, string desktopApp, string? dockApp, string? taskbarApp = null, ShellKind shell = ShellKind.Dock, ScreenLock? screenLock = null)
     {
         ArgumentNullException.ThrowIfNull(apps);
         ArgumentException.ThrowIfNullOrEmpty(desktopApp);
@@ -31,7 +34,8 @@ public sealed class DesktopShell
         parts = new ShellParts(desktopApp, dockApp, taskbarApp, shell);
         apps.Windows.Shell = shell;
         runningApps = new RunningApps(
-            apps.Windows, apps.Dialogs, apps.LoadPicture, List, Quit, StartOver, () => parts.Shell == ShellKind.Dock ? null : GoBackToDock);
+            apps.Windows, apps.Dialogs, apps.LoadPicture, List, Quit, StartOver, () => parts.Shell == ShellKind.Dock ? null : GoBackToDock,
+            screenLock is null ? null : screenLock.Lock);
         question = new ShellQuestion(apps.Windows, apps.Dialogs, () => apps.Opener.Supervisor.Now, Arrange);
         apps.Opener.Supervisor.Ended += Hear;
     }

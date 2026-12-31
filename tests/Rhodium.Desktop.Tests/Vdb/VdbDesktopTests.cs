@@ -2,6 +2,7 @@ using Rhodium.Bundles;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Lock;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Vdb;
 using Rhodium.Desktop.Views;
@@ -25,6 +26,7 @@ public sealed class VdbDesktopTests : IDisposable
     private readonly DesktopSession session;
     private readonly VdbQuestion question;
     private readonly VdbApps host;
+    private readonly ScreenLock screenLock = new();
 
     public VdbDesktopTests()
     {
@@ -38,7 +40,7 @@ public sealed class VdbDesktopTests : IDisposable
         appWindows.Opener = apps;
         session = new DesktopSession(1000, 800, windows, new DesktopLook(new Appearance()), dialogs, new Clipboard(), vdb: access);
         question = new VdbQuestion(access, windows, dialogs);
-        host = new VdbApps(paths, appWindows, held);
+        host = new VdbApps(paths, appWindows, held, screenLock);
     }
 
     public void Dispose()
@@ -57,6 +59,14 @@ public sealed class VdbDesktopTests : IDisposable
     }
 
     private void Press(DesktopKey key) => session.Update(new DesktopInput(0, 0, false, [new KeyPress(key)], TimeSpan.Zero));
+
+    [Fact]
+    public void NothingCanBeReachedWhileTheScreenIsLocked()
+    {
+        Assert.Null(host.Refusal);
+        screenLock.Lock();
+        Assert.Equal("the screen is locked", host.Refusal);
+    }
 
     private VdbPairing Ask(string code = "012345")
     {

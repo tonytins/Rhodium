@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The lock screen. The system fills in the time, the date, and how to unlock it, so it needs a <Text> for each of time, date, and hint.
+  The wallpaper shows through the background, which is dark enough for white to be read over any picture.
+-->
+<Interface version="1">
+  <Shell style="cover"/>
+  <Style name="cover" theme="dark" backgroundColor="#06080D99"/>
+  <Style name="time" textColor="#FFFFFF" fontSize="92"/>
+  <Style name="date" textColor="#FFFFFF" fontSize="22"/>
+  <Style name="hint" textColor="#FFFFFF" fontSize="13"/>
+
+  <Text name="time" x="16" right="16" y="230" alignment="center" style="time"/>
+  <Text name="date" x="16" right="16" y="360" alignment="center" style="date"/>
+  <Text name="hint" x="16" right="16" bottom="58" alignment="center" style="hint"/>
+</Interface>

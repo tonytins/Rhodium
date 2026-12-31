@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Rhodium.Desktop;
 using Rhodium.Desktop.Apps;
 using Rhodium.Desktop.Editing;
+using Rhodium.Desktop.Lock;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Notifications;
 using Rhodium.Desktop.Shells;
@@ -122,6 +123,7 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         Dialogs dialogs = new(windows, typeface, text, system.Version.Number);
         NotificationCenter notifications = new(() => system.WallClock.Now);
         LookSettings look = new(new Wallpapers(paths.Wallpapers, PngLoader.LoadApart, KernelLog.WriteSerialLine));
+        ScreenLock screenLock = new(paths.LockScreen, KernelLog.WriteSerialLine);
         AppWindows appWindows = new(windows, dialogs, held, KernelLog.WriteSerialLine, paths.Strings)
         {
             LoadPicture = PngLoader.Load,
@@ -132,12 +134,13 @@ public sealed class RhodiumKernel : Sys.Kernel, IShellHost
         Clipboard clipboard = new();
         SystemShell opened = new(paths, system, console, new LogOutput(), this, appWindows.AddTo);
         appWindows.Opener = opened.Apps;
-        appWindows.Shell = new DesktopShell(appWindows, paths.DesktopApp, paths.DockApp, paths.TaskbarApp);
+        appWindows.Shell = new DesktopShell(appWindows, paths.DesktopApp, paths.DockApp, paths.TaskbarApp, screenLock: screenLock);
         opened.Register(new AppearanceCommand(look));
         opened.Register(new VdbCommand(vdb, Address));
+        opened.Register(new LockCommand(screenLock));
         opened.Sessions.Output = held;
-        VdbApps reached = new(paths, appWindows, held);
-        opened.Register(new DesktopCommand(windows, appWindows, appWindows.Shell, opened.Sessions, dialogs, clipboard, typeface, held, paths, look, vdb, reached,
+        VdbApps reached = new(paths, appWindows, held, screenLock);
+        opened.Register(new DesktopCommand(windows, appWindows, appWindows.Shell, opened.Sessions, dialogs, clipboard, typeface, held, paths, look, vdb, reached, screenLock,
             new VdbListener(vdb, reached, held), () => isHalted));
         return opened;
 

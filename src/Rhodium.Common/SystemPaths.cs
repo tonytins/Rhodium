@@ -40,6 +40,9 @@ public sealed record SystemPaths(string Root)
     /// <summary>The font for text whose letters have to line up, such as Terminal's.</summary>
     public string MonospaceFont => $"{System}/fonts/FiraCode-Regular.ttf";
 
+    /// <summary>What the lock screen looks like.</summary>
+    public string LockScreen => $"{System}/lock.uix";
+
     /// <summary>The script that runs once as the system starts.</summary>
     public string InitScript => $"{System}/init.lua";
 

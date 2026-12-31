@@ -113,6 +113,63 @@ public sealed class VdbSessionTests : IDisposable
     }
 
     [Fact]
+    public void ALockedScreenRefusesEverythingAndKeepsTheConnection()
+    {
+        var connection = Connected();
+        host.Refusal = "the screen is locked";
+        foreach (var asked in (string[])["windows", "fill front name\ntext", "launch Dice.app", "install Dice.app", "log", "next", "anything"])
+        {
+            connection.Say(asked);
+            Assert.Equal("error the screen is locked", connection.Last);
+        }
+
+        Assert.Empty(host.Asked);
+        Assert.Empty(host.Launched);
+        Assert.False(connection.Session.IsClosed);
+
+        host.Refusal = null;
+        connection.Say("launch Dice.app");
+        Assert.Equal("ok", connection.Last);
+    }
+
+    [Fact]
+    public void AnAppThatsOnItsWayWhenTheScreenLocksIsThrownAway()
+    {
+        var connection = Connected();
+        connection.Say("install Dice.app");
+        connection.Say($"file {Info.Length} Contents/Info.xml");
+        host.Refusal = "the screen is locked";
+        var heard = connection.Computer.Heard.Count;
+        connection.Give(connection.Computer.SealData(Info));
+        Assert.Equal(heard, connection.Computer.Heard.Count);
+        connection.Say("commit");
+        Assert.Equal("error the screen is locked", connection.Last);
+
+        host.Refusal = null;
+        connection.Say("commit");
+        Assert.Equal("error no app was sent", connection.Last);
+        Assert.False(Directory.Exists($"{host.IncomingFolder}/Dice.app"));
+    }
+
+    [Fact]
+    public void NobodyCanPairWhileTheScreenIsLocked()
+    {
+        host.Refusal = "the screen is locked";
+        var early = New();
+        early.Give(early.Computer.Hello("pair"));
+        Assert.Equal("error closing the screen is locked", early.Last);
+        Assert.Null(access.Pairing);
+
+        // It didn't get as far as asking anybody, so there's no wait.
+        host.Refusal = null;
+        var late = New(6).Compare();
+        host.Refusal = "the screen is locked";
+        late.Tick();
+        Assert.Equal("error closing the screen is locked", late.Last);
+        Assert.Null(access.Pairing);
+    }
+
+    [Fact]
     public void AnUnansweredPairingEndsAfterAMinute()
     {
         var connection = New().Compare();

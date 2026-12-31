@@ -106,6 +106,13 @@ public sealed class VdbSession
         if (IsClosed)
             return;
 
+        // Nobody could compare the codes.
+        if (stage is Stage.Number or Stage.Comparing && host.Refusal is { } refusal)
+        {
+            End(refusal, now);
+            return;
+        }
+
         if (stage == Stage.Comparing)
         {
             if (!access.IsOn)
@@ -261,6 +268,12 @@ public sealed class VdbSession
 
     private void BeginPairing(string own, string forNow, TimeSpan now)
     {
+        if (host.Refusal is { } refusal)
+        {
+            End(refusal, now);
+            return;
+        }
+
         if (access.NextPairing > now)
         {
             End($"wait {Math.Ceiling((access.NextPairing - now).TotalSeconds):0} seconds before pairing again", now);
@@ -360,6 +373,12 @@ public sealed class VdbSession
         var space = text.IndexOf(' ');
         var command = space < 0 ? text : text[..space];
         var argument = space < 0 ? "" : text[(space + 1)..];
+        if (host.Refusal is { } refusal)
+        {
+            Refuse(command, refusal);
+            return;
+        }
+
         switch (command)
         {
             case "install":
@@ -403,6 +422,15 @@ public sealed class VdbSession
                 Send($"error Rhodium doesn't know {Shorten(command)}");
                 break;
         }
+    }
+
+    // What was part way has to be asked for again. Nothing waits for an answer to the parts of an app.
+    private void Refuse(string command, string reason)
+    {
+        install?.Abandon();
+        (install, body) = (null, null);
+        if (command is not ("file" or "data"))
+            Send($"error {reason}");
     }
 
     // The latest answer takes the place of one that wasn't asked for to its end.

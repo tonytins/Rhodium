@@ -1,6 +1,6 @@
 # The 0.4 shell screens
 
-**Status:** agreed, and phases 1 to 3 are built. **For:** 0.4, Vela. **Date:** 2026-12-30.
+**Status:** built, all four phases. **For:** 0.4, Vela. **Date:** 2026-12-30.
 
 0.4 lets the desktop be arranged in more than one way, gives an app the whole screen, and adds a lock screen. It also adds a way out
 when part of the desktop stops working. [The design](2026-12-27-rhodium-design.md) has the look and the format as a whole. This says what 0.4
@@ -242,6 +242,18 @@ the same windows open.
 - The architecture, the README, AGENTS.md, and the guides to vdb and testing.
 
 **Done when** 0.4 is: someone can change shells and change back, lose any part of the desktop and carry on, and lock the screen.
+
+**Built differently:**
+
+- **A Space that's held doesn't type.** Any that comes within 0.7 seconds of the last is still from the same press, so unlocking can't press a button.
+- **What was up when it locked is there afterwards,** an alert or a drawer included. Only menus close, and whatever was being dragged is let go.
+- **A computer can still connect,** and is told why each thing it asks for is refused. Its `log` goes on, if that had begun.
+- **Ctrl+Alt+L is the system's,** so a document that uses it as a shortcut is refused.
+
+**Found out:**
+
+- **A minimized window's button was too faint** in dark, with glass over a bright picture. Its outline is the text's colour now.
+- **A Taskbar made to fail every time** was started twice more in QEMU, then Dock came back with the same windows open.
 
 ## How it's checked
 

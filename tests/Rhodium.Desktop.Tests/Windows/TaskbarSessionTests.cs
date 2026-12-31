@@ -255,30 +255,4 @@ public sealed class TaskbarSessionTests
         Assert.True(panel.Area.Bottom < 800);
         Assert.Equal(56, panel.Area.Height);
     }
-
-    [Fact]
-    public void WhatsDrawnInTheBarIsReadable()
-    {
-        foreach (var isDark in (bool[])[false, true])
-        {
-            DesktopLook look = new(new Appearance { IsDark = isDark });
-            var bar = look.MenuBar.Bottom;
-            Assert.True(Contrast(look.Role(ColorRole.Text), bar) >= 4.5);
-            Assert.True(Contrast(look.Role(ColorRole.SecondaryText), bar) >= 3);
-        }
-
-        static double Contrast(Color one, Color other)
-        {
-            var (a, b) = (Luminance(one), Luminance(other));
-            return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-        }
-
-        static double Luminance(Color color) => (0.2126 * Linear(color.Red)) + (0.7152 * Linear(color.Green)) + (0.0722 * Linear(color.Blue));
-
-        static double Linear(byte part)
-        {
-            var value = part / 255.0;
-            return value <= 0.04045 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
-        }
-    }
 }

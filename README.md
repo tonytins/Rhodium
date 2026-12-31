@@ -5,7 +5,7 @@ of early Aqua and apps written in Lua.
 
 > **It's early.** Rhodium boots to a prompt that runs commands and Lua, with a network. Type `help` for a list. `desktop`
 > opens the desktop, with your files on it, a dock, notifications, and five apps: Files, Terminal, Notes, Calculator, and Settings, which
-> changes its wallpaper, colours, and more, or puts a taskbar in the dock's place. Running Apps, in the Rh menu, gets out of anything that's stuck. Ctrl+Shift+Q comes back to the prompt. Everything runs from memory, so nothing you save
+> changes its wallpaper, colours, and more, or puts a taskbar in the dock's place. Running Apps, in the Rh menu, gets out of anything that's stuck. Ctrl+Alt+L locks the screen, which only covers it, and Space unlocks it. Ctrl+Shift+Q comes back to the prompt. Everything runs from memory, so nothing you save
 > survives a restart.
 
 ## What it will be

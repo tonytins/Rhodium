@@ -570,7 +570,7 @@ A menu in the menu bar, which shows the menus of the window in front. In [Taskba
 | `role` | `<Menu>`, in the bar only | `file`, `edit`, `view`, or `help`. It adds to that standard menu, and there can be one of each |
 | `title`, or `string` | Both | Required, unless a menu has a `role`, which gives it one |
 | `name` | Both | Required on a `<MenuItem>`: what code hears when it's chosen. On a submenu, it lets code turn it off |
-| `shortcut` | `<MenuItem>` | Keys that choose it, such as `Ctrl+N` or `Ctrl+Shift+4`: Ctrl, Alt, or both, with Shift or not, then a letter or a digit. Two items can't share one, and `Ctrl+W`, `Ctrl+M`, `Ctrl+Q`, and `Ctrl+Shift+Q` are the system's |
+| `shortcut` | `<MenuItem>` | Keys that choose it, such as `Ctrl+N` or `Ctrl+Shift+4`: Ctrl, Alt, or both, with Shift or not, then a letter or a digit. Two items can't share one, and `Ctrl+W`, `Ctrl+M`, `Ctrl+Q`, `Ctrl+Shift+Q`, and `Ctrl+Alt+L` are the system's |
 
 - A menu holds from 1 to 30 items, separators, and submenus. A `<MenuSeparator>` has no attributes.
 - **The order in the bar** is the system's menu, the app's, File, Edit, View, the app's others as they're written, Window,

@@ -3,6 +3,7 @@ using Rhodium.Desktop.Drawers;
 using Rhodium.Desktop.Drawing;
 using Rhodium.Desktop.Editing;
 using Rhodium.Desktop.Keyboard;
+using Rhodium.Desktop.Lock;
 using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Menus;
 using Rhodium.Desktop.Notifications;
@@ -49,6 +50,8 @@ public sealed class DesktopSession
     private readonly MenuBar menus;
     private readonly WindowMouse mouse;
     private readonly NotificationCenter notifications;
+    private readonly ScreenLock screenLock;
+    private readonly LockScreen lockScreen;
     private readonly OpenDrawer drawer;
     private readonly Dictionary<DesktopWindow, BarMenu> statusItems = [];
     private readonly BarMenu bell;
@@ -80,10 +83,12 @@ public sealed class DesktopSession
     /// <param name="openSettings">Opens Settings, at one of its pages if it's given one. Left out, the menus don't offer it.</param>
     /// <param name="showRunningApps">Shows what's open, to end some of it. Left out, neither the menus nor its keys do anything.</param>
     /// <param name="apps">What gives every app there is to open, for a shell with nothing else on the screen to open them from.</param>
+    /// <param name="screenLock">Whether the screen is locked. Left out, nothing here locks it.</param>
     public DesktopSession(
         int width, int height, WindowManager windows, DesktopLook look, Dialogs dialogs, Clipboard clipboard,
         (string Name, Action Open)? desktopApp = null, NotificationCenter? notifications = null, VdbAccess? vdb = null,
-        Action<string?>? openSettings = null, Action? showRunningApps = null, AppWindows? apps = null)
+        Action<string?>? openSettings = null, Action? showRunningApps = null, AppWindows? apps = null,
+        ScreenLock? screenLock = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(width, 1);
         ArgumentOutOfRangeException.ThrowIfLessThan(height, 1);
@@ -100,12 +105,17 @@ public sealed class DesktopSession
         this.clipboard = clipboard;
         this.vdb = vdb;
         listApps = apps is null ? null : apps.List;
-        system = new SystemMenu(() => IsFinished = true, desktopApp, openSettings, showRunningApps);
+        system = new SystemMenu(() => IsFinished = true, desktopApp, openSettings, showRunningApps, screenLock is null ? null : screenLock.Lock);
         menus = new MenuBar(dialogs.Typeface, room);
         mouse = new WindowMouse(windows, room);
         drawer = new OpenDrawer(room.Inside);
         this.notifications = notifications ?? new NotificationCenter();
         this.notifications.StartOver();
+
+        // Only the desktop can be locked, and this is a new visit to it.
+        this.screenLock = screenLock ?? new ScreenLock();
+        this.screenLock.Open();
+        lockScreen = new LockScreen(this.screenLock, dialogs.Text, dialogs.Typeface, () => this.notifications.Now, width, height);
         bell = new BarMenu(dialogs.Text["notifications"], BarTitle.Bell, [])
         {
             Pressed = ToggleHistory,
@@ -126,8 +136,11 @@ public sealed class DesktopSession
     {
         ArgumentNullException.ThrowIfNull(look);
         (this.look, this.wallpaper) = (look, wallpaper);
-        windows.NeedsDrawing = true;
+        (windows.NeedsDrawing, lockScreen.NeedsDrawing) = (true, true);
     }
+
+    /// <summary>Whether the lock screen covers everything, and the mouse has nothing to point at.</summary>
+    public bool IsCovered => lockScreen.IsUp;
 
     /// <summary>Whether someone asked to go back to the prompt.</summary>
     public bool IsFinished { get; private set; }
@@ -164,6 +177,8 @@ public sealed class DesktopSession
     /// <returns>Whether the desktop looks different, and needs drawing.</returns>
     public bool Update(DesktopInput input)
     {
+        var wasCovered = IsCovered;
+        lockScreen.Hear(input.Now);
         KeepUp();
         UpdatePointer(input);
         ReportWhatsLeft();
@@ -177,7 +192,10 @@ public sealed class DesktopSession
 
         KeepUp();
         menus.Tick(input.Now);
-        notifications.Tick(input.Now);
+        if (screenLock.IsLocked)
+            notifications.SetAside();
+        else
+            notifications.Tick(input.Now);
         if (IsFinished)
             drawer.Close();
         drawer.Tick(input.Now, look.Appearance.HasMotion);
@@ -198,7 +216,21 @@ public sealed class DesktopSession
             window.View.NeedsDrawing = false;
         }
 
-        return needsDrawing;
+        // Nothing under it can be seen, and all of it is drawn again once it's gone.
+        if (!screenLock.IsLocked)
+            return needsDrawing || wasCovered;
+        if (!IsCovered)
+            Cover();
+        return lockScreen.Tick();
+    }
+
+    // What's open stays as it is, except for what was only open to be chosen from, and whatever the mouse had hold of.
+    private void Cover()
+    {
+        LetGo();
+        menus.Close();
+        mouse.Over(-1, -1, isFree: false);
+        lockScreen.Arrive();
     }
 
     /// <summary>
@@ -255,6 +287,13 @@ public sealed class DesktopSession
     public void Draw(IPainter painter)
     {
         ArgumentNullException.ThrowIfNull(painter);
+        if (IsCovered)
+        {
+            DrawBackdrop(painter);
+            lockScreen.Draw(painter, look);
+            return;
+        }
+
         var first = windows.FirstSeen;
         if (first == windows.Windows.Count || !windows.Windows[first].IsScreen)
         {
@@ -471,16 +510,21 @@ public sealed class DesktopSession
     // Nothing that was open, or being dragged, is where it was.
     private void MoveTo(DesktopRoom next)
     {
-        CloseChoices();
-        LeavePanel();
         room = next;
+        LetGo();
         menus.MoveTo(room);
-        mouse.MoveTo(room);
         drawer.MoveTo(room.Inside);
-        (menusHaveMouse, drawerHasMouse, clickedAwayFrom) = (false, false, null);
         menusAreFor = default;
         menus.Show([]);
         windows.NeedsDrawing = true;
+    }
+
+    private void LetGo()
+    {
+        CloseChoices();
+        LeavePanel();
+        mouse.MoveTo(room);
+        (menusHaveMouse, drawerHasMouse, choicesHaveMouse, clickedAwayFrom) = (false, false, false, null);
     }
 
     // A window behind others shows its menus too. They come from its document, which never changes, so it's done once for each.
@@ -541,6 +585,8 @@ public sealed class DesktopSession
         var hasMoved = (x, y) != pointer;
         wasButtonDown = input.IsButtonDown;
         pointer = (x, y);
+        if (screenLock.IsLocked)
+            return;
 
         // While a popup is open, a click anywhere else only closes it.
         if (wentDown && choices is not null)
@@ -651,7 +697,8 @@ public sealed class DesktopSession
     private KeyOwner OwnerOf(KeyPress key, MenuLine? shortcut)
     {
         var isWanted = IsOnDrawer ? drawer.Content!.Wants(key) : windows.Front?.View.Wants(key) == true;
-        return KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer, choices is not null, windows.Above is not null));
+        return KeyboardOwner.Of(key, new(menus.IsOpen, shortcut is not null, isWanted, IsOnPanel, IsOnDrawer, choices is not null, windows.Above is not null,
+            lockScreen.Wants(key)));
     }
 
     private void Press(KeyPress key, TimeSpan now)
@@ -659,6 +706,12 @@ public sealed class DesktopSession
         var shortcut = menus.Find(key);
         switch (OwnerOf(key, shortcut))
         {
+            case KeyOwner.LockScreen:
+                lockScreen.Press(key);
+                break;
+            case KeyOwner.Lock:
+                system.Lock?.Invoke();
+                break;
             case KeyOwner.Exit:
                 IsFinished = true;
                 break;
