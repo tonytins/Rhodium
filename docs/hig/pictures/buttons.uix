@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="106"/>
+  <HStack x="16" right="16" y="16">
+    <Button name="standard" text="Duplicate"/>
+    <Button name="alternate" text="Clear" tone="alternate"/>
+    <Button name="default" text="Export" default="true"/>
+  </HStack>
+  <HStack x="16" right="16" y="54">
+    <Button name="checked" text="Bold"/>
+    <Button name="disabled" text="Paste"/>
+    <Button name="focused" text="Rotate"/>
+  </HStack>
+</Interface>

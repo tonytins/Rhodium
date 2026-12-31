@@ -202,6 +202,8 @@ In the docs, **the command shell** is the prompt, **a shell screen** is one of t
 
 ## The look
 
+[The Human Interface Guidelines](../hig/README.md) have the look as it is now, with values the tests hold to the code. This is where it started.
+
 ### Rules
 
 1. **One thing leads.** A window has one heading, value, or button that's read first.

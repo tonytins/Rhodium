@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="141"/>
+  <VStack x="16" right="16" y="14">
+    <Text text="1,204" style="large"/><Text text="Night Train" style="title"/><Text text="Leaves Halifax at 13:00"/><Text text="Updated a minute ago" style="small"/>
+  </VStack>
+  <Style name="large" fontSize="largeTitle"/><Style name="title" fontSize="title"/><Style name="small" fontSize="caption" textColor="secondaryText"/>
+</Interface>

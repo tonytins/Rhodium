@@ -18,6 +18,7 @@ the docs.
 | How it works now | [docs/architecture.md](docs/architecture.md) |
 | What comes next | [docs/ROADMAP.md](docs/ROADMAP.md) |
 | What's already known to be wrong | [docs/known-issues.md](docs/known-issues.md) |
+| How something should look, behave, or read | [docs/hig/README.md](docs/hig/README.md), the guidelines |
 | The interface format | [docs/interface/README.md](docs/interface/README.md), the spec |
 | Sending apps to a running system | [docs/vdb/README.md](docs/vdb/README.md), and [its protocol](docs/vdb/protocol.md) |
 | An app, or its tests | [docs/airo/testing.md](docs/airo/testing.md) |
@@ -166,6 +167,7 @@ boot with it. A new dependency or a version bump is a change of its own, called 
 
 ## Interface
 
+- [The guidelines](docs/hig/README.md) say how a window looks, behaves, and reads. These are the rules for building one.
 - Write as much of a window as possible in `.uix`. Code owns what the format can't describe.
 - Ask for roles, such as `secondaryText`, not colours. A new look has to reach every app without the app changing.
 - Let a window fit what it says. Use stacks and wrapped text over fixed positions, so new words don't mean moving
@@ -271,6 +273,7 @@ How an agent writes text a person using Rhodium reads. Tony Bark and other devel
 **The system** is the desktop, the command shell, Settings, alerts, and notifications. It reads like a well-made tool.
 
 - Keep it tight: no padding, no remedies, and no advice.
+- Never add advice, such as a tip, a tour, or a hint, on your own. Ask first, and say what someone would be stuck on without it.
 - Say what the person can see happening, and add only the context they can't see. `Notes is already open` says why
   nothing new appeared, and stops there.
 - Buttons, menu items, tabs, and window titles are in title case, as Apple and GNOME have it: `Start Over`, `Open File`.
@@ -341,6 +344,8 @@ Describe only what works today. Plans belong in the roadmap and the designs.
 - [docs/vdb/](docs/vdb/README.md): vdb's commands, and its protocol, along with both sides and the recorded conversations.
 - This file when the layout or the rules change.
 
+- [docs/hig/](docs/hig/README.md): the look, a control, or a rule about either. Tests hold its sizes and colours to the code. After a change to the look, draw
+  its pictures again with `RHODIUM_RECORD=$PWD dotnet test --project tests/Rhodium.Roundhouse.Tests`, and look at them.
 - [docs/interface/README.md](docs/interface/README.md): the format, and what Lua can do with a window, along with the reader and
   the drawing.
 

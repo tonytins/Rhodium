@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="420" height="141"/>
+  <Grid name="folder" x="16" right="16" y="16" height="100">
+    <Item text="Pictures"/><Item text="Maps"/><Item text="Letters"/><Item text="Timetables"/>
+  </Grid>
+</Interface>

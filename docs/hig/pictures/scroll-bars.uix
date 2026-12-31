@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="141"/>
+  <List name="stops" x="16" right="16" y="16" height="100">
+    <Item text="Halifax"/><Item text="Truro"/><Item text="Springhill Junction"/><Item text="Sackville"/><Item text="Moncton"/><Item text="Rogersville"/><Item text="Miramichi"/><Item text="Bathurst"/><Item text="Petit Rocher"/>
+  </List>
+</Interface>

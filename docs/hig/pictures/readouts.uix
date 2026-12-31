@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="240" height="81"/>
+  <FormattedText x="16" right="16" y="16" height="40" text="1,204" style="readout" alignment="right"/>
+</Interface>

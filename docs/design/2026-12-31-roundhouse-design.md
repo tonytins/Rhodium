@@ -132,8 +132,8 @@ behind.
 
 ## The guidelines
 
-They go in `docs/hig/`, and read as a formal set of guidelines, as Apple's and GNOME's do: the principles, then colour, type, layout, and writing, then
-each control with the same parts. They're written in phase 5, once Roundhouse has tried them, and the look is checked against them then.
+They're in [`docs/hig/`](../hig/README.md), and read as a formal set of guidelines, as Apple's and GNOME's do: the principles, then colour, type, layout, and
+writing, then each control with the same parts. They were written in phase 5, once Roundhouse had tried them, and the look is checked against them then.
 
 Two small changes to the system came from them: only the list with the keyboard wears the accent, and `Running Apps` has no ellipsis, since it only
 opens a window.

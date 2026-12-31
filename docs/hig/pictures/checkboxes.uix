@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="121"/>
+  <VStack x="16" right="16" y="16">
+    <Checkbox name="on" text="Show the grid" checked="true"/>
+    <Checkbox name="off" text="Snap to the grid"/>
+    <Checkbox name="disabled" text="Show measurements" checked="true"/>
+  </VStack>
+</Interface>

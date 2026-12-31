@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="420" height="200"/>
+  <Menu role="file"><MenuItem name="new" title="New Drawing" shortcut="Ctrl+N"/><MenuItem name="rename" title="Rename…"/><MenuSeparator/><MenuItem name="undo" title="Undo Delete" shortcut="Ctrl+Shift+D"/></Menu>
+  <Menu title="Shape"><MenuItem name="circle" title="Circle"/><MenuItem name="square" title="Square"/></Menu>
+  <Region name="board" x="0" y="0" right="0" bottom="0" frame="false"/>
+</Interface>

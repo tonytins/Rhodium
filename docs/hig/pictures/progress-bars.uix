@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="77"/>
+  <VStack x="16" right="16" y="16">
+    <ProgressBar name="copied" value="0.4"/>
+    <Text text="Copying 12 of 30" style="note"/>
+  </VStack>
+  <Style name="note" textColor="secondaryText" fontSize="caption"/>
+</Interface>

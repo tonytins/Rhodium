@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="145"/>
+  <Box x="16" right="16" y="16">
+    <Checkbox name="wifi" text="Join by itself" checked="true"/>
+    <Checkbox name="ask" text="Ask before joining a new one"/>
+  </Box>
+  <HStack x="16" right="16" y="94"><VStack/><Button name="join" text="Join" width="90"/></HStack>
+</Interface>

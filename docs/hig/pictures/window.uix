@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="300" height="150" resizable="true"/>
+  <VStack x="16" right="16" y="16">
+    <Text text="Ocean" style="heading"/>
+    <Text text="Halifax to Montréal, three times a week." overflow="wrap"/>
+  </VStack>
+  <Button name="open" right="16" bottom="16" width="100" text="Timetable" default="true"/>
+</Interface>

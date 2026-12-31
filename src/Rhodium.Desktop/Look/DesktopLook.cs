@@ -152,10 +152,10 @@ public sealed class DesktopLook
     /// <summary>A scroll bar's thumb, from its left to its right.</summary>
     public (Color Left, Color Right, Color Edge) Thumb => palette.Thumb;
 
-    /// <summary>What's chosen, in the window in front.</summary>
+    /// <summary>What's chosen, where the keyboard is.</summary>
     public Face Selection => new(Accent.Paint, Accent.Bottom, Accent.Text);
 
-    /// <summary>What's chosen in a window behind another.</summary>
+    /// <summary>What's chosen anywhere else, such as in a window behind another.</summary>
     public Face SelectionBehind =>
         new(new Paint(palette.SelectionBehind, palette.SelectionBehindBottom), palette.SelectionBehindBottom, palette.Text);
 

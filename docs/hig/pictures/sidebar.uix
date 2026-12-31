@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="280" height="140"/>
+  <Sidebar width="120"><List name="pages"><Item text="General"/><Item text="Sound"/><Item text="Display"/></List></Sidebar>
+  <Form x="16" right="16" y="16"><Row text="Volume"><Slider name="volume" value="0.6"/></Row><Row text="Alerts"><Checkbox name="alerts" text="Play a sound" checked="true"/></Row></Form>
+</Interface>

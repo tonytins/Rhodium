@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="120"/>
+  <Toolbar><HStack joined="true"><Button name="back" symbol="back"/><Button name="forward" symbol="forward"/></HStack><TextField name="path" text="/mnt/user/Pictures"/><HStack joined="true"><Button name="icons" symbol="icons"/><Button name="list" symbol="list"/></HStack></Toolbar>
+  <List name="files" x="0" right="0" y="0" bottom="0" frame="false"><Item text="Bridge" detail="1.2 MB"/><Item text="Harbour" detail="840 KB"/><Item text="Yard" detail="2.1 MB"/></List>
+</Interface>

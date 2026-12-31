@@ -76,6 +76,7 @@ use any licence. Work from elsewhere keeps its own:
 - Fira Code, Terminal's font, is under [the SIL Open Font License 1.1](rootfs/system/fonts/FiraCode-OFL.txt).
 - [The wallpapers](rootfs/system/wallpaper/CREDITS.txt) are in the public domain or under CC0.
 - [The interface format's spec](docs/interface/README.md) is in the public domain.
+- [The Human Interface Guidelines](docs/hig/README.md) are in the public domain, but for the wallpaper in some of their pictures.
 
 ## Credits
 

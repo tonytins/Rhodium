@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="137"/>
+  <TextArea name="text" x="16" right="16" y="16" height="96" text="The 7:15 was late again.&#10;Nobody minded. It was snowing, and the café was open."/>
+</Interface>

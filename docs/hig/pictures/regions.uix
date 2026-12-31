@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="141"/>
+  <Region name="chart" x="16" right="16" y="16" height="100"/>
+</Interface>

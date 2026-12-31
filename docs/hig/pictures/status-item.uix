@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <StatusItem title="Lamp" width="220" height="72"/>
+  <VStack x="12" right="12" y="12">
+    <Slider name="level" value="0.7"/>
+    <Checkbox name="on" text="On" checked="true"/>
+  </VStack>
+</Interface>

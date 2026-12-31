@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="175"/>
+  <Form x="16" right="16" y="16">
+    <Row text="Title"><TextField name="title" text="Night Train"/></Row>
+    <Row text="Leaves"><Popup name="day" width="130"><Item text="Friday"/><Item text="Saturday"/></Popup></Row>
+    <Row text="Seats"><Checkbox name="window" text="By the window" checked="true"/></Row>
+    <Row text=""><Button name="book" text="Book" default="true" width="90"/></Row>
+  </Form>
+</Interface>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Shell style="night"/>
+  <Style name="night" theme="dark" backgroundColor="#14171E"/>
+  <VStack x="412" width="200" y="250">
+    <Text text="Night Train" style="large" alignment="center"/>
+    <Text text="Three stops to go" style="dim" alignment="center"/>
+    <Button name="play" text="Continue"/>
+    <Button name="new" text="New Game"/>
+    <Button name="quit" text="Quit"/>
+  </VStack>
+  <Style name="large" fontSize="largeTitle"/>
+</Interface>

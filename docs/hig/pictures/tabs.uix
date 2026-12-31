@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="151"/>
+  <Tabs name="kinds" x="16" right="16" y="14" height="112">
+    <Tab text="Page"><Checkbox name="numbers" x="0" right="0" y="0" text="Page numbers" checked="true"/><Checkbox name="margins" x="0" right="0" y="26" text="Wide margins"/></Tab>
+    <Tab text="Colour"/><Tab text="Copies"/>
+  </Tabs>
+</Interface>

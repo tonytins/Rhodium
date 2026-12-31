@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="139"/>
+  <Form x="16" right="16" y="16">
+    <Row text="Name"><TextField name="name" text="Night Train"/></Row>
+    <Row text="Label"><TextField name="label" placeholder="Same as the name"/></Row>
+    <Row text="Folder"><TextField name="folder" text="/mnt/user"/></Row>
+  </Form>
+</Interface>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="380" height="69"/>
+  <Form x="16" right="16" y="16">
+    <Row text="Line"><Swatches name="line">
+      <Item text="Blue" color="#1D63D1"/><Item text="Green" color="#1F7A4D"/><Item text="Gold" color="#C88800"/>
+      <Item text="Red" color="#C93545"/><Item text="Grey" color="#6A6E79"/>
+    </Swatches></Row>
+  </Form>
+</Interface>

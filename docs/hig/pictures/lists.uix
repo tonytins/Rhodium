@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Window width="420" height="159"/>
+  <HStack x="16" right="16" y="16">
+    <List name="lines" height="118"><Item text="Corridor"/><Item text="Canadian"/><Item text="Ocean"/><Item text="Skeena"/></List>
+    <List name="stops" height="118"><Item text="Halifax" detail="0 km"/><Item text="Truro" detail="103 km"/><Item text="Moncton" detail="304 km"/><Item text="Bathurst" detail="515 km"/></List>
+  </HStack>
+</Interface>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Interface version="1">
+  <Drawer width="240"/>
+  <VStack x="14" right="14" y="14">
+    <Text text="Shapes" style="heading"/>
+    <Text text="Corners"/>
+    <Slider name="corners" value="0.3"/>
+    <Checkbox name="fill" text="Filled" checked="true"/>
+    <Button name="add" text="Add Shape"/>
+  </VStack>
+</Interface>
