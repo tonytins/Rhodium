@@ -314,6 +314,13 @@ choosing one anywhere chooses it everywhere. While the text has a mistake, the l
 runs, with blank items where an app's code would put some. The kit compiles the kernel's `CosmosTypeface`, `FixedWidthTypeface`, and `PngLoader`, over Cosmos' own package,
 so the letters and pictures are the kernel's too. The two have to be on the same version of Cosmos, which a test checks.
 
+**An edit is new text.** `InterfaceEdit` works out what the text becomes when something is added, changed, placed, moved, or deleted, through `FlatXmlEditor`, which leaves
+everything around it as it was written. Rhodium's reader has to accept the result, or the edit isn't made and the status line says why. An edit is one step of undo.
+`ElementFields` says what an element has to change, and `PaletteItem` what can be added. The inspector and the palette show those and ask for edits, and decide nothing.
+
+**Its words are in tables.** `Words` reads the `.cst` files in the kit's `Strings/`. A key that's missing shows as its number and name, and is logged. The reader's own
+messages, about a mistake in the text, stay in code.
+
 **The disk is watched, not trusted.** The window saves when typing pauses, and looks at the file twice a second. A change from outside is taken as one step of undo, and
 a save never writes over one that hasn't been seen. The kit keeps no clock and starts nothing by itself, so its tests don't wait for anything.
 

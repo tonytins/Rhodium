@@ -19,6 +19,7 @@ public static class Program
         // The log comes first, so failing to start leaves something to read.
         RoundhouseLog.Configure(RoundhouseLog.DefaultFolder);
         var log = RoundhouseLog.For("Roundhouse");
+        Words.Report = problem => log.Warn(problem);
         log.Info("Roundhouse {Version} started.", Version);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {

@@ -1,4 +1,3 @@
-using System.Text;
 using Rhodium.Interface.Xml;
 
 namespace Rhodium.Roundhouse.Interfaces;
@@ -13,29 +12,7 @@ public sealed record OutlineRow(int Element, int Depth, string Kind, string Deta
     public static IReadOnlyList<OutlineRow> For(InterfaceReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        return [.. reading.Xml.Children.Select((element, index) => new OutlineRow(index, element.Depth, WordsFor(element.Name), DetailOf(element)))];
-    }
-
-    /// <summary>An element's name in words, such as <c>Text Field</c>.</summary>
-    public static string WordsFor(string name)
-    {
-        switch (name)
-        {
-            case "HStack":
-                return "Horizontal Stack";
-            case "VStack":
-                return "Vertical Stack";
-        }
-
-        StringBuilder words = new();
-        foreach (var letter in name)
-        {
-            if (words.Length > 0 && char.IsUpper(letter))
-                words.Append(' ');
-            words.Append(letter);
-        }
-
-        return words.ToString();
+        return [.. reading.Xml.Children.Select((element, index) => new OutlineRow(index, element.Depth, Words.ForElement(element.Name), DetailOf(element)))];
     }
 
     private static string DetailOf(FlatXmlElement element) =>

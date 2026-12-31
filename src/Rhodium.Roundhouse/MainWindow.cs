@@ -13,7 +13,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Rhodium.Desktop.Shells;
+using Rhodium.Roundhouse.Designing;
 using Rhodium.Roundhouse.Files;
 using Rhodium.Roundhouse.Interfaces;
 using Rhodium.Roundhouse.Logging;
@@ -46,11 +48,11 @@ public sealed class MainWindow : Window
     private readonly DispatcherTimer saving = new() { Interval = SavePause };
     private readonly DispatcherTimer looking = new() { Interval = LookPause };
 
-    private readonly StrongText title = MessageWindow.TitleOf("Roundhouse");
+    private readonly StrongText title = MessageWindow.TitleOf(Words.Of("roundhouse"));
     private readonly TextBlock titleHome = new();
     private readonly ScrollViewer canvasRoom;
     private readonly TextBlock size = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly Button screens;
+    private readonly PopupKey screens;
     private readonly ChoiceKeys zoom;
     private readonly ChoiceKeys shells;
     private readonly ChoiceKeys appearances;
@@ -60,13 +62,20 @@ public sealed class MainWindow : Window
     private readonly TextBlock line = new() { VerticalAlignment = VerticalAlignment.Center };
 
     private CanvasOptions options = new();
+    private InterfaceCanvas? shown;
 
     // What someone chose, or null while it goes by the room there is.
     private bool? chosenFit;
     private string? canvasProblem;
     private string? notice;
+
+    // Why the last thing asked for wasn't done.
+    private string? refusal;
     private long lastTry;
     private bool isDrawingDue;
+
+    // What the palette was last worked out for.
+    private (InterfaceReading? Reading, int? Chosen) offered;
     private bool isClosingAnyway;
 
     public MainWindow(SystemFiles system, WindowParts parts)
@@ -74,22 +83,22 @@ public sealed class MainWindow : Window
         ArgumentNullException.ThrowIfNull(system);
         ArgumentNullException.ThrowIfNull(parts);
         (this.system, this.parts) = (system, parts);
-        Title = "Roundhouse";
-        (Width, Height, MinWidth, MinHeight) = (1180, 760, 720, 480);
+        Title = Words.Of("roundhouse");
+        (Width, Height, MinWidth, MinHeight) = (1180, 760, 960, 540);
         Icon = new WindowIcon(new Bitmap(AssetLoader.Open(new Uri("avares://Roundhouse/Assets/Roundhouse.png"))));
         menu = new AppMenu(MakeMenus());
 
-        Undo = Keys.Make("Undo", () => OnUndo(undo: true));
-        Redo = Keys.Make("Redo", () => OnUndo(undo: false));
+        Undo = Keys.Make(Words.Of("undo"), () => OnUndo(undo: true));
+        Redo = Keys.Make(Words.Of("redo"), () => OnUndo(undo: false));
         LiveryBar bar = new() { Title = new StackPanel { Orientation = Orientation.Horizontal, Children = { title, titleHome } } };
         titleHome.Classes.Add("title");
         bar.AddStart(Keys.Join(Undo, Redo));
 
-        screens = Keys.Dress(new Button { Height = 23, FontSize = 12, Padding = new Thickness(10, 0) });
-        screens.Click += (_, _) => ShowScreens();
-        zoom = new ChoiceKeys(chosen => Zoom(chosen == 0), "Fit", "Full Size");
-        shells = new ChoiceKeys(chosen => Look(options with { Shell = (ShellKind)chosen }), "Dock", "Taskbar");
-        appearances = new ChoiceKeys(chosen => Look(options with { IsDark = chosen == 1 }), "Light", "Dark");
+        screens = new PopupKey(Words.Of("screen"), chosen => Look(options with { Screen = CanvasOptions.Screens[chosen] }));
+        (screens.Button.Height, screens.Button.FontSize) = (23, 12);
+        zoom = new ChoiceKeys(chosen => Zoom(chosen == 0), Words.Of("fit"), Words.Of("fullSize"));
+        shells = new ChoiceKeys(chosen => Look(options with { Shell = (ShellKind)chosen }), Words.Of("dock"), Words.Of("taskbar"));
+        appearances = new ChoiceKeys(chosen => Look(options with { IsDark = chosen == 1 }), Words.Of("light"), Words.Of("dark"));
 
         canvasRoom = new ScrollViewer { Content = Canvas, Focusable = false };
         canvasRoom.SizeChanged += (_, _) => FitCanvas();
@@ -101,7 +110,14 @@ public sealed class MainWindow : Window
         Canvas.Chose += element => Choose(element);
         Canvas.Stepped += Step;
         Canvas.SteppedOut += () => Choose(Open?.Reading is { } reading && Open.Chosen is { } chosen ? reading.Xml.Children[chosen].Parent : -1);
+        Canvas.Deleted += Remove;
         Outline.Chose += element => Choose(element);
+        Outline.Deleted += Remove;
+        Inspector.Asked += (attribute, value) => Change((reading, chosen) => InterfaceEdit.Set(reading, chosen, attribute, value));
+        Inspector.Held += Hold;
+        Inspector.Moved += by => Change((reading, chosen) => InterfaceEdit.Move(reading, chosen, by));
+        Inspector.Deleted += Remove;
+        Palette.Added += item => Change((reading, chosen) => InterfaceEdit.Add(reading, chosen, item));
         Text.Typed += OnTyped;
         Text.CaretMoved += OnCaretMoved;
         saving.Tick += (_, _) => Save();
@@ -129,6 +145,10 @@ public sealed class MainWindow : Window
 
     internal TextPane Text { get; } = new();
 
+    internal InspectorPane Inspector { get; } = new();
+
+    internal PalettePane Palette { get; } = new();
+
     internal Button Undo { get; }
 
     internal Button Redo { get; }
@@ -145,7 +165,7 @@ public sealed class MainWindow : Window
     public async Task<bool> OpenAsync(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        if (!await CanLeaveAsync("Open Without Saving"))
+        if (!await CanLeaveAsync(Words.Of("openAnyway")))
             return false;
 
         OpenInterface opened;
@@ -164,7 +184,7 @@ public sealed class MainWindow : Window
         RoundhouseLog.For("Files").Info("Opened {Path}.", opened.File.Path);
         saving.Stop();
         Open = opened;
-        (notice, chosenFit, canvasProblem) = (null, null, null);
+        (notice, refusal, chosenFit, canvasProblem) = (null, null, null, null);
         opened.File.Edited += edit =>
         {
             Text.Apply(edit);
@@ -185,12 +205,13 @@ public sealed class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(exception);
         RoundhouseLog.For("Roundhouse").Error(exception, "Nothing caught this.");
-        notice = $"Something went wrong in Roundhouse: {exception.Message}";
+        notice = Words.With("wentWrong", exception.Message);
         RefreshStatus();
     }
 
     public void ShowAbout() =>
-        _ = new MessageWindow("About Roundhouse", $"Roundhouse {Program.Version.Number}", $"Designs interfaces for Rhodium. Build {Program.Version.Commit}{(Program.Version.IsModified ? ", modified" : "")}.", null, parts)
+        _ = new MessageWindow(Words.Of("about"), Words.With("aboutHeading", Program.Version.Number),
+                Program.Version.IsModified ? Words.With("aboutDetailsModified", Program.Version.Commit) : Words.With("aboutDetails", Program.Version.Commit), null, parts)
             .ShowDialog(this);
 
     /// <summary>Puts what was typed on the disk.</summary>
@@ -238,6 +259,7 @@ public sealed class MainWindow : Window
         base.OnClosing(e);
         if (isClosingAnyway || e.Cancel)
             return;
+        Inspector.Finish();
         Save();
         if (Open is null or { File.IsSaved: true })
             return;
@@ -246,7 +268,7 @@ public sealed class MainWindow : Window
         e.Cancel = true;
         try
         {
-            if (await CanLeaveAsync("Close Without Saving"))
+            if (await CanLeaveAsync(Words.Of("closeAnyway")))
             {
                 isClosingAnyway = true;
                 Close();
@@ -268,19 +290,20 @@ public sealed class MainWindow : Window
     /// <summary>Whether what's open can be left. If it can't be saved, that's asked, with what would be lost.</summary>
     private async Task<bool> CanLeaveAsync(string action)
     {
+        Inspector.Finish();
         Save();
         if (Open is null or { File.IsSaved: true })
             return true;
-        MessageWindow question = new("Roundhouse", $"{Open.File.Name} isn't saved", $"It couldn't be saved: {Open.File.SaveProblem}. What was typed since the last time it was saved would be lost.", action, parts);
+        MessageWindow question = new(Words.Of("roundhouse"), Words.With("unsavedHeading", Open.File.Name), Words.With("unsavedDetails", Open.File.SaveProblem ?? ""), action, parts);
         return await question.ShowDialog<bool>(this);
     }
 
     private async Task CloseFileAsync()
     {
-        if (!await CanLeaveAsync("Close Without Saving"))
+        if (!await CanLeaveAsync(Words.Of("closeAnyway")))
             return;
         looking.Stop();
-        (Open, notice, canvasProblem) = (null, null, null);
+        (Open, notice, refusal, canvasProblem) = (null, null, null, null);
         Canvas.Show(null, null, options.IsDark);
         Refresh();
     }
@@ -289,8 +312,8 @@ public sealed class MainWindow : Window
     {
         IReadOnlyList<IStorageFile> files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Open an Interface",
-            FileTypeFilter = [new FilePickerFileType("Rhodium interfaces") { Patterns = ["*.uix"] }],
+            Title = Words.Of("openTitle"),
+            FileTypeFilter = [new FilePickerFileType(Words.Of("interfaces")) { Patterns = ["*.uix"] }],
         });
         if (files is [var file, ..] && file.TryGetLocalPath() is { } path)
             await OpenAsync(path);
@@ -301,7 +324,7 @@ public sealed class MainWindow : Window
         if (Open is not { } open)
             return;
         open.Type(text, caret, TimeSpan.FromMilliseconds(Environment.TickCount64));
-        notice = null;
+        (notice, refusal) = (null, null);
         saving.Stop();
         saving.Start();
         DrawSoon();
@@ -321,8 +344,10 @@ public sealed class MainWindow : Window
 
     private void OnUndo(bool undo)
     {
-        if (Open is not { } open)
+        // What's half typed in the inspector isn't a step yet.
+        if (Open is not { } open || Inspector.PutBack())
             return;
+        refusal = null;
         if (undo)
             open.File.Undo();
         else
@@ -336,7 +361,7 @@ public sealed class MainWindow : Window
     private void OnChangedOutside(OpenInterface open)
     {
         RoundhouseLog.For("Files").Info("{Path} was changed outside Roundhouse.", open.File.Path);
-        notice = $"{open.File.Name} was changed outside Roundhouse.";
+        notice = Words.With("changedOutside", open.File.Name);
         Draw();
         Refresh();
     }
@@ -344,11 +369,48 @@ public sealed class MainWindow : Window
     /// <summary>Chooses an element from the canvas or the outline, and goes to it in the text.</summary>
     private void Choose(int element)
     {
+        // What was typed belongs to the one that was chosen until now. If it's refused, that's still said.
+        refusal = null;
+        Inspector.Finish();
         if (Open is not { Mistake: null, Reading: { } reading } open || element < 0)
             return;
         open.Choose(element);
         Text.GoTo(reading.SpanOf(element).Start + 1);
         Reveal();
+    }
+
+    /// <summary>Makes an edit to what's chosen, as one step to undo.</summary>
+    /// <param name="make">Works it out, or gives <see langword="null"/> when there's nothing to do.</param>
+    /// <returns>Whether it was made. If it wasn't, the status line says why.</returns>
+    private bool Change(Func<InterfaceReading, int, InterfaceEdit?> make)
+    {
+        if (Open is not { Mistake: null, Reading: { } reading, Chosen: { } chosen } open || make(reading, chosen) is not { } edit)
+            return false;
+        if (!open.Make(edit))
+        {
+            refusal = edit.Refusal;
+            RefreshStatus();
+            return false;
+        }
+
+        (notice, refusal) = (null, null);
+        saving.Stop();
+        saving.Start();
+        Text.GoTo(open.Reading!.SpanOf(edit.Chosen).Start + 1);
+        Reveal();
+        return true;
+    }
+
+    private bool Hold(bool across, Hold hold) => Change((reading, chosen) =>
+        shown?.MeasuresOf(chosen) is not { } place ? null
+            : across ? InterfaceEdit.HoldAcross(reading, chosen, place, hold)
+            : InterfaceEdit.HoldDown(reading, chosen, place, hold));
+
+    private void Remove()
+    {
+        var isFromOutline = Outline.IsKeyboardFocusWithin;
+        if (Change(InterfaceEdit.Remove) && isFromOutline)
+            Outline.TakeKeyboard();
     }
 
     private void Step(int by)
@@ -399,7 +461,7 @@ public sealed class MainWindow : Window
         if (Open is not { } open)
             return;
         var (canvas, problem) = open.Draw(options);
-        canvasProblem = problem;
+        (shown, canvasProblem) = (canvas, problem);
         Canvas.Show(canvas, open.Chosen, options.IsDark);
         FitCanvas();
     }
@@ -428,7 +490,9 @@ public sealed class MainWindow : Window
 
         // A mistake turns things off where they are. Nothing goes away.
         var works = open is { Reading: not null, Mistake: null };
-        Canvas.IsEnabled = Outline.List.IsEnabled = works;
+        Canvas.IsEnabled = Outline.List.IsEnabled = Inspector.IsEnabled = Palette.IsEnabled = works;
+        Inspector.Show(open?.Reading, open?.Chosen, shown);
+        OfferSoon();
         if (open?.Reading is { } reading)
         {
             Outline.Show(OutlineRow.For(reading), open.Chosen);
@@ -436,22 +500,34 @@ public sealed class MainWindow : Window
                 Text.Colour(TextPiece.In(reading));
             var window = reading.Document.Window;
             var isWindow = window.Kind == DocumentKind.Window;
-            size.Text = $"{window.Width} × {window.Height}";
+            size.Text = Words.With("size", $"{window.Width}", $"{window.Height}");
             size.IsVisible = isWindow;
-            screens.IsVisible = !isWindow;
+            screens.Button.IsVisible = !isWindow;
         }
         else
         {
             Outline.Show([], null);
-            size.IsVisible = screens.IsVisible = false;
+            size.IsVisible = screens.Button.IsVisible = false;
         }
 
-        screens.Content = $"{NameOf(options.Screen)} ▾";
+        screens.Show([.. CanvasOptions.Screens.Select(NameOf)], CanvasOptions.Screens.ToList().IndexOf(options.Screen));
         (shells.Chosen, appearances.Chosen) = ((int)options.Shell, options.IsDark ? 1 : 0);
         MarkText(open);
         RefreshStatus();
         menu.Refresh();
     }
+
+    // It tries everything in the palette on Rhodium's reader, so it waits until there's time, and is only done again when it has to be.
+    private void OfferSoon() => Dispatcher.UIThread.Post(() =>
+    {
+        if (Open is not { Mistake: null, Reading: { } reading, Chosen: { } chosen } || offered == (reading, chosen))
+            return;
+        offered = (reading, chosen);
+        Palette.Show(item => InterfaceEdit.Add(reading, chosen, item).Refusal);
+        var stays = InterfaceEdit.Remove(reading, chosen).Refusal;
+        Inspector.Delete.IsEnabled = stays is null;
+        ToolTip.SetTip(Inspector.Delete, stays);
+    }, DispatcherPriority.Background);
 
     private void MarkText(OpenInterface? open)
     {
@@ -479,7 +555,7 @@ public sealed class MainWindow : Window
         status.Text = words;
         status.Classes.Set("warning", isWarning);
         ToolTip.SetTip(status, words.Length > 0 ? words : null);
-        line.Text = Open is null ? "" : $"Line {Text.Editor.TextArea.Caret.Line}";
+        line.Text = Open is null ? "" : Words.With("line", $"{Text.Editor.TextArea.Caret.Line}");
     }
 
     // There's room for one thing, so it's the most serious.
@@ -489,47 +565,32 @@ public sealed class MainWindow : Window
             return (notice ?? "", true);
         var file = open.File;
         if (file is { SaveProblem: { } problem, IsSaved: false })
-            return ($"{file.Name} couldn't be saved: {problem}.", true);
-        if (file.Refusal is { } refusal)
-            return ($"{file.Name} can't be read any more: {refusal.TrimEnd('.')}.", true);
+            return (Words.With("notSaved", file.Name, problem), true);
+        if (file.Refusal is { } unreadable)
+            return (Words.With("notReadable", file.Name, unreadable.TrimEnd('.')), true);
         if (open.Mistake is { } mistake)
-            return ($"Line {mistake.Line}: {mistake.Reason}", true);
+            return (Words.With("mistake", $"{mistake.Line}", mistake.Reason), true);
+        if (refusal is not null)
+            return (refusal, true);
         if (notice is not null)
             return (notice, false);
         if (file.IsMissing)
-            return ($"{file.Name} was deleted outside Roundhouse.", true);
+            return (Words.With("deletedOutside", file.Name), true);
         if (canvasProblem is not null)
             return (canvasProblem, true);
         if (open.Reading?.Notes is [var note, ..] notes)
-            return (notes.Count == 1 ? note : $"{note} There are {notes.Count - 1} more.", false);
+            return (notes.Count == 1 ? note : Words.With("andMore", note, $"{notes.Count - 1}"), false);
         return ("", false);
     }
 
     private void ShowTitle(OpenInterface? open)
     {
-        title.Text = open?.File.Name ?? "Roundhouse";
-        titleHome.Text = open?.Home.Project is null ? "" : $" in {open.Home.Owner.Name}";
+        title.Text = open?.File.Name ?? Words.Of("roundhouse");
+        titleHome.Text = open?.Home.Project is null ? "" : Words.With("titleHome", open.Home.Owner.Name);
         Title = ShownTitle;
     }
 
-    private void ShowScreens()
-    {
-        MenuFlyout sizes = new();
-        foreach (var screen in CanvasOptions.Screens)
-        {
-            sizes.Items.Add(new MenuItem
-            {
-                Header = NameOf(screen),
-                ToggleType = MenuItemToggleType.Radio,
-                IsChecked = screen == options.Screen,
-                Command = new Runner(() => Look(options with { Screen = screen })),
-            });
-        }
-
-        sizes.ShowAt(screens);
-    }
-
-    private static string NameOf((int Width, int Height) screen) => $"{screen.Width} × {screen.Height}";
+    private static string NameOf((int Width, int Height) screen) => Words.With("size", $"{screen.Width}", $"{screen.Height}");
 
     private void OnKeys(object? sender, KeyEventArgs e)
     {
@@ -549,57 +610,73 @@ public sealed class MainWindow : Window
     {
         if (Open is null)
             return;
-        Control[] order = [Outline.List, Canvas, Text.Editor.TextArea];
+        Control[] order = [Outline.List, Canvas, Text.Editor.TextArea, Inspector, Palette];
         var at = Array.FindIndex(order, pane => pane.IsKeyboardFocusWithin);
         for (var step = 1; step <= order.Length; step++)
         {
             var next = order[(((at < 0 ? -by : at) + (by * step)) % order.Length + order.Length) % order.Length];
             if (!next.IsEffectivelyEnabled)
                 continue;
-            if (next is ListBox { SelectedItem: { } row } list && list.ContainerFromItem(row) is { } container)
-                container.Focus(NavigationMethod.Tab);
-            else
+            if (next == Outline.List)
+                Outline.TakeKeyboard();
+            else if (next.Focusable)
                 next.Focus(NavigationMethod.Tab);
+            else if (!FocusFirstIn(next))
+                continue;
             return;
         }
     }
+
+    private static bool FocusFirstIn(Control pane) => pane.GetVisualDescendants().OfType<InputElement>()
+        .FirstOrDefault(control => control is { Focusable: true, IsEffectivelyEnabled: true, IsEffectivelyVisible: true })?.Focus(NavigationMethod.Tab) == true;
 
     private List<MenuGroup> MakeMenus()
     {
         var command = Application.Current?.PlatformSettings?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control;
         KeyGesture With(Key key, KeyModifiers more = KeyModifiers.None) => new(key, command | more);
         bool IsOpen() => Open is not null;
-        bool IsTyping() => Open is not null && Text.Editor.TextArea.IsKeyboardFocusWithin;
-        bool HasSelection() => IsTyping() && Text.Editor.SelectionLength > 0;
+
+        // The same commands work in the text and in the inspector's fields.
+        TextBox? Field() => FocusManager?.GetFocusedElement() as TextBox;
+        bool IsTyping() => Open is not null && (Field() is not null || Text.Editor.TextArea.IsKeyboardFocusWithin);
+        bool HasSelection() => IsTyping() && (Field() is { } field ? field.SelectionStart != field.SelectionEnd : Text.Editor.SelectionLength > 0);
+        void Edit(Action<TextBox> inField, Action inText)
+        {
+            if (Field() is { } field)
+                inField(field);
+            else
+                inText();
+        }
 
         List<MenuEntry> file =
         [
-            new MenuCommand("Open…", () => _ = AskWhichAsync(), With(Key.O)),
-            new MenuCommand("Close", () => _ = CloseFileAsync(), With(Key.W), IsOpen),
+            new MenuCommand(Words.Of("openMenu"), () => _ = AskWhichAsync(), With(Key.O)),
+            new MenuCommand(Words.Of("close"), () => _ = CloseFileAsync(), With(Key.W), IsOpen),
         ];
         List<MenuGroup> menus =
         [
-            new("File", file),
-            new("Edit",
+            new(Words.Of("file"), file),
+            new(Words.Of("edit"),
             [
-                new MenuCommand("Undo", () => OnUndo(undo: true), With(Key.Z), () => Open?.File.CanUndo == true),
-                new MenuCommand("Redo", () => OnUndo(undo: false), With(Key.Z, KeyModifiers.Shift), () => Open?.File.CanRedo == true),
+                new MenuCommand(Words.Of("undo"), () => OnUndo(undo: true), With(Key.Z), () => Open?.File.CanUndo == true),
+                new MenuCommand(Words.Of("redo"), () => OnUndo(undo: false), With(Key.Z, KeyModifiers.Shift), () => Open?.File.CanRedo == true),
                 new MenuSeparator(),
-                new MenuCommand("Cut", () => Text.Editor.Cut(), With(Key.X), HasSelection),
-                new MenuCommand("Copy", () => Text.Editor.Copy(), With(Key.C), HasSelection),
-                new MenuCommand("Paste", () => Text.Editor.Paste(), With(Key.V), IsTyping),
-                new MenuCommand("Select All", () => Text.Editor.SelectAll(), With(Key.A), IsTyping),
+                new MenuCommand(Words.Of("cut"), () => Edit(field => field.Cut(), () => Text.Editor.Cut()), With(Key.X), HasSelection),
+                new MenuCommand(Words.Of("copy"), () => Edit(field => field.Copy(), () => Text.Editor.Copy()), With(Key.C), HasSelection),
+                new MenuCommand(Words.Of("paste"), () => Edit(field => field.Paste(), () => Text.Editor.Paste()), With(Key.V), IsTyping),
+                new MenuCommand(Words.Of("delete"), Remove, null, () => !IsTyping() && Inspector.Delete is { IsEffectivelyVisible: true, IsEffectivelyEnabled: true }),
+                new MenuCommand(Words.Of("selectAll"), () => Edit(field => field.SelectAll(), () => Text.Editor.SelectAll()), With(Key.A), IsTyping),
             ]),
-            new("View",
+            new(Words.Of("view"),
             [
-                new MenuCommand("Dock", () => Look(options with { Shell = ShellKind.Dock }), null, IsOpen, () => options.Shell == ShellKind.Dock),
-                new MenuCommand("Taskbar", () => Look(options with { Shell = ShellKind.Taskbar }), null, IsOpen, () => options.Shell == ShellKind.Taskbar),
+                new MenuCommand(Words.Of("dock"), () => Look(options with { Shell = ShellKind.Dock }), null, IsOpen, () => options.Shell == ShellKind.Dock),
+                new MenuCommand(Words.Of("taskbar"), () => Look(options with { Shell = ShellKind.Taskbar }), null, IsOpen, () => options.Shell == ShellKind.Taskbar),
                 new MenuSeparator(),
-                new MenuCommand("Light", () => Look(options with { IsDark = false }), null, IsOpen, () => !options.IsDark),
-                new MenuCommand("Dark", () => Look(options with { IsDark = true }), null, IsOpen, () => options.IsDark),
+                new MenuCommand(Words.Of("light"), () => Look(options with { IsDark = false }), null, IsOpen, () => !options.IsDark),
+                new MenuCommand(Words.Of("dark"), () => Look(options with { IsDark = true }), null, IsOpen, () => options.IsDark),
                 new MenuSeparator(),
-                new MenuCommand("Fit", () => Zoom(isFit: true), With(Key.D9), IsOpen, () => Canvas.IsFit),
-                new MenuCommand("Full Size", () => Zoom(isFit: false), With(Key.D0), IsOpen, () => !Canvas.IsFit),
+                new MenuCommand(Words.Of("fit"), () => Zoom(isFit: true), With(Key.D9), IsOpen, () => Canvas.IsFit),
+                new MenuCommand(Words.Of("fullSize"), () => Zoom(isFit: false), With(Key.D0), IsOpen, () => !Canvas.IsFit),
                 new MenuSeparator(),
                 .. CanvasOptions.Screens.Select(screen => new MenuCommand(NameOf(screen), () => Look(options with { Screen = screen }), null,
                     () => Open?.Reading is { } reading && reading.Document.Window.Kind != DocumentKind.Window, () => options.Screen == screen)),
@@ -608,8 +685,8 @@ public sealed class MainWindow : Window
         if (!parts.HasMenuBar)
         {
             // macOS has these in the app's own menu.
-            file.AddRange([new MenuSeparator(), new MenuCommand("Quit", Close, With(Key.Q))]);
-            menus.Add(new("Help", [new MenuCommand("About Roundhouse", ShowAbout)]));
+            file.AddRange([new MenuSeparator(), new MenuCommand(Words.Of("quit"), Close, With(Key.Q))]);
+            menus.Add(new(Words.Of("help"), [new MenuCommand(Words.Of("about"), ShowAbout)]));
         }
 
         return menus;
@@ -639,7 +716,7 @@ public sealed class MainWindow : Window
         DockPanel.SetDock(line, Dock.Right);
         line.Classes.Add("header");
         status.Classes.Add("header");
-        AutomationProperties.SetName(status, "Status");
+        AutomationProperties.SetName(status, Words.Of("status"));
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
         Border bottom = Fill(new Border
         {
@@ -652,6 +729,17 @@ public sealed class MainWindow : Window
         inside.Children.AddRange([bottom, new Panel { Children = { panes, nothingOpen } }]);
         all.Children.Add(inside);
         return all;
+    }
+
+    // The palette is always all there when there's room, and the inspector scrolls over it.
+    private Border MakeDesigner()
+    {
+        ScrollViewer palette = new() { Content = Palette, Focusable = false };
+        Border below = Fill(new Border { BorderThickness = new Thickness(0, 1, 0, 0), Child = palette }, "Chrome");
+        Grid designer = new() { RowDefinitions = new RowDefinitions("*,Auto"), Children = { Inspector, below } };
+        Grid.SetRow(below, 1);
+        designer.SizeChanged += (_, size) => below.MaxHeight = Math.Max(80, size.NewSize.Height - 170);
+        return Fill(new Border { BorderThickness = new Thickness(1, 0, 0, 0), Child = designer }, "Chrome");
     }
 
     private Grid MakePanes()
@@ -667,7 +755,7 @@ public sealed class MainWindow : Window
             BorderThickness = new Thickness(0, 1),
             Child = new DockPanel
             {
-                Children = { looks, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { size, screens, zoom.Row } } },
+                Children = { looks, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { size, screens.Button, zoom.Row } } },
             },
         }, "Chrome");
 
@@ -681,11 +769,13 @@ public sealed class MainWindow : Window
         Grid.SetRow(Text, 2);
         middle.Children.AddRange([canvasRoom, strip, Text, between]);
 
-        Grid all = new() { ColumnDefinitions = new ColumnDefinitions("208,*") };
+        Grid all = new() { ColumnDefinitions = new ColumnDefinitions("208,*,272") };
         all.ColumnDefinitions[0].MinWidth = 140;
-        all.ColumnDefinitions[1].MinWidth = 360;
+        all.ColumnDefinitions[1].MinWidth = 460;
+        var designer = MakeDesigner();
         Grid.SetColumn(middle, 1);
-        all.Children.AddRange([left, middle, beside]);
+        Grid.SetColumn(designer, 2);
+        all.Children.AddRange([left, middle, designer, beside]);
         return all;
     }
 
@@ -710,7 +800,7 @@ public sealed class MainWindow : Window
 
     private Border MakeNothingOpen()
     {
-        var key = Keys.Make("Open…", () => _ = AskWhichAsync());
+        var key = Keys.Make(Words.Of("openMenu"), () => _ = AskWhichAsync());
         key.HorizontalAlignment = HorizontalAlignment.Center;
         return Fill(new Border { Child = key }, "Chrome");
     }

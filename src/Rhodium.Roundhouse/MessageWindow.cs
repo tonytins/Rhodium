@@ -24,7 +24,7 @@ internal sealed class MessageWindow : Window
 
         LiveryBar bar = new() { Title = TitleOf(title) };
         DockPanel.SetDock(bar, Dock.Top);
-        Keep = Keys.Make(action is null ? "Close" : "Cancel", () => Close(false));
+        Keep = Keys.Make(action is null ? Words.Of("close") : Words.Of("cancel"), () => Close(false));
         StackPanel keys = new() { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new(0, 16, 0, 0) };
         keys.Children.Add(Keep);
         if (action is not null)

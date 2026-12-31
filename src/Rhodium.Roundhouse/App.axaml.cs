@@ -30,7 +30,7 @@ public sealed class App : Application
         {
             MainWindow window = new(new SystemFiles(problem => RoundhouseLog.For("Rhodium").Warn(problem)), WindowParts.ForThisComputer);
             if (OperatingSystem.IsMacOS())
-                NativeMenu.SetMenu(this, new NativeMenu { new NativeMenuItem("About Roundhouse") { Command = new Menus.Runner(window.ShowAbout) } });
+                NativeMenu.SetMenu(this, new NativeMenu { new NativeMenuItem(Words.Of("about")) { Command = new Menus.Runner(window.ShowAbout) } });
             if (desktop.Args is [var path, ..])
                 window.Opened += async (_, _) => await window.OpenAsync(path);
             desktop.MainWindow = window;

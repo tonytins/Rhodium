@@ -1,3 +1,4 @@
+using Rhodium.Roundhouse.Designing;
 using Rhodium.Roundhouse.Files;
 
 namespace Rhodium.Roundhouse.Interfaces;
@@ -48,6 +49,18 @@ public sealed class OpenInterface
         File.Type(text, now);
         Read();
         ChooseAt(caret);
+    }
+
+    /// <summary>Makes an edit someone chose rather than typed, as one step to undo. One that was refused isn't made.</summary>
+    /// <returns>Whether it was made.</returns>
+    public bool Make(InterfaceEdit edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        if (Mistake is not null || edit.Refusal is not null)
+            return false;
+        File.Change(edit.Text);
+        Choose(edit.Chosen);
+        return true;
     }
 
     /// <summary>Reads the text again, such as when the words or the pictures it names may have changed.</summary>

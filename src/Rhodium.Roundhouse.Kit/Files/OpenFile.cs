@@ -82,7 +82,7 @@ public sealed class OpenFile
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw new OpenFileException($"{System.IO.Path.GetFileName(path)} couldn't be opened: {Reason(exception)}.", exception);
+            throw new OpenFileException(Words.With("notOpened", System.IO.Path.GetFileName(path), Reason(exception)), exception);
         }
     }
 
@@ -95,6 +95,17 @@ public sealed class OpenFile
             return;
         history.Add(TextEdit.Between(Text, text), now);
         Text = text;
+    }
+
+    /// <summary>Changes the text some other way than by typing, as one step.</summary>
+    public void Change(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text == Text)
+            return;
+        var edit = TextEdit.Between(Text, text);
+        history.Add(edit);
+        Make(edit);
     }
 
     public void Undo()
@@ -184,7 +195,7 @@ public sealed class OpenFile
                 target = File.ResolveLinkTarget(Path, returnFinalTarget: true)?.FullName ?? Path;
             FileInfo existing = new(target);
             if (existing is { Exists: true, IsReadOnly: true })
-                return "it can only be read";
+                return Words.Of("onlyRead");
 
             beside = System.IO.Path.Combine(existing.DirectoryName!, $".{existing.Name}.{Guid.NewGuid():N}.tmp");
             using (FileStream stream = new(beside, FileMode.CreateNew, FileAccess.Write))
@@ -203,7 +214,7 @@ public sealed class OpenFile
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or EncoderFallbackException)
         {
-            return exception is EncoderFallbackException ? "it has half of a character in it" : Reason(exception);
+            return exception is EncoderFallbackException ? Words.Of("halfCharacter") : Reason(exception);
         }
         finally
         {
@@ -231,9 +242,9 @@ public sealed class OpenFile
         // Taken before the text, so a change while it's being read is noticed the next time.
         FileInfo file = new(path);
         if (Directory.Exists(path))
-            throw new OpenFileException($"{name} is a folder.");
+            throw new OpenFileException(Words.With("isFolder", name));
         if (file.Exists && file.Length > MostBytes)
-            throw new OpenFileException($"{name} is bigger than {MostBytes / 1024 / 1024} MB, which is the most Roundhouse opens.");
+            throw new OpenFileException(Words.With("tooBig", name, $"{MostBytes / 1024 / 1024}"));
         var stamp = (file.LastWriteTimeUtc, file.Exists ? file.Length : 0);
         var bytes = File.ReadAllBytes(path);
         var hasMark = bytes.AsSpan().StartsWith(Mark);
@@ -243,16 +254,16 @@ public sealed class OpenFile
         }
         catch (DecoderFallbackException exception)
         {
-            throw new OpenFileException($"{name} isn't UTF-8 text.", exception);
+            throw new OpenFileException(Words.With("notUtf8", name), exception);
         }
     }
 
     // .NET's own reasons name the whole path, which whoever reads this already knows.
     private static string Reason(Exception exception) => exception switch
     {
-        FileNotFoundException => "it isn't there",
-        DirectoryNotFoundException => "its folder isn't there",
-        UnauthorizedAccessException => "this account isn't allowed to",
+        FileNotFoundException => Words.Of("fileMissing"),
+        DirectoryNotFoundException => Words.Of("folderMissing"),
+        UnauthorizedAccessException => Words.Of("notAllowed"),
         _ => exception.Message.TrimEnd('.'),
     };
 }

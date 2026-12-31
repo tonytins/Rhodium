@@ -42,8 +42,8 @@ On Windows, Cosmos has [an installer](https://github.com/CosmosOS/Cosmos/release
 ## Roundhouse
 
 Roundhouse shows an interface exactly as Rhodium draws it, in either shell, light or dark, beside its text. Choose something on the canvas, in the outline,
-or in the text, and it's chosen in all three. It saves as you type, and takes in what another editor or a coding agent changes. For now an interface is
-changed in its text, and designing one by hand comes next.
+or in the text, and it's chosen in all three. It saves as you type, and takes in what another editor or a coding agent changes. Add a control
+from the palette, then change it, place it by its edges, or move it in its stack, without writing the text yourself. Any of it can be undone.
 
 ```sh
 dotnet run --project src/Rhodium.Roundhouse -- apps/Calculator.rproj/App/Resources/main.uix

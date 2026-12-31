@@ -1,6 +1,6 @@
 # The 0.5 Roundhouse
 
-**Status:** agreed; phases 1 and 2 are built. **For:** 0.5. **Date:** 2026-12-31.
+**Status:** agreed; phases 1 to 3 are built. **For:** 0.5. **Date:** 2026-12-31.
 
 0.5 brings Roundhouse, where Rhodium's interfaces are designed and its apps are worked on. It also writes down how Rhodium looks and behaves, as its
 Human Interface Guidelines. They were drafted, and every window here was tried as a mockup, before this was agreed. Where a mockup and this page
@@ -163,6 +163,16 @@ the name of the app in front in the menu bar. Test and Run aren't in the bar unt
 - `FlatXmlEditor`, the inspector, the palette, and moving within a stack.
 - Placing by edges, and deleting.
 - **Checked by** trying every item in the palette in every kind and place it's allowed, on Rhodium's reader, and by adding and undoing until the text is as it began.
+
+Built. The palette was tried at every element of every interface in the repository. Four things came out differently from the mockups:
+
+- **Styles, strings, and panes are chosen from what the interface has,** rather than typed, so one that isn't there can't be asked for. Renaming one renames what
+  uses it. Renaming a control doesn't change the Lua that calls it.
+- **What's typed in a field counts on Enter, or on leaving it.** Escape or Undo puts back what it said first.
+- **The palette has controls and layouts.** Items, tabs, rows, menus, and styles are added in the text, and can be changed, moved, and deleted like the rest.
+- **The window is at least 960 by 540,** which is what the inspector and the canvas's buttons need side by side.
+
+Roundhouse's own words moved to `.cst` tables, as Rhodium's are.
 
 ### Phase 4: Projects
 

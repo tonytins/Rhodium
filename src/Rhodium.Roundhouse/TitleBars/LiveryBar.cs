@@ -45,12 +45,12 @@ public sealed class LiveryBar : Border
     public LiveryBar()
     {
         Height = BarHeight;
-        maximize = FrameButton("Maximize", "M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z", ToggleMaximized);
+        maximize = FrameButton(Words.Of("maximize"), "M 0.5,0.5 H 9.5 V 9.5 H 0.5 Z", ToggleMaximized);
         frameButtons.Children.AddRange(
         [
-            FrameButton("Minimize", "M 0.5,8.5 H 9.5", () => host!.WindowState = WindowState.Minimized),
+            FrameButton(Words.Of("minimize"), "M 0.5,8.5 H 9.5", () => host!.WindowState = WindowState.Minimized),
             maximize,
-            FrameButton("Close", "M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5", () => host!.Close()),
+            FrameButton(Words.Of("close"), "M 0.5,0.5 L 9.5,9.5 M 9.5,0.5 L 0.5,9.5", () => host!.Close()),
         ]);
         end.Children.Add(frameButtons);
         content.Children.AddRange([start, title, end]);
@@ -154,7 +154,7 @@ public sealed class LiveryBar : Border
         var drawsButtons = isMerged && OperatingSystem.IsLinux() && window.WindowState != WindowState.FullScreen;
         frameButtons.IsVisible = drawsButtons;
         maximize.IsVisible = window.CanResize;
-        Call(maximize, window.WindowState == WindowState.Maximized ? "Restore" : "Maximize");
+        Call(maximize, window.WindowState == WindowState.Maximized ? Words.Of("restore") : Words.Of("maximize"));
         if (areMacButtonsCentred)
             Height = window.WindowDecorationMargin.Top is >= MinimumMacHeight and var tall ? tall : BarHeight;
         var system = SystemButtonsInset(isMerged, drawsButtons, OperatingSystem.IsMacOS(), window.WindowState, window.WindowDecorationMargin);

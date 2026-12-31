@@ -1,0 +1,64 @@
+// What the inspector calls each attribute, by its name in a document. There's room for about 11 letters beside a field.
+name ^Name^
+text ^Text^
+title ^Title^
+string ^String^
+placeholder ^Placeholder^
+placeholderString ^Its string^
+style ^Style^
+alignment ^Alignment^
+overflow ^Overflow^
+tone ^Tone^
+symbol ^Symbol^
+keys ^Keys^
+pane ^Pane^
+detail ^Detail^
+icon ^Icon^
+image ^Image^
+color ^Colour^
+min ^Lowest^
+max ^Highest^
+value ^Value^
+step ^Step^
+maximumLength ^Most letters^
+maximumLines ^Most lines^
+flow ^Flow^
+icons ^Icons^
+edge ^Edge^
+role ^Role^
+shortcut ^Shortcut^
+table ^Table^
+key ^Key^
+spacing ^Spacing^
+padding ^Padding^
+align ^Align^
+width ^Width^
+height ^Height^
+minWidth ^Least width^
+minHeight ^Least height^
+x ^Left^
+y ^Top^
+right ^Right^
+bottom ^Bottom^
+
+// A style's.
+fontSize ^Size^
+font ^Font^
+theme ^Theme^
+textColor ^Text^
+backgroundColor ^Fill^
+borderColor ^Edge^
+darkTextColor ^Dark text^
+darkBackgroundColor ^Dark fill^
+darkBorderColor ^Dark edge^
+
+// Those that are on or off, beside their boxes.
+resizable ^Can be resized^
+joined ^Joined buttons^
+default ^Enter presses it^
+checked ^On at first^
+readOnly ^Can't be changed^
+secure ^Shows dots^
+follows ^Stays at the end^
+output ^Shows output^
+frame ^Has an edge^

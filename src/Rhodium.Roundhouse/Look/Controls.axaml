@@ -30,6 +30,7 @@
       <Setter Property="Height" Value="27"/>
       <Setter Property="FontSize" Value="13"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="FocusAdorner" Value="{x:Null}"/>
       <Setter Property="Template">
         <ControlTemplate TargetType="ContentControl">
@@ -38,7 +39,7 @@
                     BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{TemplateBinding CornerRadius}"
                     BackgroundSizing="OuterBorderEdge">
               <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}"
-                                Foreground="{TemplateBinding Foreground}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                Foreground="{TemplateBinding Foreground}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
             </Border>
             <Border Name="Ring" BorderBrush="{DynamicResource AccentLine}" BorderThickness="2" CornerRadius="5" Margin="-2"
                     IsVisible="False" IsHitTestVisible="False"/>
@@ -130,6 +131,52 @@
   </Style>
   <Style Selector="TextBlock.warning">
     <Setter Property="Foreground" Value="{DynamicResource WarningInk}"/>
+  </Style>
+
+  <!-- A field in the inspector. -->
+  <Style Selector="TextBox.field">
+    <Setter Property="MinHeight" Value="27"/>
+    <Setter Property="MaxHeight" Value="84"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Padding" Value="7,4"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource SecondaryInk}"/>
+    <Setter Property="SelectionBrush" Value="{DynamicResource TextSelection}"/>
+    <Setter Property="SelectionForegroundBrush" Value="{DynamicResource Ink}"/>
+  </Style>
+  <Style Selector="TextBox.field /template/ Border#PART_BorderElement">
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="Background" Value="{DynamicResource Input}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+  </Style>
+  <Style Selector="TextBox.field:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource Input}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource InputEdge}"/>
+  </Style>
+  <Style Selector="TextBox.field:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource Input}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentLine}"/>
+    <Setter Property="BorderThickness" Value="2"/>
+    <Setter Property="Margin" Value="-1"/>
+  </Style>
+  <Style Selector="TextBox.field:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource KeyDisabledInk}"/>
+  </Style>
+  <Style Selector="TextBox.field:disabled /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource KeyDisabledFace}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource KeyDisabledEdge}"/>
+  </Style>
+  <Style Selector="CheckBox.field">
+    <Setter Property="MinHeight" Value="22"/>
+    <Setter Property="Padding" Value="6,0,0,0"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="TextBlock.name:disabled">
+    <Setter Property="Foreground" Value="{DynamicResource QuietInk}"/>
   </Style>
 
   <!-- The bar. Its own buttons are part of the livery, so nothing else is gold, and the gold goes when the window is behind. -->

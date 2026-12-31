@@ -44,6 +44,8 @@ internal static class Skin
             ["QuietInk"] = Solid(look.Role(ColorRole.DisabledText)),
             ["WarningInk"] = Solid(look.Role(ColorRole.Warning)),
             ["AccentLine"] = Solid(look.Accent.Middle),
+            ["Input"] = Solid(look.Role(ColorRole.InputBackground)),
+            ["InputEdge"] = Solid(look.Role(ColorRole.Border)),
             ["Chrome"] = Solid(look.Role(ColorRole.Panel)),
             ["Pane"] = Solid(look.Pane),
             ["Sidebar"] = Solid(look.Sidebar),

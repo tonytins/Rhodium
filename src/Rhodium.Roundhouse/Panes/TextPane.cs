@@ -50,8 +50,8 @@ public sealed class TextPane : Border
                 ConvertTabsToSpaces = true,
             },
         };
-        AutomationProperties.SetName(Editor, "Text");
-        AutomationProperties.SetName(Editor.TextArea, "Text");
+        AutomationProperties.SetName(Editor, Words.Of("text"));
+        AutomationProperties.SetName(Editor.TextArea, Words.Of("text"));
         Editor.Document.UndoStack.SizeLimit = 0;
         Editor.TextArea.FocusAdorner = new FuncTemplate<Control>(() => new Border
         {

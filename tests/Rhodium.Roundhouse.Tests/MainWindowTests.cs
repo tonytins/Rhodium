@@ -207,6 +207,10 @@ public sealed class MainWindowTests : IDisposable
     {
         Assert.True(window.Text.IsKeyboardFocusWithin);
         Press(window, Key.F6);
+        Assert.True(window.Inspector.IsKeyboardFocusWithin);
+        Press(window, Key.F6);
+        Assert.True(window.Palette.IsKeyboardFocusWithin);
+        Press(window, Key.F6);
         Assert.True(window.Outline.IsKeyboardFocusWithin);
         Press(window, Key.F6);
         Assert.True(window.Canvas.IsFocused);

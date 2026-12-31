@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Collections;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Media;
 using Rhodium.Roundhouse.Interfaces;
 
@@ -18,7 +19,7 @@ public sealed class OutlinePane : DockPanel
 
     public OutlinePane()
     {
-        TextBlock header = new() { Text = "Outline", Margin = new Thickness(12, 9, 12, 4) };
+        TextBlock header = new() { Text = Words.Of("outline"), Margin = new Thickness(12, 9, 12, 4) };
         header.Classes.Add("header");
         SetDock(header, Dock.Top);
         List = new ListBox
@@ -31,11 +32,18 @@ public sealed class OutlinePane : DockPanel
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(List, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         List.Classes.Add("rows");
-        AutomationProperties.SetName(List, "Outline");
+        AutomationProperties.SetName(List, Words.Of("outline"));
         List.SelectionChanged += (_, _) =>
         {
             if (!isFollowing && List.SelectedItem is OutlineRow row)
                 Chose?.Invoke(row.Element);
+        };
+        List.KeyDown += (_, e) =>
+        {
+            if (e.Key is not (Key.Delete or Key.Back) || e.KeyModifiers != KeyModifiers.None)
+                return;
+            Deleted?.Invoke();
+            e.Handled = true;
         };
         Children.AddRange([header, List]);
     }
@@ -43,7 +51,19 @@ public sealed class OutlinePane : DockPanel
     /// <summary>Someone chose an element here.</summary>
     public event Action<int>? Chose;
 
+    /// <summary>A key asks for the chosen element to go.</summary>
+    public event Action? Deleted;
+
     public ListBox List { get; }
+
+    /// <summary>Gives the chosen row the keyboard.</summary>
+    public void TakeKeyboard()
+    {
+        if (List.SelectedItem is { } row && List.ContainerFromItem(row) is { } container)
+            container.Focus(NavigationMethod.Tab);
+        else
+            List.Focus(NavigationMethod.Tab);
+    }
 
     /// <summary>Shows an outline, and what's chosen in it. Rows that haven't changed stay as they are, so the list keeps its place.</summary>
     public void Show(IReadOnlyList<OutlineRow> outline, int? chosen)

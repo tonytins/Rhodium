@@ -1,0 +1,25 @@
+// What each value is called where the inspector has a few to choose from, by the value in a document.
+left ^Left^
+center ^Centre^
+right ^Right^
+top ^Top^
+bottom ^Bottom^
+wrap ^Wrap^
+shorten ^Shorten^
+standard ^Standard^
+alternate ^Alternate^
+back ^Back^
+forward ^Forward^
+up ^Up^
+icons ^Icons^
+list ^List^
+across ^Across^
+down ^Down^
+small ^Small^
+large ^Large^
+monospace ^Monospace^
+dark ^Dark^
+file ^File^
+edit ^Edit^
+view ^View^
+help ^Help^

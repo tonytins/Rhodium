@@ -39,7 +39,7 @@ public sealed class InterfaceCanvasView : Control
 
     public InterfaceCanvasView()
     {
-        AutomationProperties.SetName(this, "Canvas");
+        AutomationProperties.SetName(this, Words.Of("canvas"));
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 
@@ -51,6 +51,9 @@ public sealed class InterfaceCanvasView : Control
 
     /// <summary>Escape asks for what the chosen element is in.</summary>
     public event Action? SteppedOut;
+
+    /// <summary>A key asks for the chosen element to go.</summary>
+    public event Action? Deleted;
 
     /// <summary>Whether a picture that's too big is made smaller, rather than scrolled.</summary>
     public bool IsFit
@@ -148,6 +151,9 @@ public sealed class InterfaceCanvasView : Control
             case Key.Escape:
                 SteppedOut?.Invoke();
                 break;
+            case Key.Delete or Key.Back:
+                Deleted?.Invoke();
+                break;
             default:
                 e.Handled = false;
                 break;
@@ -229,6 +235,8 @@ public sealed class InterfaceCanvasView : Control
         var onScreen = canvas!.IsOnScreen;
         if (canvas.HolderOf(chosen) is { IsEmpty: false } holder)
             context.DrawRectangle(null, onScreen ? WhiteHolder : new Pen(InRhodium("SecondaryInk"), 1, new DashStyle([4, 3], 0)), OnView(holder).Inflate(2.5), 4, 4);
+        foreach (var pin in canvas.PinsOf(chosen))
+            DrawPin(context, OnView(pin), onScreen);
         if (canvas.PlaceOf(chosen) is not { IsEmpty: false } place)
             return;
 
@@ -237,6 +245,15 @@ public sealed class InterfaceCanvasView : Control
         if (onScreen)
             context.DrawRectangle(null, DarkRing, mark, 4, 4);
         context.DrawRectangle(null, onScreen ? WhiteMark : new Pen(InRhodium("AccentLine"), 2), mark, 4, 4);
+    }
+
+    // A line to an edge, as thin on a small picture as on a full one.
+    private void DrawPin(DrawingContext context, Rect pin, bool onScreen)
+    {
+        var line = pin.Width >= pin.Height ? new Rect(pin.X, pin.Y, pin.Width, 1) : new Rect(pin.X, pin.Y, 1, pin.Height);
+        if (onScreen)
+            context.FillRectangle(DarkRing.Brush!, line.Inflate(1));
+        context.FillRectangle(onScreen ? Brushes.White : InRhodium("AccentLine"), line);
     }
 
     // What's drawn over the picture goes by its appearance, and not Roundhouse's.

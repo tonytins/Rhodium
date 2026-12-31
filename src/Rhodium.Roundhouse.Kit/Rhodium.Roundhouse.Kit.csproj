@@ -35,6 +35,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Everything Roundhouse says. -->
+    <None Include="Strings/*.cst" Link="strings/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Rhodium.Roundhouse.Tests" />
   </ItemGroup>
 

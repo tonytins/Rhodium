@@ -126,6 +126,21 @@ public sealed class InterfacePreview
         return view.IsShown(element) ? OnPicture(view.AreaOf(element).Intersect(view.PartOf(element))) : default;
     }
 
+    /// <summary>
+    /// Where an element is laid out, whether or not all of it can be seen, and the room it's measured in: its tab's, or the content's. It's
+    /// <see langword="null"/> while its pane or its tab isn't shown.
+    /// </summary>
+    public (Rect Area, Rect Room)? MeasuresOf(InterfaceElement element)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        if (!view.IsShown(element))
+            return null;
+        var room = HoldersOf(element).LastOrDefault(holder => holder is TabElement) is { } tab ? view.AreaOf(tab) : new Rect(0, 0, Content.Width, Content.Height);
+
+        // An empty one still has a place, which is what matters here.
+        return (view.AreaOf(element).Offset(Content.X, Content.Y), room.Offset(Content.X, Content.Y));
+    }
+
     /// <summary>The innermost element at a point in the picture, or <see langword="null"/>.</summary>
     public InterfaceElement? At(int x, int y)
     {

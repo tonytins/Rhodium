@@ -3,6 +3,7 @@ using Rhodium.Desktop.Look;
 using Rhodium.Desktop.Previews;
 using Rhodium.Desktop.Shells;
 using Rhodium.Interface.Documents;
+using Rhodium.Roundhouse.Designing;
 
 namespace Rhodium.Roundhouse.Interfaces;
 
@@ -66,7 +67,7 @@ public sealed class InterfaceCanvas
         var size = reading.Document.Window;
         if (size.Kind == DocumentKind.Window
             && (size.Width > Picture.LongestSide || size.Height > Picture.LongestSide || (long)size.Width * size.Height > Picture.MostPixels))
-            return (null, $"{size.Width} × {size.Height} is too big to draw.");
+            return (null, Words.With("tooBigToDraw", $"{size.Width}", $"{size.Height}"));
 
         Appearance appearance = new() { IsDark = options.IsDark };
         var (width, height) = options.Screen;
@@ -86,11 +87,40 @@ public sealed class InterfaceCanvas
         return reading.ShownAs(element) is { } shown ? preview.PlaceOf(shown) : default;
     }
 
-    /// <summary>What places an element: the stack it's in, or empty when it has a place of its own.</summary>
+    /// <summary>What places an element: the stack it's in, or the room it's measured in.</summary>
     public Rect HolderOf(int element)
     {
+        if (MeasuresOf(element) is { } own)
+            return own.Room.Intersect(preview.Content);
         var parent = reading.Xml.Children[element].Parent;
         return parent >= 0 && reading.ShownAs(parent) is StackElement or FormElement or RowElement or ScrollElement ? PlaceOf(parent) : default;
+    }
+
+    /// <summary>Where an element with a place of its own is in its room, or <see langword="null"/> for any other, or one that isn't there.</summary>
+    public ElementPlace? MeasuresOf(int element) =>
+        reading.HasPlace(element) && preview.MeasuresOf(reading.ShownAs(element)!) is var (area, room) ? new ElementPlace(area, room) : null;
+
+    /// <summary>How tall an element came out, or <see langword="null"/> when it isn't there.</summary>
+    public int? HeightOf(int element) => reading.ShownAs(element) is { } shown ? preview.MeasuresOf(shown)?.Area.Height : null;
+
+    /// <summary>A line to each edge that holds an element with a place of its own.</summary>
+    public IReadOnlyList<Rect> PinsOf(int element)
+    {
+        if (MeasuresOf(element) is not { } place)
+            return [];
+        var (area, room) = (place.Area, place.Room);
+        var source = reading.Xml.Children[element];
+        var (middle, centre) = (area.Y + (area.Height / 2), area.X + (area.Width / 2));
+        List<Rect> pins = [];
+        if (source["x"] is not null)
+            pins.Add(new Rect(room.X, middle, place["x"], 1));
+        if (source["right"] is not null)
+            pins.Add(new Rect(area.Right, middle, place["right"], 1));
+        if (source["y"] is not null)
+            pins.Add(new Rect(centre, room.Y, 1, place["y"]));
+        if (source["bottom"] is not null)
+            pins.Add(new Rect(centre, area.Bottom, 1, place["bottom"]));
+        return [.. pins.Where(pin => pin is { Width: > 0, Height: > 0 })];
     }
 
     /// <summary>The innermost element at a point, or <see langword="null"/> outside the interface.</summary>

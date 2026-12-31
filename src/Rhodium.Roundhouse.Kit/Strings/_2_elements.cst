@@ -1,0 +1,37 @@
+// What each element is called, by its name in a document.
+Window ^Window^
+Panel ^Panel^
+Shell ^Shell^
+Drawer ^Drawer^
+StatusItem ^Status Item^
+Style ^Style^
+String ^String^
+Menu ^Menu^
+MenuItem ^Menu Item^
+MenuSeparator ^Menu Separator^
+Toolbar ^Toolbar^
+Sidebar ^Sidebar^
+Pane ^Pane^
+VStack ^Vertical Stack^
+HStack ^Horizontal Stack^
+Box ^Box^
+Form ^Form^
+Row ^Row^
+Scroll ^Scroll^
+Tabs ^Tabs^
+Tab ^Tab^
+Text ^Text^
+FormattedText ^Formatted Text^
+Button ^Button^
+Checkbox ^Checkbox^
+TextField ^Text Field^
+TextArea ^Text Area^
+List ^List^
+Grid ^Grid^
+Item ^Item^
+Popup ^Popup^
+Swatches ^Swatches^
+Slider ^Slider^
+ProgressBar ^Progress Bar^
+Region ^Region^
+Shelf ^Shelf^

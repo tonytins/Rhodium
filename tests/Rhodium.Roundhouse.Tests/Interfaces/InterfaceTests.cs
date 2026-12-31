@@ -20,7 +20,7 @@ public sealed class InterfaceTests : IDisposable
 
     private readonly Folder folder = new();
 
-    public static TheoryData<string> Interfaces { get; } = [.. FindInterfaces()];
+    public static TheoryData<string> Interfaces { get; } = [.. Repository.FindInterfaces()];
 
     public void Dispose() => folder.Dispose();
 
@@ -171,10 +171,4 @@ public sealed class InterfaceTests : IDisposable
         var kernel = XDocument.Load(Path.Combine(Repository.Root, "src/Rhodium.Kernel/Rhodium.Kernel.csproj"));
         Assert.Contains(VersionIn("src/Rhodium.Roundhouse.Kit/Rhodium.Roundhouse.Kit.csproj"), kernel.ToString(), StringComparison.Ordinal);
     }
-
-    private static IEnumerable<string> FindInterfaces() =>
-        new[] { "apps", "samples", "rootfs/system" }
-            .SelectMany(part => Directory.GetFiles(Path.Combine(Repository.Root, part), "*.uix", SearchOption.AllDirectories))
-            .Where(path => !path.Split('/', '\\').Any(part => part is "bin" or "obj" || part.EndsWith(".app", StringComparison.Ordinal)))
-            .Select(path => Path.GetRelativePath(Repository.Root, path)).Order(StringComparer.Ordinal);
 }

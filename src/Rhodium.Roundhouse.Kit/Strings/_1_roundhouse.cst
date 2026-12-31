@@ -1,0 +1,115 @@
+// What Roundhouse's windows, menus, and status line say. The code asks for each by its key, so keep the keys and change the text. A key
+// that's missing shows as 1:key, and is in the log. %s is filled in, such as a file's name.
+
+// The program, and the window about it.
+roundhouse ^Roundhouse^
+about ^About Roundhouse^
+aboutHeading ^Roundhouse %s^
+aboutDetails ^Designs interfaces for Rhodium. Build %s.^
+aboutDetailsModified ^Designs interfaces for Rhodium. Build %s, modified.^
+
+// The menus.
+file ^File^
+edit ^Edit^
+view ^View^
+help ^Help^
+openMenu ^Open…^
+close ^Close^
+quit ^Quit^
+undo ^Undo^
+redo ^Redo^
+cut ^Cut^
+copy ^Copy^
+paste ^Paste^
+delete ^Delete^
+selectAll ^Select All^
+dock ^Dock^
+taskbar ^Taskbar^
+light ^Light^
+dark ^Dark^
+fit ^Fit^
+fullSize ^Full Size^
+
+// The window's own buttons, where Roundhouse draws them.
+minimize ^Minimize^
+maximize ^Maximize^
+restore ^Restore^
+
+// The window. The first is a file and its app, such as "main.uix in Calculator".
+titleHome ^ in %s^
+size ^%s × %s^
+line ^Line %s^
+openTitle ^Open an Interface^
+interfaces ^Rhodium interfaces^
+
+// What a screen reader calls each part of it.
+canvas ^Canvas^
+outline ^Outline^
+text ^Text^
+status ^Status^
+screen ^Screen^
+
+// The inspector.
+nothingChosen ^Nothing Selected^
+place ^%s of %s in the %s^
+move ^Move^
+up ^Up^
+down ^Down^
+left ^Left^
+right ^Right^
+top ^Top^
+bottom ^Bottom^
+both ^Both^
+across ^Across^
+downEdges ^Down^
+newLineHint ^Shift+Enter starts a new line^
+
+// What an attribute is when it's left out. The first is for a choice, and the rest are in an empty field.
+leftOut ^None^
+filledByCode ^Filled by code^
+equalShare ^Equal share^
+allOfTheWidth ^All of the width^
+asWideAsItNeeds ^As wide as it needs^
+asTallAsTheScreen ^As tall as the screen^
+
+// The palette, and what it writes in what it adds.
+controls ^Controls^
+layout ^Layout^
+newOne ^One^
+newTwo ^Two^
+newBlue ^Blue^
+newGreen ^Green^
+newRow ^Name^
+
+// Why something can't be done.
+panelIsFull ^A panel holds one shelf, and nothing else.^
+stackHeight ^It's as tall as what it holds.^
+
+// The status line.
+wentWrong ^Something went wrong in Roundhouse: %s^
+changedOutside ^%s was changed outside Roundhouse.^
+deletedOutside ^%s was deleted outside Roundhouse.^
+notSaved ^%s couldn't be saved: %s.^
+notReadable ^%s can't be read any more: %s.^
+mistake ^Line %s: %s^
+andMore ^%s There are %s more.^
+noTextFor ^There's no text for %s.^
+tooBigToDraw ^%s × %s is too big to draw.^
+
+// Why a file can't be opened or saved. Those without a full stop go after one of the lines above, or the first of these.
+notOpened ^%s couldn't be opened: %s.^
+isFolder ^%s is a folder.^
+tooBig ^%s is bigger than %s MB, which is the most Roundhouse opens.^
+notUtf8 ^%s isn't UTF-8 text.^
+fileMissing ^it isn't there^
+folderMissing ^its folder isn't there^
+notAllowed ^this account isn't allowed to^
+onlyRead ^it can only be read^
+halfCharacter ^it has half of a character in it^
+
+// Closing or opening something else when a file can't be saved.
+unsavedHeading ^%s isn't saved^
+unsavedDetails ^It couldn't be saved: %s. What was typed since the last time it was saved would be lost.^
+cancel ^Cancel^
+openAnyway ^Open Without Saving^
+closeAnyway ^Close Without Saving^

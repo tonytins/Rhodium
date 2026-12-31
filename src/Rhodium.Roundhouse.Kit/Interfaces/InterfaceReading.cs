@@ -12,10 +12,11 @@ public sealed record InterfaceMistake(string Reason, int Line);
 public sealed class InterfaceReading
 {
     private readonly InterfaceElement?[] shown;
+    private readonly StringTables strings;
 
-    private InterfaceReading(string text, FlatXmlDocument xml, InterfaceDocument document, IReadOnlyList<string> tableProblems)
+    private InterfaceReading(string text, FlatXmlDocument xml, InterfaceDocument document, StringTables strings)
     {
-        (Text, Xml, Document) = (text, xml, document);
+        (Text, Xml, Document, this.strings) = (text, xml, document, strings);
         shown = new InterfaceElement?[xml.Children.Count];
 
         // A row comes before the words beside it, which are read from the same place.
@@ -24,8 +25,8 @@ public sealed class InterfaceReading
         Notes =
         [
             .. document.Skipped.Select(skipped => Sentence(skipped.ToString())),
-            .. document.MissingStrings.Select(missing => $"There's no text for {missing}."),
-            .. tableProblems.Select(problem => Sentence(problem)),
+            .. document.MissingStrings.Select(missing => Words.With("noTextFor", missing)),
+            .. strings.Problems.Select(problem => Sentence(problem)),
         ];
     }
 
@@ -48,7 +49,7 @@ public sealed class InterfaceReading
         try
         {
             var document = InterfaceReader.Parse(text, strings.Find);
-            return (new InterfaceReading(text, FlatXml.Parse(text, allowNesting: true), document, strings.Problems), null);
+            return (new InterfaceReading(text, FlatXml.Parse(text, allowNesting: true), document, strings), null);
         }
         catch (InterfaceException exception)
         {
@@ -71,6 +72,36 @@ public sealed class InterfaceReading
             }
 
             throw new InvalidOperationException("The reader accepted an interface with no kind.");
+        }
+    }
+
+    /// <summary>Whether an element has a place of its own, rather than one a stack or the window gives it.</summary>
+    public bool HasPlace(int element)
+    {
+        var source = Xml.Children[element];
+        return ShownAs(element) is not null and not (PaneElement or ShelfElement or StackElement { Kind: StackKind.Toolbar or StackKind.Sidebar })
+            && (source.Parent < 0 || Xml.Children[source.Parent].Name is "Pane" or "Tab");
+    }
+
+    /// <summary>The words an element takes from a table, or their table and key when they aren't there.</summary>
+    public string? SaysOf(int element)
+    {
+        var name = Xml.Children[element]["string"];
+        var words = name is null ? null : Xml.Children.FirstOrDefault(child => child.Name == "String" && child["name"] == name);
+        return words is null || !int.TryParse(words["table"], out var table) ? null : strings.Find(table, words["key"]!) ?? $"{table}:{words["key"]}";
+    }
+
+    /// <summary>What Rhodium's reader would say is wrong with another text for this interface, or <see langword="null"/>.</summary>
+    internal string? WhyNot(string text)
+    {
+        try
+        {
+            InterfaceReader.Parse(text, strings.Find);
+            return null;
+        }
+        catch (InterfaceException exception)
+        {
+            return exception.Reason;
         }
     }
 

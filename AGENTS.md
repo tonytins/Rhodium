@@ -54,7 +54,8 @@ the docs.
   `Simulation/` is the system on a disk of its own with nothing drawn, and `Testing/` the Lua the tests use. It may depend on
   everything but the kernel. `src/Rhodium.Airo` is `airo`, the command line over it, with System.CommandLine.
 - `src/Rhodium.Roundhouse.Kit` is what Roundhouse knows and does, with no window. `Files/` is the open file, with its undo and saving, and
-  `Interfaces/` what its text says, how it's drawn, and what it belongs to. It may depend on everything but the kernel, whose font and picture readers it
+  `Interfaces/` what its text says, how it's drawn, and what it belongs to. `Designing/` is what can be changed and the text it makes, over `Xml/`, which
+  edits a document without disturbing the rest, and `Strings/` the words its windows use. It may depend on everything but the kernel, whose font and picture readers it
   compiles itself, over Cosmos' package at the kernel's version. `src/Rhodium.Roundhouse` is its windows, with Avalonia: `Panes/` shows the kit's work, `TitleBars/` is the
   bar, `Menus/` the menus, `Look/` its colours and controls, and `Logging/` its log. Nothing refers to either.
 - `tools/vdb` is `vdb`, the Swift command that sends apps to a running Rhodium, and lets an agent use them. `VdbKit` is the protocol,
